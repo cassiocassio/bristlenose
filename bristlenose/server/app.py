@@ -564,6 +564,7 @@ def create_app(
         startup_trace.mark("startup-import-begin")
         imported = _import_on_startup(session_factory, project_dir)
         startup_trace.mark("startup-import-end")
+        _seed_preferences_from_study(session_factory)
         _reconcile_orphaned_autocode_jobs(session_factory)
         _install_event_watcher(
             app, session_factory, project_dir, engine=engine, already_imported=already_imported,
@@ -1384,6 +1385,30 @@ def _import_on_startup(
     finally:
         db.close()
     return True
+
+
+def _seed_preferences_from_study(session_factory: Callable[[], Session]) -> None:
+    """A study whose agent flag was on turns the researcher-wide Anonymise on, once.
+
+    Before there was one switch, ``projects.mcp_anonymise`` gave agents codes for
+    that study alone. Nothing reads it now, so a researcher who set it must not
+    start sending names: if nothing is stored yet, store on (docs/design-user-
+    preferences.md). Never off, never over a stored choice, never on a hosted serve.
+    Best-effort: a failure here never blocks startup.
+    """
+    from bristlenose.preferences import seed_anonymise_if_absent
+    from bristlenose.server.models import Project
+
+    db = session_factory()
+    try:
+        flagged = (
+            db.query(Project.id).filter(Project.mcp_anonymise.is_(True)).first() is not None
+        )
+        seed_anonymise_if_absent(project_flag=flagged)
+    except Exception:
+        logger.exception("Seeding the Anonymise preference from the study failed")
+    finally:
+        db.close()
 
 
 def _reconcile_orphaned_autocode_jobs(session_factory: Callable[[], Session]) -> None:

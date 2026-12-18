@@ -768,6 +768,30 @@
    "since": "0.22.0"
   },
   {
+   "id": "user-preferences",
+   "scope": "machine",
+   "root": "config",
+   "paths": [
+    "preferences.json"
+   ],
+   "kind": "setting",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Researcher-wide preferences the CLI's serve resolves (Anonymise), shared by every study on the machine. A hosted serve never reads it: the Mac app's own setting is the truth there (docs/design-user-preferences.md).",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "bristlenose.preferences:PREFERENCES_VERSION",
+    "on_newer": "ignore"
+   },
+   "older_build_on_newer": "reads the keys it knows and never rewrites the file; a file it cannot parse is never saved over",
+   "since": "0.50.0"
+  },
+  {
    "id": "instance-database",
    "scope": "machine",
    "root": "config",

@@ -1049,8 +1049,9 @@ fingerprints).
 **MCP exposure is an explicit allowlist, never a filesystem resource.** There is
 no MCP tool that takes a path. Speaker-name attribution follows the existing
 Anonymise setting, **off by default**: when `BRISTLENOSE_MCP_ANONYMISE` is
-present it overrides the study preference in both directions; otherwise the
-study's `projects.mcp_anonymise` value applies at tool-call time. This omits
+present it overrides in both directions; otherwise the researcher-wide
+preference (`preferences.json`, `docs/design-user-preferences.md`; since 18 Dec
+2026, replacing the study's `projects.mcp_anonymise`) applies at tool-call time. This omits
 the supplied speaker-name roster when on; quote text remains as written and
 may contain names. The export Anonymise choice is separate.
 

@@ -2105,9 +2105,10 @@ async def put_framework_states(
 
 
 # ---------------------------------------------------------------------------
-# Agent settings (the MCP surface's Anonymise switch — per-surface sticky,
-# same concept as the export/clips/Miro toggles; read by the native Connect
-# Agent sheet over the localhost API and by grounding at tool-call time)
+# Agent settings: the researcher-wide Anonymise, as the agent surface reads it.
+# One switch for exports and agents (docs/design-user-preferences.md); the
+# study's own `projects.mcp_anonymise` is no longer read or written here. No
+# client calls these today; they keep their wire shape until the removals slice.
 # ---------------------------------------------------------------------------
 
 
@@ -2117,11 +2118,13 @@ class AgentSettings(BaseModel):
 
 @router.get("/projects/{project_id}/agent-settings")
 def get_agent_settings(project_id: int, request: Request) -> dict[str, bool]:
-    """The project's Anonymise state for connected agents."""
+    """Whether connected agents get codes in place of names."""
+    from bristlenose.preferences import resolve_anonymise
+
     db = _get_db(request)
     try:
-        project = _check_project(db, project_id)
-        return {"anonymise": bool(project.mcp_anonymise)}
+        _check_project(db, project_id)
+        return {"anonymise": resolve_anonymise()}
     finally:
         db.close()
 
@@ -2130,13 +2133,22 @@ def get_agent_settings(project_id: int, request: Request) -> dict[str, bool]:
 def put_agent_settings(
     project_id: int, data: AgentSettings, request: Request
 ) -> dict[str, str]:
-    """Set the Anonymise state. Takes effect on the agent's next tool call —
-    grounding reads it live, no serve restart."""
+    """Store the researcher-wide Anonymise. Every serve on the machine reads it on
+    its next call, no restart. Refused on a serve the Mac hosts, whose truth is the
+    app's own setting, and on a preferences file that cannot be saved over."""
+    import os
+
+    from bristlenose.preferences import PreferencesNotWritableError, write_preference
+
     db = _get_db(request)
     try:
-        project = _check_project(db, project_id)
-        project.mcp_anonymise = data.anonymise
-        db.commit()
-        return {"status": "ok"}
+        _check_project(db, project_id)
     finally:
         db.close()
+    if os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
+        raise HTTPException(status_code=409, detail="Anonymise is set in the app's Settings")
+    try:
+        write_preference("anonymise", data.anonymise)
+    except PreferencesNotWritableError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    return {"status": "ok"}

@@ -2659,13 +2659,11 @@ def _print_mcp_connect(port: int) -> None:
         "  MCP-compatible agent (Claude, ChatGPT, Codex). It can read your report.[/dim]"
     )
     # Use the same gate as the tool responses; do not promise codes-only when
-    # the CLI's default is to include names. Without an app-wide override the
-    # study's DB preference is read on every call, so describe that live policy.
+    # names are included. The researcher-wide preference is read on every call
+    # (docs/design-user-preferences.md), so this states it as it is at start.
     from bristlenose.server.grounding import _mcp_anonymise_active
 
-    if os.environ.get("BRISTLENOSE_MCP_ANONYMISE") is None:
-        names_message = "Speaker names are shared unless the study's Anonymise setting is on."
-    elif _mcp_anonymise_active(None):
+    if _mcp_anonymise_active(None):
         names_message = "Anonymise for agents: On. MCP tools omit speaker names and use codes."
     else:
         names_message = "Anonymise for agents: Off. MCP tools include available speaker names."

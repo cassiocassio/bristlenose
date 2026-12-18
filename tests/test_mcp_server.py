@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from bristlenose.preferences import write_preference
 from bristlenose.server.app import create_app
 from bristlenose.server.grounding import INVARIANTS, load_signals
 from bristlenose.server.mcp_server import (
@@ -517,8 +518,8 @@ class TestAnonymisationSweep:
             s.thumbnail_path = self.SENTINEL_PATH + "/thumbs/zeb.jpg"
         for f in db.query(SourceFile).all():
             f.path = self.SENTINEL_PATH + "/interviews/zeb.mov"
-        project.mcp_anonymise = True  # the position this sweep pins
         db.commit()
+        write_preference("anonymise", True)  # the position this sweep pins
         # Precondition — without this the sweep passes vacuously.
         assert any(p.full_name for p in db.query(Person).all())
 
@@ -585,17 +586,12 @@ class TestNamesFollowTheSwitch:
         assert "Jane" not in blob
 
     def test_flipping_the_switch_takes_effect_next_call(self, db) -> None:
-        from bristlenose.server.models import Project
-
         self._name_people(db)
-        project = db.query(Project).one()
-        project.mcp_anonymise = True
-        db.commit()
+        write_preference("anonymise", True)
         overview = _tool_get_project_overview(db, 1, None)
         assert all("name" not in s for s in overview["participants"]["speakers"])
         # ...and back, no restart — read at call time.
-        project.mcp_anonymise = False
-        db.commit()
+        write_preference("anonymise", False)
         overview = _tool_get_project_overview(db, 1, None)
         assert any("name" in s for s in overview["participants"]["speakers"])
 
@@ -625,8 +621,13 @@ class TestNamesFollowTheSwitch:
         overview = _tool_get_project_overview(db, 1, None)
         assert any("name" in s for s in overview["participants"]["speakers"])
 
-        # Env absent (the CLI) → DB semantics, unchanged.
+        # Env absent (the CLI) → the researcher-wide preference, never the
+        # study's own flag (docs/design-user-preferences.md): nothing stored, so
+        # the flag left on above no longer withholds names.
         monkeypatch.delenv("BRISTLENOSE_MCP_ANONYMISE")
+        overview = _tool_get_project_overview(db, 1, None)
+        assert any("name" in s for s in overview["participants"]["speakers"])
+        write_preference("anonymise", True)
         overview = _tool_get_project_overview(db, 1, None)
         assert all("name" not in s for s in overview["participants"]["speakers"])
 
@@ -869,7 +870,7 @@ class TestCliConnectBlock:
     @pytest.mark.parametrize(
         ("override", "expected"),
         [
-            (None, "Speaker names are shared unless the study's Anonymise setting is on."),
+            (None, "Anonymise for agents: Off. MCP tools include available speaker names."),
             ("1", "Anonymise for agents: On. MCP tools omit speaker names and use codes."),
             (" true ", "Anonymise for agents: On. MCP tools omit speaker names and use codes."),
             ("0", "Anonymise for agents: Off. MCP tools include available speaker names."),
@@ -894,6 +895,22 @@ class TestCliConnectBlock:
         assert "Quote text is shared as written and may contain names." in out
         assert "header also grants access to the report API, including names." in out
         assert "speaker codes in place of names" not in out
+
+    def test_name_sharing_message_reads_the_stored_preference(self, monkeypatch) -> None:
+        """The CLI has no env carrier: the banner states the researcher-wide choice."""
+        from io import StringIO
+
+        from rich.console import Console
+
+        from bristlenose import cli
+
+        write_preference("anonymise", True)
+        stream = StringIO()
+        monkeypatch.setattr(cli, "console", Console(file=stream, width=120, color_system=None))
+        cli._print_mcp_connect(8150)
+        assert "Anonymise for agents: On. MCP tools omit speaker names and use codes." in (
+            stream.getvalue()
+        )
 
     def test_prints_primitives_and_docs_url_never_a_vendor_command(
         self, capsys, monkeypatch,
@@ -1505,11 +1522,8 @@ class TestModeratorsAreNamedPerSession:
         assert (flat["m1"]["name"], flat["m2"]["name"]) == ("Martin", "Jo")
 
     def test_anonymise_removes_the_session_names_too(self, db) -> None:
-        from bristlenose.server.models import Project
-
         self._two_moderators(db)
-        db.query(Project).one().mcp_anonymise = True
-        db.commit()
+        write_preference("anonymise", True)
         overview = _tool_get_project_overview(db, 1, None)
         blob = json.dumps(overview)
         assert "Martin" not in blob and "Jo" not in blob
@@ -1798,11 +1812,8 @@ class TestNamesWithheldStatus:
     def test_it_says_names_are_not_withheld_by_default(self, db) -> None:
         assert _tool_get_project_overview(db, 1, None)["names_withheld"] is False
 
-    def test_it_says_so_under_the_project_flag(self, db) -> None:
-        from bristlenose.server.models import Project
-
-        db.query(Project).one().mcp_anonymise = True
-        db.commit()
+    def test_it_says_so_under_the_stored_preference(self, db) -> None:
+        write_preference("anonymise", True)
         assert _tool_get_project_overview(db, 1, None)["names_withheld"] is True
 
     def test_it_says_so_under_the_desktop_switch_with_the_flag_off(
@@ -2176,12 +2187,9 @@ class TestSessionRoster:
         participant = next(s for s in self._rows(db)["s1"]["speakers"] if s["code"] == "p1")
         assert participant["name"].startswith("Jane")
 
-    def test_no_name_on_any_row_under_the_project_flag(self, db) -> None:
-        from bristlenose.server.models import Project
-
+    def test_no_name_on_any_row_under_the_stored_preference(self, db) -> None:
         self._name_people(db)
-        db.query(Project).one().mcp_anonymise = True
-        db.commit()
+        write_preference("anonymise", True)
         overview = _tool_get_project_overview(db, 1, None)
         for row in overview["sessions"]["items"]:
             assert all("name" not in s for s in row["speakers"])

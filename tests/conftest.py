@@ -440,6 +440,8 @@ def _isolate_machine_config(
     monkeypatch.setattr(_timing.TimingEstimator, "__init__", _guarded_estimator_init)
     monkeypatch.delenv("SNAP_USER_COMMON", raising=False)
     monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+    # The Mac's Anonymise carrier: a shell that sets it would decide every export and MCP test.
+    monkeypatch.delenv("BRISTLENOSE_MCP_ANONYMISE", raising=False)
     for name, field in BristlenoseSettings.model_fields.items():
         if not (name.startswith(("llm_", "azure_")) or name.endswith("_api_key")):
             continue

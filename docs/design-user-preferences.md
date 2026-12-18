@@ -1,0 +1,188 @@
+---
+status: slice 1 built on main (18 Dec 2026); slices 2-5 proposed
+---
+
+# User preferences: where a researcher-wide choice lives
+
+_Plan for researcher-wide preferences that the server resolves, with Anonymise as the
+first and only tenant (`design-anonymise-global.md` on `claude/gracious-fermi-6ou94j`).
+Made 18 Dec 2026 from three passes: a Claude draft, a Codex plan written blind on
+gpt-6-astra, and a Fable review of the draft; William of Ockham ruled on the merge.
+Every claim below was checked against `main` on that date._
+
+## Two classes of preference, kept apart
+
+| | Viewer preferences (exist) | Policy preferences (this plan) |
+|---|---|---|
+| Examples | zoom, panel widths, Display menu, focus mode | Anonymise |
+| Read by | the SPA, in the page | the **server**, at export and MCP call time |
+| Live across windows and serves | no: next load, last write wins (`nativePrefs.ts:14`) | **yes** (ruling 1) |
+| Browser store | `localStorage` | a file the serve owns |
+| Mac store | `localStorage` mirrored to UserDefaults (R89, `report-prefs-contract.json`) | UserDefaults, carried to each serve |
+
+Anonymise never joins `MIRRORED_PREF_KEYS`.
+
+## Storage
+
+**Mac: UserDefaults is the truth.** The key `mcpAnonymise` already holds the switch
+(`MCPAgentsSettingsView.swift:81`, register `mac-preferences`). It is kept as the
+key, with no rename and no migration. A hosted serve holds only what the host tells it,
+never a file. The Mac passes the real `HOME` (`BristlenoseShared.swift:186`), so a
+Debug or dev sidecar *could* reach the researcher's CLI file. A hosted serve is
+detected by `_BRISTLENOSE_HOSTED_BY_DESKTOP == "1"` (`server/app.py:325`) and must
+stop before the file.
+
+**CLI and browser SPA: `user_config_dir()/preferences.json`** (`credentials.py:37`,
+honours `SNAP_USER_COMMON` and `XDG_CONFIG_HOME`).
+- Not the instance DB: the register lists it as `free-to-rebuild`, and it is the
+  study-shaped fallback database (`db.py:33`).
+- Not `.env`: it holds keys, project files can override it, and its writer truncates.
+- Shape: `{"version": 1, "anonymise": true}`. A missing key means no stored value.
+- Read on every resolve, with no cache, so every CLI serve sees a change at once.
+- Writes: re-read, merge, atomic replace (`os.replace`), mode 0600, unknown keys kept.
+- R7 (`design-schema-evolution.md`): a file with a newer `version` is read for the
+  keys this build knows and is **never rewritten**; a file that does not parse is
+  **never saved over**, and a write to it returns an error.
+- Register entry `user-preferences`: scope machine, root config, kind `setting`,
+  written and read by python, `constant: bristlenose.preferences:PREFERENCES_VERSION`.
+
+The two channel stores do not sync: a choice made in the Mac app does not change
+the CLI's file, and the reverse. This is said once in the user docs.
+
+## Resolution
+
+`resolve_anonymise(override: bool | None = None) -> bool`, in `bristlenose/preferences.py`.
+It takes no app and no project, because grounding, the MCP tools and the CLI banner
+have neither (`grounding.py:504`, `cli.py:2668`).
+
+1. `override`, when given (scripts, tests).
+2. `BRISTLENOSE_MCP_ANONYMISE`, when set: the Mac's carrier until slice 3, and it
+   wins both ways.
+3. A hosted serve stops here: `False`.
+4. The file's value.
+5. `False` (owner ruling; SECURITY.md).
+
+Resolve once per operation and use that value for the payload and, from slice 2, for
+the line beside it.
+
+**Seeding** happens at CLI serve startup, after import, never inside the resolver
+(so reads never write):
+- If the file has no `anonymise` key and the study's `projects.mcp_anonymise` is
+  true, write `true`, and log it once at INFO.
+- Only `true` is ever seeded. A study with the flag off writes nothing, so a later
+  flagged study can still seed. Once the key is stored, it wins.
+- A hosted serve never seeds: the env var is always set there
+  (`BristlenoseShared.swift:413`), and the Mac has ignored the project flag since
+  1 Aug 2026.
+- The column stays in place; nothing new writes it.
+
+## Slices
+
+1. **Server.** `preferences.py`, the file, the resolver, the startup seed, the
+   agent switch merged, the register entry, and the banner. Export routes keep
+   their `False` defaults (see Owner decisions 1). The Mac is unchanged.
+2. **SPA and route defaults, together.** Export routes go to `anonymise=None` (=
+   preference), resolved in each route, never as an `export_core` default, so
+   Screens (`screens_export.py:71`) and Miro (`miro_export.py:172`) stay
+   untouched (ruling 6). This covers quotes CSV/XLSX (`quotes_export.py:132,179`),
+   HTML (`export.py:576,758`) and clips (`ClipStartRequest`, `clips_export.py:706,763`).
+   Also in this slice:
+   - Plain `GET/PUT /api/preferences`.
+   - An `AnonymiseStore` (module state with `subscribe`, like `DisplayPrefsStore`).
+   - The dropdown switch, using the Mac strings through new `common` keys in 21 locales.
+   - The line helper.
+   - Clipboard paths that take no anonymise argument. Whether they read from the
+     cached store or revalidate at click time (`ClipboardItem(Promise)`) is decided
+     here.
+   - In the Mac web view, the switch posts to the bridge, not PUT.
+3. **Mac push.** On a change to `mcpAnonymise`, `PUT /api/preferences` to every
+   running serve, copying `setAgentScope` (`ServeManager.swift:317`, bearer, echo
+   check, re-pushed on each fleet sync). This adds a module-level host value. Then
+   `BRISTLENOSE_MCP_ANONYMISE` and its restart are retired. Revisions and
+   "unavailable until acknowledged" wait for evidence that they are needed.
+4. **Removals** (the design doc's § Removals).
+5. **Register test** of every route and bridge action that can emit names.
+
+## Slice 1 in detail
+
+**Built**
+- `bristlenose/preferences.py`:
+  - `PREFERENCES_VERSION = 1`
+  - `read_preferences()`
+  - `write_preference()`
+  - `seed_anonymise_if_absent()`
+  - `resolve_anonymise()`
+- `grounding._mcp_anonymise_active` calls the resolver. This covers `names_withheld`
+  (`mcp_server.py:489`), the speaker map, and the team map, which stays withheld
+  (`grounding.py:580`).
+- `GET /projects/{id}/agent-settings` returns the resolved value. `PUT` writes the
+  global, or refuses with 409 on a hosted serve. No client calls either today.
+- The CLI serve banner reads the resolver, with new copy.
+- The register entry, and an autouse `delenv("BRISTLENOSE_MCP_ANONYMISE")` in
+  `tests/conftest.py`. The config dir is already isolated per test at `conftest.py:416`.
+
+**New-behaviour tests** (each fails on today's code; mutation-check each alone)
+- A stored on, with no env var, means MCP sends no names: `names_withheld` is true,
+  the speaker map is empty, and team names are still withheld.
+- A write through study A's agent-settings is seen by study B's app.
+- The seed writes true once. With the flag off, nothing is written. A stored false
+  beats a project flag of true.
+- A hosted serve ignores the file, even when one says on.
+- A corrupt file resolves as on and is left byte-identical. A write to it errors.
+- A newer `version` is read but not rewritten. Unknown keys survive a write.
+- The banner reflects the stored value.
+- `test_mcp_server.py:587-600` (flag on, then off) is rewritten to flip the global,
+  since it pins the per-project rule this retires.
+
+**Regression pins** (pass today, must keep passing)
+- The env var wins both ways (`test_mcp_server.py:620`).
+- An explicit false names.
+- With no file, the result is off.
+- Export routes are unchanged.
+- The suites `test_export_anonymise_buckets`, `test_trust_export_absence`,
+  `test_serve_quotes_export`, `test_serve_clips_export` and `test_trust_mcp_name_map`
+  still pass.
+
+**Not in slice 1:**
+- `/api/preferences`
+- route-default flips and `ClipStartRequest`
+- the host push
+- the SPA store, the switch, the line and its strings
+- any Mac change
+- removals
+- the surface register test
+- a generic preference registry, locks, revisions, change streaming, file watching
+
+**Owed by the banner copy:** `README.md`, `man/bristlenose.1`, and the website's
+`docs-src/cli.md`.
+
+## Rejected, with reasons
+
+- **A typed key registry** (`read`/`patch`/`seed_if_absent` over a schema). There is
+  one tenant: write plain functions, and generalise at the third.
+- **Mac seed candidates with presence sent separately from value.** The Mac
+  ignores the project flag already, so there is nothing to seed there.
+- **A cross-process lock.** Atomic replace plus a re-read covers writers who are,
+  today, curl users.
+- **Restart transport with exports blocked while a change is pending.** That is new
+  UX (the R114 gate), and slice 1 leaves the Mac alone.
+
+## Owner decisions
+
+1. **When the route defaults flip.** Recommended: slice 2, with the clients that
+   stop sending the flag. Flipping now means an unticked toggle can produce an
+   anonymised file. That fails safe, but the UI says otherwise.
+2. **A corrupt or unreadable file.** Recommended: it resolves as on, is never saved
+   over, and a write errors. Only someone who chose has a file.
+3. **The banner wording.** Slice 1 reuses the two shipped lines ("Anonymise for agents:
+   On/Off. ...") for every case and drops the per-study sentence, so no new copy was
+   written. Owner to confirm, or reword.
+4. **`PUT agent-settings` on a hosted serve.** Recommended: 409 ("set in the app").
+   The alternative is deleting the route on hosted serves.
+
+## Limits stated plainly
+
+- Anonymise is not an access-control boundary. On the CLI the MCP header also grants
+  the report API, names included (`cli.py:2675`).
+- The CLI's and the Mac's stores do not sync.
+- Quote text is sent as written and may contain names (user docs, owed on the website).

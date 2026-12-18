@@ -30,7 +30,6 @@ is not citable even though it exists in the DB.
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -502,19 +501,18 @@ def resolve_quote_ids(
 # ---------------------------------------------------------------------------
 
 def _mcp_anonymise_active(project: object) -> bool:
-    """Which Anonymise switch governs this process?
+    """Whether agents get codes in place of names: the researcher-wide Anonymise.
 
-    ``BRISTLENOSE_MCP_ANONYMISE`` present → the desktop's GLOBAL switch
-    (Settings ▸ MCP Agents, off by default) — it wins BOTH ways and the
-    per-project DB flag is ignored entirely: v1 deliberately has one
-    switch, not a per-project matrix (decided 1 Aug 2026; the per-project
-    UI was retired as over-build). Absent (the CLI, tests) → the
-    per-project ``projects.mcp_anonymise`` flag, unchanged.
+    One switch for exports and agents (docs/design-user-preferences.md):
+    ``bristlenose.preferences.resolve_anonymise`` reads the Mac's
+    ``BRISTLENOSE_MCP_ANONYMISE`` when set, otherwise the CLI's stored preference.
+    The study's own ``projects.mcp_anonymise`` is no longer read here; a study that
+    had it on seeded the global when its serve started. ``project`` is kept for the
+    callers' shape.
     """
-    override = os.environ.get("BRISTLENOSE_MCP_ANONYMISE")
-    if override is not None:
-        return override.strip().lower() in {"1", "true", "yes", "on"}
-    return bool(getattr(project, "mcp_anonymise", False))
+    from bristlenose.preferences import resolve_anonymise
+
+    return resolve_anonymise()
 
 
 def resolve_speaker_names(db: SASession, project_id: int) -> dict[str, str]:
@@ -525,8 +523,8 @@ def resolve_speaker_names(db: SASession, project_id: int) -> dict[str, str]:
     may reach the persons table. Display-name policy mirrors the
     quotes/sessions routes (short name, else full name). The desktop's
     global switch rides the serve env (applied on the prefs-changed
-    restart, like every other Settings preference); the CLI/DB flag is
-    read at call time as before.
+    restart, like every other Settings preference); the CLI's stored
+    preference is read at call time.
 
     Keyed by identity code (route C, ``speaker_slots``): a moderator's code is
     project-wide, so ``m2`` names one person. An unidentified ``m?`` has no

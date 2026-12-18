@@ -257,10 +257,12 @@ between the read and the check.
   governs is `_mcp_anonymise_active`: when `BRISTLENOSE_MCP_ANONYMISE` is
   present (the desktop's v1 GLOBAL switch, injected by
   `overlayPreferences`, applied via serve restart) it wins BOTH ways and
-  the per-project DB flag is ignored; absent (CLI/tests), the project's
-  `mcp_anonymise` flag applies as before (off by default like the export
-  toggles; `PUT /api/projects/{id}/agent-settings` still flips it, read
-  at tool-call time).
+  the per-project DB flag is ignored; absent (CLI/tests), the
+  researcher-wide preference in `user_config_dir()/preferences.json`
+  applies, read at tool-call time (`bristlenose.preferences.resolve_anonymise`,
+  off by default; `PUT /api/projects/{id}/agent-settings` writes it). Since
+  18 Dec 2026 nothing reads the study's own `mcp_anonymise` except the
+  startup seed (docs/design-user-preferences.md).
   `mcp_server.py` itself still never imports `Person` (mechanical pin).
 
 - **Adding a tool?** Put `project_id` in the signature (folder scope is

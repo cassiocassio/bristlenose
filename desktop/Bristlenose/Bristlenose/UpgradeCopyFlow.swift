@@ -252,6 +252,10 @@ struct UpgradeCopyFlow {
         let row = host.addCopyRow(of: original, id: rowID, stagingPath: target.path)
         do {
             try await host.runCopy(entries, from: source, into: target, row: row)
+            // The answer travels with the copy, so no start of it can lose it.
+            if ProjectCopy.markAnsweredForUpgrade(copyAt: target, finalPlace: dest.url) == false {
+                log.notice("copy: no upgrade answer written into the copy; it may ask once")
+            }
             let originalID = StudyMarker.read(folder: source)
             if dest.inPlace {
                 try ProjectCopy.finishInPlace(destination: target, originalStudyID: originalID)

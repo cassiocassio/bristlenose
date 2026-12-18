@@ -90,6 +90,33 @@ enum ProjectCopy {
     /// never point it at the researcher's work.
     static let unfinishedMarker = ".bristlenose-copy-unfinished"
 
+    /// The researcher's answer to "Work on a copy of this project?", kept with the copy it
+    /// was given for (`db.UPGRADE_COPY_MARKER`): a one-line file in the copy's output
+    /// folder naming that folder as it will be once the copy is in place. The engine
+    /// upgrades a study carrying it without asking and deletes it after, so no start of
+    /// the copy asks again, however the starts race (owner's walk, 18 Dec 2026).
+    static let upgradeCopyMarker = ".bristlenose-upgrade-copy"
+
+    /// Writes `upgradeCopyMarker` into the copy being made at `target`, naming the output
+    /// folder at `destination`. A copy of a study never analysed has no output folder and
+    /// nothing to upgrade, so gets none (nil). A write that fails (false) leaves the copy
+    /// asking once, as before; it never stops the copy.
+    @discardableResult
+    static func markAnsweredForUpgrade(copyAt target: URL, finalPlace destination: URL) -> Bool? {
+        let output = target.appendingPathComponent(outputFolder, isDirectory: true)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: output.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else { return nil }
+        let named = destination.appendingPathComponent(outputFolder, isDirectory: true).path
+        do {
+            try Data((named + "\n").utf8).write(
+                to: output.appendingPathComponent(upgradeCopyMarker), options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     // MARK: - Names
 
     /// The name a copy takes, as the Mac names a duplicate: "Interviews copy", then

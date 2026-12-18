@@ -809,6 +809,25 @@
    "since": null
   },
   {
+   "id": "upgrade-copy-marker",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose-upgrade-copy"
+   ],
+   "kind": "record",
+   "written_by": [
+    "swift"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "A one-line file Work on a Copy writes in the copy's output folder, naming that folder: the researcher's answer to \"Work on a copy of this project?\", kept with the copy so no start of it asks again. The engine counts it only in the folder it names (db.is_upgrade_copy) and deletes it once an upgrade of the study succeeds. Debug and .dmg beta builds only.",
+   "version": null,
+   "older_build_on_newer": "unversioned: an older build ignores it",
+   "since": null
+  },
+  {
    "id": "deleted-by-bristlenose",
    "scope": "study",
    "root": "output-parent",

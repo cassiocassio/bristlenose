@@ -139,6 +139,69 @@ def test_an_answer_for_another_study_is_no_answer(
     assert _revision(db) == before
 
 
+def test_a_work_on_a_copy_copy_never_asks_and_the_mark_answers_one_upgrade(
+        mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """The owner's walk, 18 Dec 2026: Work on a Copy made the copy, and opening it asked
+    the same question again, because the start that opened it had lost the Mac's answer.
+    The copy carries the answer itself (``UPGRADE_COPY_MARKER``), with no answer in the
+    environment, and the mark goes once the upgrade it answered is done."""
+    from bristlenose.server.db import UPGRADE_COPY_MARKER, is_upgrade_copy
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    tree = db.parent.parent
+    mark = tree / UPGRADE_COPY_MARKER
+    mark.write_text(f"{tree}\n", encoding="utf-8")
+    assert is_upgrade_copy(tree)
+    _open(db)
+    assert _revision(db) == sc.head_revision()
+    assert not mark.exists(), "one answer, one upgrade"
+
+
+@pytest.mark.parametrize("written", ["", "elsewhere"])
+def test_a_mark_naming_another_folder_is_no_answer(
+        written: str, mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """A copy of the copy made in Finder carries a mark naming the folder it came from: it
+    is a study like any other, and asks."""
+    from bristlenose.server.db import UPGRADE_COPY_MARKER, StudyUpgradeNeedsConsentError
+
+    mac("debug")
+    _project, db = _old_study(tmp_path)
+    tree = db.parent.parent
+    named = str(tmp_path / "the copy it came from" / "bristlenose-output") if written else ""
+    (tree / UPGRADE_COPY_MARKER).write_text(named, encoding="utf-8")
+    before = db.read_bytes()
+    with pytest.raises(StudyUpgradeNeedsConsentError):
+        _open(db)
+    assert db.read_bytes() == before
+
+
+def test_the_mac_writes_the_mark_the_engine_reads() -> None:
+    """One file name in two languages: Work on a Copy writes it (Swift), the engine reads
+    it. A rename on one side would bring the second question back with every test green."""
+    import re
+
+    from bristlenose.server.db import UPGRADE_COPY_MARKER
+
+    swift = (ROOT / "desktop/Bristlenose/Bristlenose/ProjectCopy.swift").read_text(encoding="utf-8")
+    found = re.search(r'static let upgradeCopyMarker = "([^"]+)"', swift)
+    assert found is not None, "ProjectCopy.upgradeCopyMarker is gone"
+    assert found.group(1) == UPGRADE_COPY_MARKER
+
+
+def test_serve_admission_takes_the_copys_mark_too(
+        mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """The serve's own gate, before crash recovery (``refuse_an_unconsented_upgrade``),
+    reads the same answer, or a copy would be stopped at the door it now passes."""
+    from bristlenose.server.db import UPGRADE_COPY_MARKER, refuse_an_unconsented_upgrade
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    tree = db.parent.parent
+    (tree / UPGRADE_COPY_MARKER).write_text(str(tree), encoding="utf-8")
+    refuse_an_unconsented_upgrade(tree)   # raises if it would ask
+
+
 def test_the_answer_covers_the_tree_a_crashed_run_set_aside(
         mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
     from bristlenose.server.db import UPGRADE_CONSENT_ENV, upgrade_needs_consent

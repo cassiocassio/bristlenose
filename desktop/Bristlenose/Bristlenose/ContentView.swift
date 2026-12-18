@@ -1109,7 +1109,11 @@ struct ContentView: View {
                 pendingStart = nil
                 // Only if the window still shows the study the defer was for.
                 if pending.id == selectedProjectID {
-                    serveFleet.manager(for: pending.id).start(projectPath: pending.path)
+                    // The row's path now, not when the start was put off: the folder
+                    // may have moved since (a copy leaving its staging folder).
+                    let path = projectIndex.projects.first(where: { $0.id == pending.id })?.path
+                        ?? pending.path
+                    serveFleet.manager(for: pending.id).start(projectPath: path)
                 }
             }
             if let id = selectedProjectID { serveFleet.front(id) }
@@ -2019,6 +2023,12 @@ struct ContentView: View {
                         // tuning, and be willing to revert to eager and pay the
                         // memory: the researcher expects to switch context and
                         // see their work.
+                        //
+                        // The row's path as it is NOW, not as captured: a copy made by
+                        // Work on a Copy is selected in its staging folder and has moved
+                        // by the time this runs, and a start on the old path tore down
+                        // the copy's engine (owner's walk, 18 Dec 2026).
+                        let path = projectIndex.projects.first(where: { $0.id == id })?.path ?? path
                         guard windowIsKey else {
                             pendingStart = (id: id, path: path)
                             return

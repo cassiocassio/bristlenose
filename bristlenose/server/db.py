@@ -403,15 +403,53 @@ def _unreleased_from(revision: str | None) -> list[str]:
 
 
 def _answered_for(db_path: Path | None) -> bool:
-    """Whether the researcher's answer was given for the study holding ``db_path``."""
+    """Whether the researcher's answer was given for the study holding ``db_path``.
+
+    Either for this start (``UPGRADE_CONSENT_ENV``), or once and for all when Work on a
+    Copy made the study (``UPGRADE_COPY_MARKER``): the copy exists to be upgraded, so a
+    start that lost the Mac's answer must not ask again (owner's walk, 18 Dec 2026).
+    """
     from bristlenose.utils.output_backup import backup_path_for
 
+    if db_path is None:
+        return False
+    tree = db_path.resolve().parent.parent
+    if is_upgrade_copy(tree):
+        return True
     given = os.environ.get(UPGRADE_CONSENT_ENV, "")
-    if not given or db_path is None:
+    if not given:
         return False
     answered = Path(given).resolve()
-    tree = db_path.resolve().parent.parent
     return tree in (answered, backup_path_for(answered))
+
+
+UPGRADE_COPY_MARKER = ".bristlenose-upgrade-copy"
+"""The file Work on a Copy leaves in the copy's output folder, naming that folder.
+
+The researcher chose to work on a copy so that the copy could be upgraded: the mark is
+that answer, kept with the study, so no start of the copy asks the question again. It
+counts only in the folder it names (a copy of the copy made in Finder is a study like any
+other) and is deleted once an upgrade of the study succeeds, so it answers one upgrade.
+"""
+
+
+def is_upgrade_copy(tree: Path) -> bool:
+    """Whether the output folder ``tree`` carries Work on a Copy's mark, made for it."""
+    try:
+        written = (tree / UPGRADE_COPY_MARKER).read_text(encoding="utf-8").strip()
+        return bool(written) and Path(written).resolve() == tree.resolve()
+    except (OSError, ValueError):
+        return False
+
+
+def _clear_upgrade_copy_mark(db_path: Path) -> None:
+    """The upgrade the mark answered is done: a later one asks as for any study."""
+    mark = db_path.resolve().parent.parent / UPGRADE_COPY_MARKER
+    try:
+        mark.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("could not delete %s after the upgrade", UPGRADE_COPY_MARKER,
+                       exc_info=True)
 
 
 BRANCH_COPY_MARKER = ".bristlenose-branch-copy"
@@ -821,6 +859,8 @@ def init_db(engine: Engine) -> None:
                 "This build would update the study to a format no released Bristlenose "
                 "can open, so it asks first.")
         _upgrade(engine)
+        if db_file is not None:
+            _clear_upgrade_copy_mark(db_file)
     # Last, and only once the study is open: a refusal above leaves every copy (R10).
     path = engine.url.database
     if path and path != ":memory:":

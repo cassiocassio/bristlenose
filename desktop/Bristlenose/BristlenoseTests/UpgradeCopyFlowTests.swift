@@ -178,6 +178,47 @@ struct UpgradeCopyFlowTests {
         #expect(host.journal == nil)
     }
 
+    /// The owner's walk, 18 Dec 2026: the copy asked "Work on a copy of this project?"
+    /// again, because the start that opened it had lost the app's answer. The answer now
+    /// travels in the copy, naming its output folder where it ends up, never the staging
+    /// folder it was made in; the original gets none.
+    @Test func theCopyCarriesTheAnswerNamingWhereItEndsUp() async throws {
+        let root = try scratch()
+        let host = Host()
+        _ = await UpgradeCopyFlow(screens: Screens([.copy]), host: host)
+            .run(original: try original(in: root))
+        let output = ProjectCopy.outputFolder
+        let mark = root.appendingPathComponent("Interviews copy/\(output)/\(ProjectCopy.upgradeCopyMarker)")
+        let written = try String(contentsOf: mark, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(written == root.appendingPathComponent("Interviews copy/\(output)").path)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent(
+            "Interviews/\(output)/\(ProjectCopy.upgradeCopyMarker)").path))
+    }
+
+    @Test func aCopyInAPlaceChosenCarriesTheAnswerForThatPlace() async throws {
+        let root = try scratch()
+        let other = try scratch()
+        let host = Host()
+        host.room = { $0.path == root.path ? 0 : nil }
+        let screens = Screens([.copy])
+        screens.rooms = [.elsewhere]
+        screens.locations = [other.appendingPathComponent("Elsewhere")]
+        _ = await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root))
+        let output = other.appendingPathComponent("Elsewhere/\(ProjectCopy.outputFolder)")
+        let written = try String(
+            contentsOf: output.appendingPathComponent(ProjectCopy.upgradeCopyMarker), encoding: .utf8)
+        #expect(written.trimmingCharacters(in: .whitespacesAndNewlines) == output.path)
+    }
+
+    @Test func aStudyNeverAnalysedGetsNoMark() throws {
+        let root = try scratch()
+        let bare = root.appendingPathComponent("Bare", isDirectory: true)
+        try FileManager.default.createDirectory(at: bare, withIntermediateDirectories: true)
+        #expect(ProjectCopy.markAnsweredForUpgrade(copyAt: bare, finalPlace: bare) == nil)
+        #expect(listing(bare).isEmpty)
+    }
+
     // MARK: - PERM
 
     @Test func noGrantAsksOnceThenCopies() async throws {

@@ -341,10 +341,12 @@ struct DeleteSessionPresentation: ViewModifier {
                     onConfirm: { Task { await finish(pending.preview) } }
                 )
                 .environmentObject(i18n)
+                .systemSheetControls()
             }
             .sheet(item: $binNotice) { notice in
                 DeleteSessionBinNoticeSheet(notice: notice, onDone: { binNotice = nil })
                     .environmentObject(i18n)
+                    .systemSheetControls()
             }
             .alert(
                 failureWords?.title ?? "",

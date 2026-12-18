@@ -150,6 +150,7 @@ private struct CopyDropPresentation: ViewModifier {
                     onAnalyse: analyseAction(state)
                 )
                 .environmentObject(i18n)
+                .systemSheetControls()
             }
             .alert(
                 i18n.t("desktop.chrome.copyDiskSpaceTitle"),
@@ -1463,6 +1464,7 @@ struct ContentView: View {
                     i18n: i18n,
                     screens: bridgeHandler.activeTab == .screens
                 )
+                .systemSheetControls()
             }
         }
         // Send to FigJam (native) — a board file for the plugin; needs a live
@@ -1475,6 +1477,7 @@ struct ContentView: View {
                     projectName: selectedProject?.name ?? "",
                     i18n: i18n
                 )
+                .systemSheetControls()
             }
         }
         // Send Feedback (native). Present in EVERY state: with a live serve the
@@ -1501,6 +1504,7 @@ struct ContentView: View {
             // One view whatever the serve does while it is up: see
             // `FeedbackSheet.init(port:)`.
             FeedbackSheet(port: serveManager?.runningPort, i18n: i18n, mode: feedbackSheetMode, onToast: { toast.show($0) })
+                .systemSheetControls()
         }
         // View ▸ Hide/Show Projects (⌘⌥S) acts on THIS window: publish our
         // `columnVisibility` binding as a scene focused value and let the menu
@@ -1541,6 +1545,7 @@ struct ContentView: View {
                     onSubscribed: { subscriptionGate.resumePending() }
                 )
                 .environmentObject(i18n)
+                .systemSheetControls()
             }
         }
         .sheet(isPresented: $showingAIConsent) {
@@ -1551,6 +1556,7 @@ struct ContentView: View {
             .environmentObject(i18n)
             .environmentObject(ollamaDownload)
             .interactiveDismissDisabled(!aiConsentReviewMode)
+            .systemSheetControls()
         }
         .modifier(CopyDropPresentation(
             newFilesSheet: $newFilesSheet,
@@ -1573,6 +1579,7 @@ struct ContentView: View {
                 }
             )
             .environmentObject(i18n)
+            .systemSheetControls()
         }
         .modifier(DeleteSessionPresentation(
             bridgeHandler: bridgeHandler,
@@ -1593,6 +1600,7 @@ struct ContentView: View {
                 }
             )
             .environmentObject(i18n)
+            .systemSheetControls()
         }
         .alert(
             i18n.t("desktop.chrome.locateError.title"),

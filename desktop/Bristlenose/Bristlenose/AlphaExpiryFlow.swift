@@ -58,6 +58,7 @@ struct AlphaExpiryFlow: ViewModifier {
                     onToast: { toast.show($0) },
                     onSent: { didSend = true }
                 )
+                .systemSheetControls()
             }
             .alert("Thanks for the feedback.", isPresented: presenting(.thanks)) {
                 Button("Get Bristlenose") { openSiteAndQuit() }

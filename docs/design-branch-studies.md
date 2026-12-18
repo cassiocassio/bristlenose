@@ -61,6 +61,8 @@ The 18 Dec repair used step 4 on five studies: four found first, and a fifth nes
 - **Old branch binaries.** A Debug app or sidecar built before this change shares the sidebar and migrates in place. Merge main into a branch and rebuild before opening a study with it.
 - **A path you pass by hand.** `bristlenose serve ~/Documents/…` from a worktree reaches whatever it is given, and a source build doesn't ask. The draft mark makes the Mac ask; the CLI trusts its operator.
 - **The MCP handshake** is still one file per container, so the last build to front a serve is what agents reach, a branch build included.
+- **Window restoration** is macOS's, kept per bundle id, so a branch build reopens as many windows as the last copy of the app to quit had, and the next `main` launch gets the branch's count. The windows come up empty, because each names a study only the other sidebar holds (checked 18 Dec 2026).
+- **A branch folder that can't be made** (a file in its place, a full disk) leaves that build with an empty sidebar that logs `Failed to save projects.json` on each change and never falls back to the shared one (checked 18 Dec 2026).
 - **Two copies of one branch's app** share that branch's sidebar file, as two copies of main always have.
 - **`route-c-phase1`** carries a plain-numbered `013`, colliding with main's released `013`. It must be renumbered before it lands; any study it upgraded looks normal and silently skipped a change.
 

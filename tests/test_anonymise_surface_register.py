@@ -1,7 +1,8 @@
 """Every surface that can send participant names out answers to the one Anonymise.
 
 docs/design-user-preferences.md, slice 5. Shaped like
-``test_serve_export_coverage.py``: the routes are read from ``app.openapi()``, so a
+``test_serve_export_coverage.py``: the routes are read from the routing table of the
+prod and the dev app (not only ``app.openapi()``, which leaves hidden routes out), so a
 new export route is unclassified until somebody decides which side it is on, and the
 build fails rather than the researcher's download.
 
@@ -193,12 +194,64 @@ STAYS_IN_THE_APP: dict[str, set[tuple[str, str]]] = {
     # Retired 16 Dec 2026; mounted only under --dev (docs/design-chat-lens.md).
     "dev only: the retired chat lens's lab page": {
         ("POST", "/api/dev/chat-lens/ask"),
+        ("GET", "/chat-lens"),
+    },
+    # Hidden from OpenAPI, so the register missed them until it read the routing
+    # table (Codex review of 30639028b). Mounted only under --dev and read in the
+    # developer's own browser; nothing here downloads or hands a file over.
+    "dev only: run diagnostics and lab pages for the developer's own browser": {
+        ("GET", "/api/dev/info"),
+        ("GET", "/api/dev/run"),
+        ("GET", "/api/dev/run.json"),
+        ("GET", "/api/dev/sessions-table-html"),
+        ("GET", "/api/dev/telemetry"),
+        ("POST", "/api/dev/telemetry"),
+        ("DELETE", "/api/dev/telemetry"),
+    },
+    "the server's own furniture: an icon and its API description, no study content": {
+        ("GET", "/favicon.ico"),
+        ("GET", "/openapi.json"),
+        ("GET", "/api/docs"),
+        ("GET", "/docs/oauth2-redirect"),
     },
 }
 
 
 def _routes() -> dict[tuple[str, str], dict]:
     return _routes_of(create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://"))
+
+
+def _route_keys(app) -> set[tuple[str, str]]:  # type: ignore[no-untyped-def]
+    """Every method and path the app answers, read from its routing table rather
+    than its OpenAPI document, which leaves out ``include_in_schema=False`` routes
+    (Codex review of 30639028b). Mounted sub-apps (static files, ``/mcp``, the dev
+    admin) are not routes of this app and are left out."""
+    from starlette.routing import Mount, Route
+
+    out: set[tuple[str, str]] = set()
+
+    def walk(routes) -> None:  # type: ignore[no-untyped-def]
+        for r in routes:
+            if isinstance(r, Mount):
+                continue
+            if isinstance(r, Route):
+                # Spelt as OpenAPI spells it: ``{path:path}`` is ``{path}`` there.
+                path = re.sub(r"\{(\w+):\w+\}", r"{\1}", r.path)
+                out.update((m, path) for m in (r.methods or set()) - {"HEAD"})
+            elif hasattr(r, "original_router"):  # an included APIRouter
+                walk(r.original_router.routes)
+            else:
+                raise AssertionError(f"a route of a kind the register cannot read: {r!r}")
+
+    walk(app.routes)
+    return out
+
+
+def _live_keys() -> set[tuple[str, str]]:
+    """The prod and the dev app together: a dev-only route is classified too."""
+    return _route_keys(
+        create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
+    ) | _route_keys(create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://"))
 
 
 def _routes_of(app) -> dict[tuple[str, str], dict]:  # type: ignore[no-untyped-def]
@@ -214,12 +267,20 @@ def _classified() -> set[tuple[str, str]]:
     return FOLLOWS_PREFERENCE | set(CARRIES_NO_NAMES) | SETS_THE_PREFERENCE | stays
 
 
-def _unclassified(routes: dict[tuple[str, str], dict]) -> set[tuple[str, str]]:
+def _unclassified(routes) -> set[tuple[str, str]]:  # type: ignore[no-untyped-def]
     return set(routes) - _classified()
 
 
+def test_the_routing_table_holds_every_documented_route() -> None:
+    """The walker reads at least what OpenAPI does, on both apps: a walker that lost
+    an included router would pass every check below by seeing less."""
+    for dev in (False, True):
+        app = create_app(project_dir=_FIXTURE_DIR, dev=dev, db_url="sqlite://")
+        assert set(_routes_of(app)) <= _route_keys(app)
+
+
 def test_every_route_is_classified() -> None:
-    assert _unclassified(_routes()) == set(), (
+    assert _unclassified(_live_keys()) == set(), (
         "a route is in no class: decide whether it follows the Anonymise preference, "
         "never carries names, or stays in the app, and list it here"
     )
@@ -233,10 +294,7 @@ def test_no_route_is_in_two_classes() -> None:
 
 def test_a_classified_route_still_exists() -> None:
     # Read on the dev app too, where the dev-only routes are mounted.
-    live = set(_routes()) | set(
-        _routes_of(create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://"))
-    )
-    assert _classified() - live == set(), "a classified route no longer exists"
+    assert _classified() - _live_keys() == set(), "a classified route no longer exists"
 
 
 def test_a_new_route_that_sends_quotes_out_is_caught() -> None:
@@ -253,6 +311,35 @@ def test_a_new_route_that_sends_quotes_out_is_caught() -> None:
     app.include_router(extra)
     app.openapi_schema = None
     assert _unclassified(_routes_of(app)) == {("POST", "/api/projects/{project_id}/share")}
+
+
+def test_a_new_hidden_route_is_caught() -> None:
+    """A route left out of the OpenAPI document still sends what it sends."""
+    app = create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
+
+    @app.get("/api/projects/{project_id}/quiet-share", include_in_schema=False)
+    def quiet(project_id: int) -> dict:  # pragma: no cover - never called
+        return {}
+
+    assert _unclassified(_route_keys(app)) == {
+        ("GET", "/api/projects/{project_id}/quiet-share")
+    }
+
+
+def test_a_new_dev_only_route_is_caught(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The dev app is read too, so a route mounted only under ``--dev`` is classified."""
+    real = create_app
+
+    def with_dev_route(*args, **kwargs):  # type: ignore[no-untyped-def]
+        app = real(*args, **kwargs)
+        if kwargs.get("dev"):
+            @app.post("/api/dev/share")
+            def share() -> dict:  # pragma: no cover - never called
+                return {}
+        return app
+
+    monkeypatch.setitem(globals(), "create_app", with_dev_route)
+    assert _unclassified(_live_keys()) == {("POST", "/api/dev/share")}
 
 
 def _body_fields(api: dict, op: dict) -> set[str]:

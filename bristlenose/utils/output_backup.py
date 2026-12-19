@@ -703,6 +703,8 @@ def _close_dead_local_run(failed: Path) -> bool:
     exists (even under another start time: a reused pid is left open too), one
     this Mac cannot inspect (another user's, on a shared study), and a foreign or unprovable marker or one naming another run are
     left open, and refuse as in 0.49.0. So is any run off macOS (`_pid_exists`).
+    A cloned VM shares IOPlatformUUID; ownership assumes one kernel per machine
+    id, as 0.49.0's set-aside and stranded checks already do (deferred, 19 Dec).
     """
     from bristlenose.events import events_path
     from bristlenose.run_condition import read_condition

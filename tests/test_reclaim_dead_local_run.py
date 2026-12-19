@@ -230,6 +230,22 @@ def test_a_marker_that_does_not_name_this_run_is_not_closed(out: Path, field, va
     assert startup_refusal(out) is StartupRefusal.UNVERIFIED_UNFINISHED
 
 
+def test_a_mac_that_cannot_name_itself_closes_nothing(out: Path, monkeypatch) -> None:
+    """No machine id here, none in the marker: two unknowns are not a match."""
+    _strand_a_reanalyse(out)
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait(timeout=30)
+    marker = json.loads(pid_file_path(out).read_text(encoding="utf-8"))
+    assert marker["run_id"] == read_events(events_path(out))[-1].run_id
+    assert marker["start_time"].strip()
+    marker.update(pid=gone.pid, machine_id=None)
+    pid_file_path(out).write_text(json.dumps(marker), encoding="utf-8")
+    monkeypatch.setattr("bristlenose.utils.machine_identity.machine_id", lambda: None)
+    assert output_backup.reclaim_stale(out) is output_backup.RestoreOutcome.RESTORED
+    assert not _closed(out)
+    assert startup_refusal(out) is StartupRefusal.UNVERIFIED_UNFINISHED
+
+
 @_CLOSES
 def test_a_run_whose_process_has_gone_is_closed(out: Path) -> None:
     _strand_a_reanalyse(out)
@@ -248,7 +264,7 @@ def test_a_process_this_user_cannot_signal_is_not_proof_of_death() -> None:
     assert output_backup._pid_exists(1) is None
 
 
-@pytest.mark.parametrize("platform", ["linux", "win32"])
+@pytest.mark.parametrize("platform", ["linux", "win32", "freebsd14"])
 def test_off_macos_nothing_is_proof_of_death(monkeypatch, platform: str) -> None:
     """Linux: a container or cloned VM sharing the machine id sees ESRCH for a writer alive
     in another PID namespace. Windows: `os.kill` would end the process. Even a pid that has

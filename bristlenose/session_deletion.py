@@ -439,10 +439,25 @@ def delete(
         # files went to the Trash, the outputs were purged and the rows stayed.
         engine, db_factory = _open_study_db(output_dir)
     try:
+        if db_factory is not None:
+            _refuse_if_changed_elsewhere(db_factory)
         return _delete_opened(project_dir, output_dir, session_id, preview, trash, db_factory)
     finally:
         if engine is not None:
             engine.dispose()
+
+
+def _refuse_if_changed_elsewhere(db_factory: Callable[[], Any]) -> None:
+    """Raise ``StudyChangedElsewhereError`` before any file moves, if another build upgraded
+    the study under this one: the commit guard refuses too, but only once the files have
+    gone and the outputs are purged (found by review, 19 Dec 2026)."""
+    from bristlenose.server.db import refuse_if_changed_elsewhere
+
+    db = db_factory()
+    try:
+        refuse_if_changed_elsewhere(db)
+    finally:
+        db.close()
 
 
 def _open_study_db(output_dir: Path) -> tuple[Any, Callable[[], Any] | None]:

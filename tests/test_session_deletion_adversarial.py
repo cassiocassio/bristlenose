@@ -896,3 +896,25 @@ def test_the_preview_does_not_recover_while_a_pass_is_busy(study) -> None:
     assert not journal.exists()
     assert again["refusal"] is None
     assert shown["refusal"] == sd.REFUSE_UNFINISHED
+
+
+def test_a_study_another_build_upgraded_refuses_before_any_file_moves(study, monkeypatch) -> None:
+    """Found by review, 19 Dec 2026: the commit guard refused only after the files moved and
+    the outputs were purged."""
+    from bristlenose.server import db as db_module
+
+    project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
+    inter = project / "bristlenose-output" / ".bristlenose" / "intermediate"
+    before = _files_holding(inter, CANARY)
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        digest = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()["digest"]
+        monkeypatch.setattr(db_module, "_shipped", lambda: frozenset())  # another build's head
+        r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
+    assert r.status_code == 409, r.text
+    assert (project / "beta.vtt").exists()
+    assert not trash_dir.exists() or not any(trash_dir.iterdir())
+    assert _files_holding(inter, CANARY) == before
+    assert not _journal(project).exists()

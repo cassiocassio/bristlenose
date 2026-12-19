@@ -1263,34 +1263,41 @@ async def materialise_completed_signal_snapshot(
     This function is intentionally not called by either Signals reader route.
     It is the only bridge from a successful AutoCode/reapply completion to the
     durable lens artifact.
+
+    Marked busy, and waited for a delete, across the build AND the store: a delete that
+    started after the build but before the store would otherwise find nothing busy, and
+    the stored snapshot keep its session's quotes (found by review, 19 Dec 2026).
     """
-    async with _SNAPSHOT_WRITE_LOCKS[project_id]:
-        result = await _build_codebook_analysis(
-            project_id,
-            db=db,
-            elaborate=True,
-            project_dir=project_dir,
-        )
-        # The answer as the engine made it: a stored report holds no derived time.
-        payload = quote_times.strip_from_signals(result.model_dump(mode="json"))
-        # A snapshot is the reader's frozen last-good report.  The elaboration
-        # layer deliberately returns cache hits on a provider failure, which is
-        # right for an interactive reader but not sufficient to replace this
-        # artifact: a partial answer would erase completed findings offline.
-        if not _signal_snapshot_has_complete_narratives(payload):
-            logging.getLogger(__name__).warning(
-                "Signal snapshot materialisation skipped for project %s: "
-                "not every computed card has a narrative",
+    with busy.working("signals"):
+        await busy.wait_for_deletes()
+        async with _SNAPSHOT_WRITE_LOCKS[project_id]:
+            result = await _build_codebook_analysis(
                 project_id,
+                db=db,
+                elaborate=True,
+                project_dir=project_dir,
+                _waited=True,
             )
-            return
-        store_completed_snapshot(
-            db,
-            project_id,
-            source=source,
-            payload=payload,
-        )
-        db.commit()
+            # The answer as the engine made it: a stored report holds no derived time.
+            payload = quote_times.strip_from_signals(result.model_dump(mode="json"))
+            # A snapshot is the reader's frozen last-good report.  The elaboration
+            # layer deliberately returns cache hits on a provider failure, which is
+            # right for an interactive reader but not sufficient to replace this
+            # artifact: a partial answer would erase completed findings offline.
+            if not _signal_snapshot_has_complete_narratives(payload):
+                logging.getLogger(__name__).warning(
+                    "Signal snapshot materialisation skipped for project %s: "
+                    "not every computed card has a narrative",
+                    project_id,
+                )
+                return
+            store_completed_snapshot(
+                db,
+                project_id,
+                source=source,
+                payload=payload,
+            )
+            db.commit()
 
 
 def _signal_snapshot_has_complete_narratives(payload: dict[str, Any]) -> bool:

@@ -602,3 +602,25 @@ def test_a_job_whose_database_will_not_open_leaves_no_first_apply_behind() -> No
         asyncio.run(autocode.run_autocode_job(factory, 7, "garrett", None))
     assert autocode._FIRST_APPLY_CODING == before
     assert not autocode.first_apply_ending(7, "garrett")
+
+
+def test_a_signals_snapshot_is_stored_inside_its_busy_mark(monkeypatch) -> None:
+    """Found by review, 19 Dec 2026: the build released "signals" on return and the store
+    came after, so a delete starting between them saw nothing busy and the stored
+    snapshot kept the deleted session's quotes."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from bristlenose.server import busy
+    from bristlenose.server.routes import signals as signals_route
+
+    async def built(*a, **k):
+        return SimpleNamespace(model_dump=lambda mode: {"codebooks": []})
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(signals_route, "_build_codebook_analysis", built)
+    monkeypatch.setattr(signals_route, "store_completed_snapshot",
+                        lambda *a, **k: seen.append(busy.active_kinds()))
+    db = SimpleNamespace(commit=lambda: seen.append(busy.active_kinds()))
+    asyncio.run(signals_route.materialise_completed_signal_snapshot(db, 1, source="test"))
+    assert len(seen) == 2 and all("signals" in kinds for kinds in seen)

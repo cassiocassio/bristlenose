@@ -29,13 +29,7 @@ _warned: set[str] = set()
 
 
 def lock_path(output_dir: Path) -> Path:
-    """Beside the output folder as it really is: every alias of one tree shares one lock.
-
-    ``run --output /disk/out`` and a delete through ``/study/bristlenose-output``, a link
-    to it, took two different locks and excluded nothing (found by review, 19 Dec 2026).
-    """
-    real = output_dir.resolve()
-    return real.parent / f".{real.name}.lock"
+    return output_dir.parent / f".{output_dir.name}.lock"
 
 
 def _unlocked(path: Path, exc: BaseException | str) -> None:

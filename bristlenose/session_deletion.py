@@ -433,18 +433,34 @@ def delete(
     if digest != preview.digest:
         raise DeletionRefusedError(REFUSE_CHANGED)
     output_dir = output_dir_of(project_dir)
-    engine = None
-    if db_factory is None:
-        # Found 18 Dec 2026: a damaged database was opened only after the move, so the
-        # files went to the Trash, the outputs were purged and the rows stayed.
-        engine, db_factory = _open_study_db(output_dir)
+    journal_path = _journal_path(output_dir)
+    journal_path.parent.mkdir(parents=True, exist_ok=True)
+    # Marked, then looked: the claim is the mark a starting run also takes (``hold_for_run``),
+    # and only then is "is a run in progress?" asked again. ``prepare`` asked before the
+    # mark, so a run that started in between went unseen (found by review, 19 Dec 2026).
+    if not _claim(journal_path, kind="delete"):
+        held = _read_json(_claim_path(journal_path))
+        raise DeletionRefusedError(
+            REFUSE_RUNNING if isinstance(held, dict) and held.get("kind") == "run"
+            else REFUSE_DELETING
+        )
     try:
-        if db_factory is not None:
-            _refuse_if_changed_elsewhere(db_factory)
-        return _delete_opened(project_dir, output_dir, session_id, preview, trash, db_factory)
+        if _run_in_progress(output_dir):
+            raise DeletionRefusedError(REFUSE_RUNNING)
+        engine = None
+        if db_factory is None:
+            # Found 18 Dec 2026: a damaged database was opened only after the move, so the
+            # files went to the Trash, the outputs were purged and the rows stayed.
+            engine, db_factory = _open_study_db(output_dir)
+        try:
+            if db_factory is not None:
+                _refuse_if_changed_elsewhere(db_factory)
+            return _delete_opened(project_dir, output_dir, session_id, preview, trash, db_factory)
+        finally:
+            if engine is not None:
+                engine.dispose()
     finally:
-        if engine is not None:
-            engine.dispose()
+        _release(journal_path)
 
 
 def _refuse_if_changed_elsewhere(db_factory: Callable[[], Any]) -> None:
@@ -579,7 +595,7 @@ def _claim_path(path: Path) -> Path:
     return path.with_name(path.name + ".claim")
 
 
-def _claim(path: Path) -> bool:
+def _claim(path: Path, kind: str = "recovery") -> bool:
     """Take the one claim to finish this journal; False if another live process holds it.
 
     Two starts finishing the same dead owner's journal both purged it, and the second's
@@ -609,9 +625,39 @@ def _claim(path: Path) -> bool:
             stale.unlink(missing_ok=True)
             continue
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps(_owner()))
+            fh.write(json.dumps({**_owner(), "kind": kind}))
         return True
     return False
+
+
+def hold_for_run(project_dir: Path, *, wait_for_delete: float = 60.0) -> Callable[[], None]:
+    """Hold off a Delete Session while a run starts; returns the release.
+
+    A run used to check for a delete before it published "running", so a delete that
+    started in between went ahead, and under ``--clean`` the run set the output folder
+    aside while the delete purged inside it (found by review, 19 Dec 2026). The run takes
+    the delete's own claim from that check until ``run_started`` is written, so a delete
+    refuses with ``run_in_progress`` in the meantime and sees the run after it.
+
+    A delete holding the claim is waited for, up to ``wait_for_delete`` seconds, then
+    refused with :class:`DeleteInProgressError`. Another run holding it is left to
+    ``run_lifecycle``, which refuses a second run itself.
+    """
+    import time
+
+    path = _journal_path(output_dir_of(project_dir))
+    if not path.parent.is_dir():
+        return lambda: None  # no output yet: nothing could be deleting from it
+    deadline = time.monotonic() + wait_for_delete
+    while True:
+        if _claim(path, kind="run"):
+            return lambda: _release(path)
+        held = _read_json(_claim_path(path))
+        if isinstance(held, dict) and held.get("kind") == "run":
+            return lambda: None
+        if time.monotonic() >= deadline:
+            raise DeleteInProgressError("a session is being deleted from this study now")
+        time.sleep(0.1)
 
 
 def _release(path: Path) -> None:

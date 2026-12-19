@@ -71,6 +71,10 @@ bristlenose.log.*
 !tests/fixtures/**/.bristlenose/intermediate/
 !tests/fixtures/**/.bristlenose/intermediate/**
 
+# The study's lock (bristlenose/utils/study_lock.py): an empty file a run or a serve creates
+# beside the output folder. Tests that serve the committed smoke fixture in place make one.
+.bristlenose-output.lock
+
 # Local font files for typography mockups (proprietary/large, not committed)
 docs/mockups/fonts/*.ttf
 docs/mockups/fonts/*.woff2

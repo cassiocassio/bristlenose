@@ -23,7 +23,9 @@ logger = logging.getLogger(__name__)
 
 _POLL_S = 0.02
 
-#: Shared holds this process keeps until it exits, by lock path.
+#: Shared holds this process keeps until it exits, by the output folder as it was named when
+#: the hold was taken: a drop finds its hold by that, never by a path worked out again after a
+#: stash has changed what the name points at (found by review, 19 Dec 2026).
 _held: dict[str, int] = {}
 _warned: set[str] = set()
 
@@ -95,10 +97,10 @@ def shared(output_dir: Path, wait: float) -> contextlib.AbstractContextManager[b
 
 def hold_shared_for_process(output_dir: Path, wait: float) -> bool:
     """Hold the study's lock shared until this process exits; False if a delete outlasts ``wait``."""
-    path = lock_path(output_dir)
-    key = str(path.absolute())
+    key = str(output_dir.absolute())
     if key in _held:
         return True
+    path = lock_path(output_dir)
     fd = _open(path)
     if fd is None:
         return True
@@ -112,7 +114,7 @@ def hold_shared_for_process(output_dir: Path, wait: float) -> bool:
 
 def drop_shared(output_dir: Path) -> None:
     """Let go of this process's shared hold: only a run's retake around a recovery."""
-    fd = _held.pop(str(lock_path(output_dir).absolute()), None)
+    fd = _held.pop(str(output_dir.absolute()), None)
     if fd is not None:
         os.close(fd)
 

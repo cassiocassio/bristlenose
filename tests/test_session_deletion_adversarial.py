@@ -1456,3 +1456,55 @@ def test_analyze_holds_the_lock_while_it_analyses(study, monkeypatch) -> None:
     transcripts = _out(project) / "transcripts-raw"
     r = CliRunner().invoke(app, ["analyze", str(transcripts)])
     assert seen == {"free": False}, r.output
+
+
+@needs_flock
+def test_a_clean_run_on_a_linked_output_keeps_its_lock_across_the_stash(study, tmp_path) -> None:
+    """Found by the fourth review: a lock named from the resolved output was the link's
+    target's, and the stash moves the link itself, so after it every delete looked beside
+    the study, found that lock free, and landed before the run's restore."""
+    import shutil
+
+    project, sid_of, trash_dir = study
+    real = tmp_path / "disk" / "out"
+    real.parent.mkdir()
+    shutil.move(str(_out(project)), str(real))
+    _out(project).symlink_to(real, target_is_directory=True)
+    beta = sid_of["beta.vtt"]
+    digest = sd.prepare(project, beta).digest
+    child = _Child(_RUN_CLEAN, str(project))
+    try:
+        child.expect("stashed")
+        with pytest.raises(sd.DeletionRefusedError) as e:
+            sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+        assert e.value.code == sd.REFUSE_RUNNING
+    finally:
+        child.kill()
+    assert (project / "beta.vtt").exists()
+
+
+@needs_flock
+def test_a_serve_start_that_recovers_a_journal_imports_under_the_lock(study, monkeypatch) -> None:
+    """The recovering branch of the start, which the no-journal test doesn't reach: the
+    import still runs under the shared hold, and the hold goes once it is done."""
+    from bristlenose.server import app as app_module
+    from bristlenose.server import importer
+
+    project, _, _ = study
+    _dead_journal(project)
+    real_import = importer.import_project
+    seen: dict[str, bool] = {}
+
+    def importing(*a, **k):
+        seen["free during"] = _lock_is_free(project)
+        return real_import(*a, **k)
+
+    monkeypatch.setattr(importer, "import_project", importing)
+    engine, factory = _db(project)
+    try:
+        assert app_module._import_on_startup(factory, project) is True
+    finally:
+        engine.dispose()
+    assert not _journal(project).exists()
+    assert seen == {"free during": False}
+    assert _lock_is_free(project)

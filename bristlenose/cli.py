@@ -2182,6 +2182,12 @@ def run(
         console.print("  [dim]Dev mode: responsive playground enabled[/dim]")
     console.print("  [dim]Press Ctrl-C to stop the server[/dim]")
 
+    # The run is over: the report that serves now is a serve, not a run, and it holds no
+    # lock. Kept, a delete in it conflicted with its own process and refused run_in_progress
+    # for as long as the report served (found by review, 19 Dec 2026).
+    from bristlenose.utils import study_lock
+
+    study_lock.drop_shared(output_dir)
     try:
         _start_server(
             _serve_root_for(input_dir, output_dir),

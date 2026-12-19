@@ -1250,3 +1250,51 @@ def test_the_lock_file_is_registered(study) -> None:
         pass
     rel = study_lock.lock_path(_out(project)).relative_to(project).as_posix()
     assert _owner(rel, "output-parent") == "study-lock", rel
+
+
+def test_a_terminal_run_lets_go_of_the_lock_before_it_serves_the_report(study, monkeypatch) -> None:
+    """Found by review, 19 Dec 2026: `run` in a terminal goes on to serve the report in the
+    same process, still holding its shared lock, so every delete in that report conflicted
+    with its own process and refused run_in_progress for the life of the serve."""
+    from typer.testing import CliRunner
+
+    from bristlenose.cli import app
+    from tests.test_cli_output_backup_wiring import _Result, _seed_report
+
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    digest = sd.prepare(project, beta).digest
+    for target, value in [
+        ("bristlenose.cli._print_header", lambda *a, **k: None),
+        ("bristlenose.cli._build_estimator", lambda *a, **k: (None, None)),
+        ("bristlenose.config._populate_keys_from_keychain", lambda s: s),
+        ("bristlenose.cli._maybe_guide_provider_setup", lambda s: None),
+        ("bristlenose.cli._maybe_auto_doctor", lambda s, c: True),
+        ("bristlenose.preflight.api_key.preflight_api_key", lambda **kw: None),
+        ("bristlenose.cli._refuse_unsafe_study", lambda *a, **k: None),
+        ("bristlenose.cli._refuse_unsuitable_input", lambda *a, **k: None),
+        ("bristlenose.cli._stdin_is_a_terminal", lambda: True),
+        ("bristlenose.cli._find_open_port", lambda *a, **k: 1),
+        ("bristlenose.cli._print_pipeline_summary", lambda *a, **k: None),
+    ]:
+        monkeypatch.setattr(target, value)
+    seen: dict[str, object] = {}
+
+    async def ran(_self, _in, out, *a, **k):
+        _seed_report(Path(out) / "report-marker-dir", "new")
+        return _Result()
+
+    def serving(*a, **k):
+        # The report is up: a delete from its Sessions table must go ahead.
+        seen["free"] = _lock_is_free(project)
+        try:
+            sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+            seen["deleted"] = True
+        except sd.DeletionRefusedError as exc:
+            seen["deleted"] = exc.code
+
+    monkeypatch.setattr("bristlenose.pipeline.Pipeline.run", ran)
+    monkeypatch.setattr("bristlenose.cli._start_server", serving)
+    r = CliRunner().invoke(app, ["run", str(project), "--yes"])
+    assert "deleted" in seen, r.output
+    assert seen == {"free": True, "deleted": True}

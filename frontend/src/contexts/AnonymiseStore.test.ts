@@ -6,6 +6,7 @@ import {
   getAnonymise,
   loadAnonymise,
   setAnonymise,
+  subscribe,
 } from "./AnonymiseStore";
 import { copyQuotesToClipboard } from "../utils/exportActions";
 import { getQuotesSnapshot, initFromQuotes, resetStore } from "./QuotesContext";
@@ -62,9 +63,60 @@ describe("AnonymiseStore", () => {
   });
 
   it("puts the old value back when the serve refuses", async () => {
+    applyHostAnonymise(false);
     vi.stubGlobal("fetch", respond({ detail: "no" }, false));
     expect(await setAnonymise(true)).toBe(false);
     expect(getAnonymise()).toBe(false);
+  });
+
+  // Codex review, 19 Dec 2026: the rollback kept the boolean and lost "unknown",
+  // so a refused write before the first read turned withheld into named.
+  it("a refused write before anything is known leaves names withheld", async () => {
+    vi.stubGlobal("fetch", respond({ detail: "no" }, false));
+    expect(await setAnonymise(false)).toBe(false);
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("tells its subscribers when unknown becomes off", () => {
+    const heard = vi.fn();
+    subscribe(heard);
+    applyHostAnonymise(false);
+    expect(getAnonymise()).toBe(false);
+    expect(heard).toHaveBeenCalled();
+  });
+
+  it("a read that left before a Mac push never undoes it", async () => {
+    let finish: (v: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise((r) => { finish = r; })));
+    const reading = loadAnonymise();
+    applyHostAnonymise(true);
+    finish({ ok: true, json: async () => ({ anonymise: false, hosted: true }) });
+    await reading;
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("a read that left before the researcher's switch never undoes it", async () => {
+    let finish: (v: unknown) => void = () => {};
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(new Promise((r) => { finish = r; }))
+      .mockResolvedValue({ ok: true, json: async () => ({ anonymise: true, hosted: false }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const reading = loadAnonymise();
+    await setAnonymise(true);
+    finish({ ok: true, json: async () => ({ anonymise: false, hosted: false }) });
+    await reading;
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("a refused switch never undoes a Mac push that came while it was saving", async () => {
+    applyHostAnonymise(false);
+    let refuse: (v: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise((r) => { refuse = r; })));
+    const writing = setAnonymise(true);
+    applyHostAnonymise(true);
+    refuse({ ok: false, json: async () => ({ detail: "no" }) });
+    await writing;
+    expect(getAnonymise()).toBe(true);
   });
 
   it("in the Mac app, asks the app and never the serve", async () => {

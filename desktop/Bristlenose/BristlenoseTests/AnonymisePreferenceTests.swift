@@ -34,15 +34,16 @@ struct AnonymisePreferenceTests {
 
     @Test func thePushIsABearerPutOfTheValue() throws {
         let url = try #require(URL(string: "http://127.0.0.1:5000/api/preferences"))
-        let request = ServeManager.anonymiseRequest(url: url, token: "tok", on: true)
+        let request = ServeManager.anonymiseRequest(url: url, token: "tok", on: true, revision: 7)
         #expect(request.url == url)
         #expect(request.httpMethod == "PUT")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         let body = try #require(request.httpBody)
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-        #expect(json.count == 1)
+        #expect(json.count == 2)
         #expect(json["anonymise"] as? Bool == true)
+        #expect(json["revision"] as? Int == 7)
     }
 
     /// The echo is read back: a 200 that resolves to the other value is not
@@ -64,7 +65,11 @@ struct AnonymisePreferenceTests {
         #expect(manager.preferencesURL == nil)
     }
 
-    private final class Pushed { var calls: [(UUID, Bool)] = [] }
+    private final class Pushed {
+        var calls: [(UUID, Bool)] = []
+        var revisions: [Int] = []
+        var answers: [@Sendable (Bool) -> Void] = []
+    }
 
     private static let running = UUID()
     private static let idle = UUID()
@@ -81,9 +86,11 @@ struct AnonymisePreferenceTests {
         fleet.applyProjectName = { _, _, _ in }
         let pushed = Pushed()
         fleet.anonymiseValue = { on }
-        fleet.applyAnonymise = { [weak fleet, pushed] manager, value in
+        fleet.applyAnonymise = { [weak fleet, pushed] manager, value, revision, done in
             guard let id = fleet?.managers.first(where: { $0.value === manager })?.key else { return }
             pushed.calls.append((id, value))
+            pushed.revisions.append(revision)
+            pushed.answers.append(done)
         }
         let m = fleet.manager(for: running)
         m.instance.state = .running(port: 5000)
@@ -104,6 +111,120 @@ struct AnonymisePreferenceTests {
             #expect(pushed.calls.map(\.0) == [Self.running, Self.running])
             #expect(pushed.calls.map(\.1) == [on, on])
         }
+    }
+
+    /// Two pushes can arrive out of order, so each carries a higher number and
+    /// the serve refuses an older one (Codex review, 19 Dec 2026).
+    @Test func eachPushCarriesAHigherRevision() {
+        let (fleet, pushed, dir) = Self.fleet(on: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        fleet.pushAnonymise()
+        fleet.pushAnonymise()
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(pushed.revisions.count == 3)
+        #expect(pushed.revisions == pushed.revisions.sorted() && Set(pushed.revisions).count == 3,
+                "revisions did not rise: \(pushed.revisions)")
+    }
+
+    // MARK: - The agent gate waits for the serve to take the value
+
+    private final class Gate { var calls: [Bool] = [] }
+
+    /// A shared study whose serve is pushed to (as every bundled serve is).
+    private static func gatedFleet(on: Box) -> (ServeFleet, Pushed, Gate, URL) {
+        let (fleet, pushed, dir) = Self.fleet(on: true)
+        fleet.anonymiseValue = { on.value }
+        fleet.awaitsAnonymiseAck = { _ in true }
+        fleet.agentAccessByID = { $0 == Self.running }
+        let gate = Gate()
+        fleet.applyAgentScope = { [weak fleet] manager, readable in
+            if fleet?.managers[Self.running] === manager { gate.calls.append(readable) }
+        }
+        return (fleet, pushed, gate, dir)
+    }
+
+    private final class Box { var value: Bool; init(_ v: Bool) { value = v } }
+
+    /// Let the main-actor hop in `pushAnonymise`'s answer run.
+    private static func settle() async {
+        for _ in 0..<20 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+
+    /// A serve opens to agents only once it has said it holds the value the app
+    /// holds; until then an agent could be answered with the old one.
+    @Test func theGateOpensOnlyAfterTheServeTakesTheValue() async {
+        let on = Box(true)
+        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(gate.calls.last == false, "the gate opened before the serve took the value")
+        let pushes = pushed.calls.count
+        pushed.answers.last?(true)
+        await Self.settle()
+        // The answer syncs at once (it pushes again as every sync does), rather
+        // than waiting for the next poll. That sync reads the real window roster,
+        // so the gate is read from one with this window shown.
+        #expect(pushed.calls.count > pushes, "the serve's answer did not start a sync")
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(gate.calls.last == true, "the serve's answer did not open the gate")
+    }
+
+    /// A refused or failed push leaves the gate shut.
+    @Test func aRefusedPushKeepsTheGateShut() async {
+        let on = Box(true)
+        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        fleet.syncHandshake(shown: [Self.running])
+        pushed.answers.last?(false)
+        await Self.settle()
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(!gate.calls.contains(true))
+    }
+
+    /// The switch moved: the gate shuts until the serve takes the new value, and
+    /// a late answer to the old push opens nothing.
+    @Test func aChangeShutsTheGateUntilTheNewValueIsTaken() async {
+        let on = Box(true)
+        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        fleet.syncHandshake(shown: [Self.running])
+        pushed.answers.last?(true)
+        await Self.settle()
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(gate.calls.last == true, "precondition: the gate is open")
+
+        on.value = false
+        let before = pushed.answers.count
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(gate.calls.last == false, "the gate stayed open on the old value")
+        // The answer to the On push, arriving late, must not count.
+        pushed.answers[before - 1](true)
+        await Self.settle()
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(gate.calls.last == false, "a late answer for the old value opened the gate")
+        pushed.answers.last?(true)
+        await Self.settle()
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(gate.calls.last == true)
+    }
+
+    /// The new value's answer comes first and the old one's after it: the late
+    /// answer must not take the place of the current one and shut the gate.
+    @Test func aLateAnswerForTheOldValueKeepsTheNewOne() async {
+        let on = Box(true)
+        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        fleet.syncHandshake(shown: [Self.running])
+        let old = pushed.answers.last
+        on.value = false
+        fleet.syncHandshake(shown: [Self.running])
+        pushed.answers.last?(true)
+        await Self.settle()
+        old?(true)
+        await Self.settle()
+        fleet.syncHandshake(shown: [Self.running])
+        #expect(gate.calls.last == true, "a late answer for the old value shut the gate")
     }
 
     /// The change itself, without waiting for a sync.

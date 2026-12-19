@@ -2,6 +2,7 @@
  *  as the column headings are (N177). */
 import i18n from "../i18n";
 import { saveQuotesSpreadsheet } from "./exportActions";
+import { _resetAnonymiseForTests, applyHostAnonymise } from "../contexts/AnonymiseStore";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -22,8 +23,19 @@ describe("saveQuotesSpreadsheet", () => {
     expect(url.searchParams.get("lang")).toBeTruthy();
   });
 
-  it("never sends anonymise: the server applies the researcher-wide preference", () => {
-    expect(downloadUrl("csv").searchParams.has("anonymise")).toBe(false);
+  // F4 (Codex review, 19 Dec 2026): the value the page shows goes with the request.
+  it.each([
+    [true, "true"],
+    [false, "false"],
+  ])("sends the value the page shows (%s)", (on, sent) => {
+    _resetAnonymiseForTests();
+    applyHostAnonymise(on);
+    expect(downloadUrl("csv").searchParams.get("anonymise")).toBe(sent);
+  });
+
+  it("withholds names before the value is known", () => {
+    _resetAnonymiseForTests();
+    expect(downloadUrl("xlsx").searchParams.get("anonymise")).toBe("true");
   });
 
   it("still sends the quotes and the headings", () => {

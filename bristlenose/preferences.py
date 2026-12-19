@@ -62,10 +62,23 @@ def carrier_overrides_file() -> bool:
     return not _hosted() and os.environ.get("BRISTLENOSE_MCP_ANONYMISE") is not None
 
 
-def set_host_anonymise(value: bool | None) -> None:
-    """Record the Mac app's Anonymise for this hosted serve (``None`` clears it)."""
-    global _host_anonymise
+#: The ``revision`` of the push ``_host_anonymise`` came from. The app numbers its
+#: pushes, and two PUTs can arrive out of order: an older one must not undo a newer.
+_host_revision: int | None = None
+
+
+def set_host_anonymise(value: bool | None, revision: int | None = None) -> bool:
+    """Record the Mac app's Anonymise for this hosted serve (``None`` clears it).
+
+    Returns False, changing nothing, for a push older than the one already applied.
+    """
+    global _host_anonymise, _host_revision
+    if revision is not None and _host_revision is not None and revision <= _host_revision:
+        return False
     _host_anonymise = value
+    if revision is not None:
+        _host_revision = revision
+    return True
 
 
 class PreferencesNotWritableError(Exception):

@@ -292,10 +292,11 @@ class TestExportsFollowThePreference:
                        "path": "/", "query_string": b""})
         export_mod._build_export_html = spy  # type: ignore[assignment]
         try:
-            export_mod.export_report(1, req, anonymise=None, locale="")
+            resp = export_mod.export_report(1, req, anonymise=None, locale="")
         finally:
             export_mod._build_export_html = orig  # type: ignore[assignment]
         assert captured["anonymised"] is True
+        assert resp.headers["x-bristlenose-anonymised"] == "true"
         assert "Zelda" not in json.dumps(captured["endpoints"])
 
     def test_clips_follow_the_preference_when_the_body_says_nothing(self) -> None:
@@ -344,6 +345,50 @@ class TestPreferencesApi:
         client = _named_client()
         assert client.put("/api/preferences", json={"anonymise": False}).json()["anonymise"] is False
         assert resolve_anonymise() is False
+
+
+class TestTheArtefactSaysWhatItGot:
+    """F3–F6 (Codex review, 19 Dec 2026): a download says which way it went, and a
+    late push from the Mac can't undo a newer one."""
+
+    @pytest.mark.parametrize("path", ["export/quotes.csv", "export/quotes.xlsx"])
+    @pytest.mark.parametrize("on", [True, False])
+    def test_a_spreadsheet_says_what_it_applied(self, path: str, on: bool) -> None:
+        write_preference("anonymise", not on)
+        resp = _named_client().get(f"/api/projects/1/{path}?anonymise={str(on).lower()}")
+        assert resp.headers["x-bristlenose-anonymised"] == ("true" if on else "false")
+
+    def test_a_spreadsheet_on_the_default_says_what_the_preference_gave(self) -> None:
+        write_preference("anonymise", True)
+        resp = _named_client().get("/api/projects/1/export/quotes.csv")
+        assert resp.headers["x-bristlenose-anonymised"] == "true"
+
+    @pytest.mark.parametrize("on", [True, False])
+    def test_the_html_report_says_what_it_applied(self, on: bool) -> None:
+        from starlette.requests import Request
+
+        from bristlenose.server.routes import export as export_mod
+
+        write_preference("anonymise", not on)
+        req = Request({"type": "http", "app": _named_client().app, "headers": [],
+                       "method": "GET", "path": "/", "query_string": b""})
+        resp = export_mod.export_report(1, req, anonymise=on, locale="")
+        assert resp.headers["x-bristlenose-anonymised"] == ("true" if on else "false")
+        assert (b"Zelda" in resp.body) is not on
+
+    def test_an_older_mac_push_never_undoes_a_newer_one(self, monkeypatch) -> None:
+        client = _named_client()
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        assert client.put(
+            "/api/preferences", json={"anonymise": True, "revision": 7}
+        ).status_code == 200
+        late = client.put("/api/preferences", json={"anonymise": False, "revision": 6})
+        assert late.status_code == 409
+        assert resolve_anonymise() is True
+        assert set(_csv_names(client)) == {""}
+        assert client.put(
+            "/api/preferences", json={"anonymise": False, "revision": 8}
+        ).json()["anonymise"] is False
 
 
 def _contention_probe(monkeypatch, thread_name: str):  # type: ignore[no-untyped-def]

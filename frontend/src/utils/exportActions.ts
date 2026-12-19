@@ -15,10 +15,11 @@
  *   4. Extract Video Clips — ffmpeg background job
  *
  * Anonymise (withhold participant *names*, keep codes p1, p2) is one
- * researcher-wide preference the server resolves for every download, so these
- * actions never send it (docs/design-user-preferences.md). The clipboard is built
- * here, so it reads `AnonymiseStore`; every action says which way it went with
- * `anonymiseStatusLine`.
+ * researcher-wide preference (docs/design-user-preferences.md). Every action here
+ * reads it from `AnonymiseStore` once and sends that value with its request, so a
+ * switch whose write is still on its way can't be overtaken; the server's own
+ * default is for callers that say nothing (agents). Every action says which way
+ * it went with `anonymiseStatusLine`.
  *
  * @module exportActions
  */
@@ -136,11 +137,15 @@ export function saveQuotesSpreadsheet(
     toast(t("export.noQuotesMatch"), undefined, "info");
     return;
   }
+  const anonymise = getAnonymise();
   const params = new URLSearchParams({
     quote_ids: ids.join(","),
     col_headers: buildQuoteColHeaders(t),
     // The sentiments are written in the report's language, as the headings are.
     lang: i18n.language,
+    // What the page shows now, read once: the request and the line agree, and a
+    // switch whose write is still on its way can't be overtaken by this download.
+    anonymise: String(anonymise),
   });
   const a = document.createElement("a");
   a.href = `/api/projects/${projectId}/export/quotes.${format}?${params.toString()}`;
@@ -149,7 +154,7 @@ export function saveQuotesSpreadsheet(
   a.click();
   document.body.removeChild(a);
   // In the Mac app the save panel carries the line; a browser download has no panel.
-  if (!isEmbedded()) toast(anonymiseStatusLine(t), undefined, "info");
+  if (!isEmbedded()) toast(anonymiseStatusLine(t, anonymise), undefined, "info");
 }
 
 
@@ -164,7 +169,9 @@ export async function extractVideoClips(
   t: TFunction,
 ): Promise<void> {
   try {
-    const result = await startClipExtraction(ids, getSubtitlePrefs().burnSubtitles);
+    const result = await startClipExtraction(
+      ids, getSubtitlePrefs().burnSubtitles, getAnonymise(),
+    );
     if (result.total === 0) {
       toast(t("export.clips.noClips"), undefined, "info");
       return;

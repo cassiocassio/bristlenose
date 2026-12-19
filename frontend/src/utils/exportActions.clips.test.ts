@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("./api", () => ({ startClipExtraction: vi.fn() }));
+vi.mock("./api", () => ({ startClipExtraction: vi.fn(), authHeaders: vi.fn(() => ({})) }));
 vi.mock("./toast", () => ({ toast: vi.fn() }));
 vi.mock("./announce", () => ({ announce: vi.fn() }));
 vi.mock("../contexts/ActivityStore", () => ({
@@ -31,14 +31,14 @@ describe("extractVideoClips — burn-in", () => {
   it("does not ask for burned copies by default", async () => {
     start.mockResolvedValue({ total: 2, pii_warning: false } as never);
     await extractVideoClips(["q1"], t);
-    expect(start).toHaveBeenCalledWith(["q1"], false);
+    expect(start).toHaveBeenCalledWith(["q1"], false, false);
   });
 
   it("asks for burned copies when the preference is on", async () => {
     setSubtitlePref("burnSubtitles", true);
     start.mockResolvedValue({ total: 2, pii_warning: false } as never);
     await extractVideoClips(["q1"], t);
-    expect(start).toHaveBeenCalledWith(["q1"], true);
+    expect(start).toHaveBeenCalledWith(["q1"], true, false);
   });
 
   it("tells the researcher when this ffmpeg cannot burn", async () => {
@@ -69,10 +69,34 @@ describe("extractVideoClips — burn-in", () => {
 });
 
 describe("extractVideoClips — anonymise", () => {
-  it("never sends it: the server applies the researcher-wide preference", async () => {
+  // F4 (Codex review, 19 Dec 2026): the value the page shows goes with the request,
+  // so an export started while the switch's write is still on its way can't
+  // overtake it and name everyone.
+  it.each([true, false])("sends the value the page shows (%s)", async (on) => {
+    applyHostAnonymise(on);
     start.mockResolvedValue({ total: 2, pii_warning: false } as never);
     await extractVideoClips(["q1"], t);
-    expect(start.mock.calls[0]).toEqual([["q1"], false]);
+    expect(start.mock.calls[0]).toEqual([["q1"], false, on]);
+  });
+
+  it("sends On while the switch's write is still pending", async () => {
+    let finish: (v: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise((r) => { finish = r; })));
+    const { setAnonymise } = await import("../contexts/AnonymiseStore");
+    const writing = setAnonymise(true);
+    start.mockResolvedValue({ total: 2, pii_warning: false } as never);
+    await extractVideoClips(["q1"], t);
+    expect(start.mock.calls[0][2]).toBe(true);
+    finish({ ok: true, json: async () => ({ anonymise: true, hosted: false }) });
+    await writing;
+    vi.unstubAllGlobals();
+  });
+
+  it("withholds names before the value is known", async () => {
+    _resetAnonymiseForTests();
+    start.mockResolvedValue({ total: 2, pii_warning: false } as never);
+    await extractVideoClips(["q1"], t);
+    expect(start.mock.calls[0][2]).toBe(true);
   });
 
   it("says what the server applied, over what the page last heard", async () => {

@@ -32,6 +32,8 @@ router = APIRouter(prefix="/api")
 
 class PreferencesBody(BaseModel):
     anonymise: bool
+    #: The Mac app's push number: a later push always has a higher one.
+    revision: int | None = None
 
 
 def _hosted() -> bool:
@@ -46,7 +48,8 @@ def get_preferences() -> dict[str, bool]:
 @router.put("/preferences")
 def put_preferences(body: PreferencesBody) -> dict[str, bool]:
     if _hosted():
-        set_host_anonymise(body.anonymise)
+        if not set_host_anonymise(body.anonymise, body.revision):
+            raise HTTPException(status_code=409, detail="a newer push has already arrived")
     elif carrier_overrides_file():
         # A write here would not apply: say so rather than echo a switch that stays put.
         raise HTTPException(status_code=409, detail="BRISTLENOSE_MCP_ANONYMISE is set where this server started, and it decides Anonymise")

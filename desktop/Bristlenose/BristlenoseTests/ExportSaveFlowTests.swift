@@ -33,6 +33,8 @@ private final class FakeServe: @unchecked Sendable {
     /// `release()`: a download that has reached its save panel and is still
     /// arriving, so an export stays pending after the panel.
     var holdBody: (URL) -> Bool = { _ in false }
+    /// Whether a 200 carries `X-Bristlenose-Anonymised`, as the real serve does.
+    var saysWhatItApplied = true
     private var held: [() -> Void] = []
     private var released = false
     private(set) var requested: [URL] = []
@@ -108,6 +110,10 @@ private final class FakeServe: @unchecked Sendable {
         var head = "HTTP/1.1 \(code) \(code == 200 ? "OK" : "Error")\r\n"
         head += "Content-Type: \(code == 200 ? "text/html" : "application/json")\r\n"
         if code == 200 { head += "Content-Disposition: attachment; filename=\"report.html\"\r\n" }
+        // As the serve does: the file says which way Anonymise went for it.
+        if code == 200, saysWhatItApplied {
+            head += "X-Bristlenose-Anonymised: \(anonymised ? "true" : "false")\r\n"
+        }
         head += "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n"
         let answer = {
             connection.send(content: Data((head + body).utf8),
@@ -188,8 +194,6 @@ private final class ExportRig {
             self.atPanel(panel)
             return self.destination
         }
-        // Never the app's own defaults: the test host is the real app's container.
-        coordinator.anonymiseIsOn = { false }
         coordinator.showAlert = { [weak self] in self?.alerts.append($0) }
     }
 
@@ -328,26 +332,39 @@ struct ExportSaveFlowTests {
 
     // MARK: - R74, after the save panel's switch was removed
 
-    /// The save panel says which way Anonymise is, as the preference stands,
-    /// and offers no switch: the serve resolves the preference, so the file and
-    /// the line agree, and one Save is one request (no refetch).
-    @Test func thePanelSaysWhichWayAnonymiseIsAndSavesOnce() async throws {
+    /// The save panel says which way Anonymise went for the file it saves, read
+    /// from the serve's answer, and offers no switch; one Save is one request
+    /// (no refetch). The artefact is checked too: an On line over a named file
+    /// is the failure (Codex review, 19 Dec 2026, of a fake that answered NAMED
+    /// whatever was asked).
+    @Test func thePanelSaysWhichWayAnonymiseWentAndSavesOnce() async throws {
         for on in [false, true] {
             let rig = try ExportRig(); defer { rig.cleanup() }
-            rig.coordinator.anonymiseIsOn = { on }
-            try await rig.export()
+            try await rig.export(query: "locale=en&anonymise=\(on)")
             await rig.until { rig.saved != nil }
 
             #expect(rig.panels == 1)
             #expect(rig.offered.first?.message
                     == (on ? "common.export.namesRemoved" : "common.export.namesIncluded"),
-                    "the panel's line did not follow the preference (on=\(on))")
+                    "the panel's line did not follow what the file got (on=\(on))")
+            #expect(rig.saved == (on ? "<html>ANONYMISED</html>" : "<html>NAMED</html>"),
+                    "the file saved is not the one the line describes (on=\(on))")
             #expect(rig.offered.first?.accessoryView == nil, "the save panel grew a control again")
             #expect(rig.serve.requested.count == 1, "one Save asked the server twice")
-            #expect(rig.serve.requested.first?.query?.contains("anonymise") == false,
-                    "the app put Anonymise back on the URL; the serve resolves it")
             #expect(rig.alerts.isEmpty)
         }
+    }
+
+    /// A download that doesn't say which way it went gets no line: the app's own
+    /// setting may have moved since the request left, so it vouches for nothing.
+    @Test func aFileThatDoesNotSayGetsNoLine() async throws {
+        let rig = try ExportRig(); defer { rig.cleanup() }
+        rig.serve.saysWhatItApplied = false
+        try await rig.export(query: "locale=en&anonymise=true")
+        await rig.until { rig.saved != nil }
+        #expect(rig.panels == 1)
+        #expect(rig.offered.first?.message.isEmpty ?? false,
+                "the panel vouched for a file that didn't say")
     }
 
     // MARK: - R76

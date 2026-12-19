@@ -397,10 +397,6 @@ struct WebView: NSViewRepresentable {
             panel.runModal() == .OK ? panel.url : nil
         }
 
-        /// Where the save panel's Anonymise line reads the preference. A seam so
-        /// a test never reads or writes the app's own defaults.
-        @MainActor var anonymiseIsOn: () -> Bool = { AnonymisePreference.isOn() }
-
         /// Show an alert. A seam so a test can see one without a modal loop.
         @MainActor var showAlert: (NSAlert) -> Void = { _ = $0.runModal() }
 
@@ -826,16 +822,17 @@ struct WebView: NSViewRepresentable {
             }
 
             // The HTML report and the quotes spreadsheets send participant
-            // data out, so their panel says which way Anonymise is: one
-            // read-only line, in the panel's message. It replaces the report's
-            // old "Choose where to save the report.", which said only what the
-            // panel is for. No control here: the preference is set in the
-            // export popover and Settings, nowhere else (owner ruling,
-            // 18 Dec 2026), and the serve resolves it, so the line and the
-            // file read the same value. Detected by URL path, so a blob: the
-            // SPA built gets no line it cannot vouch for.
-            if AnonymiseStatus.applies(to: requestURL) {
-                panel.message = AnonymiseStatus.line(i18n, on: anonymiseIsOn())
+            // data out, so their panel says which way Anonymise went: one
+            // read-only line, in the panel's message. No control here: the
+            // preference is set in the export popover and Settings, nowhere
+            // else (owner ruling, 18 Dec 2026). The line is read from the
+            // file being saved (the serve's `X-Bristlenose-Anonymised`), never
+            // from the app's setting, which may have moved since the request
+            // left (Codex review, 19 Dec 2026). A download that doesn't say,
+            // a `blob:` the SPA built among them, gets no line.
+            if AnonymiseStatus.applies(to: requestURL),
+               let applied = AnonymiseStatus.applied(by: response) {
+                panel.message = AnonymiseStatus.line(i18n, on: applied)
             }
 
             guard let chosen = chooseSaveDestination(panel) else {

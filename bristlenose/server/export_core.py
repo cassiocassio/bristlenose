@@ -77,6 +77,16 @@ def project_display_name(project: object) -> str:
     return getattr(project, "name", None) or getattr(project, "project_name", None) or "Research"
 
 
+#: Which way Anonymise went for the file a download carries, as ``true`` / ``false``:
+#: what the Mac's save panel says, read from the file it is saving rather than from
+#: the app's setting, which may have moved since the request left.
+ANONYMISED_HEADER = "X-Bristlenose-Anonymised"
+
+
+def anonymised_header(anonymised: bool) -> str:
+    return "true" if anonymised else "false"
+
+
 def attachment_disposition(filename: str) -> str:
     """A ``Content-Disposition`` header that survives any project name.
 

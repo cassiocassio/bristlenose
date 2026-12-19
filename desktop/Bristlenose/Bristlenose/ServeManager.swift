@@ -363,12 +363,15 @@ final class ServeManager: ObservableObject {
     }
 
     /// The PUT `setAnonymise` sends, apart so a test can read it.
-    nonisolated static func anonymiseRequest(url: URL, token: String, on: Bool) -> URLRequest {
+    nonisolated static func anonymiseRequest(
+        url: URL, token: String, on: Bool, revision: Int
+    ) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["anonymise": on])
+        request.httpBody = try? JSONSerialization.data(
+            withJSONObject: ["anonymise": on, "revision": revision])
         return request
     }
 
@@ -387,21 +390,27 @@ final class ServeManager: ObservableObject {
     /// token and on an echo that disagrees, because a serve left on "names
     /// included" after the researcher chose otherwise is the failure this call
     /// exists to prevent. It self-heals: every fleet sync re-pushes.
-    func setAnonymise(_ on: Bool) {
+    func setAnonymise(_ on: Bool, revision: Int, done: @escaping @Sendable (Bool) -> Void) {
         guard let url = preferencesURL else { return }
         guard let token = authToken else {
             log.error("anonymise push (\(on ? "on" : "OFF", privacy: .public)) skipped — no auth token")
+            done(false)
             return
         }
-        let request = Self.anonymiseRequest(url: url, token: token, on: on)
+        let request = Self.anonymiseRequest(url: url, token: token, on: on, revision: revision)
         URLSession.shared.dataTask(with: request) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            let honoured = error == nil && Self.anonymiseHonoured(status: status, data: data, wanted: on)
             if let error {
                 Self.scopeLog.error("preferences PUT failed: \(error.localizedDescription, privacy: .public)")
-            } else if !Self.anonymiseHonoured(status: status, data: data, wanted: on) {
+            } else if status == 409 {
+                // A newer push reached this serve first: expected, and that one counts.
+                Self.scopeLog.debug("preferences PUT \(revision, privacy: .public) overtaken by a newer push")
+            } else if !honoured {
                 Self.scopeLog.error(
                     "preferences PUT not honoured — status=\(status, privacy: .public) wanted anonymise=\(on, privacy: .public)")
             }
+            done(honoured)
         }.resume()
     }
 

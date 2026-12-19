@@ -173,7 +173,8 @@ the switch (`menuitemcheckbox`, Mac strings through `common.export.anonymise` /
 export says `common.export.namesRemoved` / `namesIncluded`: the copy toast, the clips
 toast (from the server's echo), the browser spreadsheet toast, the Export Report
 dialog footnote (which replaced its checkbox). The clipboard keeps the name column,
-blank. No client sends `anonymise`.
+blank. _Superseded 19 Dec 2026: every SPA export now sends the value it shows (see
+below); callers that send nothing, agents among them, still get the resolved value._
 
 **Mac.** `AnonymisePreference.swift`: the popover, Settings ▸ General and MCP Agents bind
 `mcpAnonymise`; a KVO observer pushes `PUT /api/preferences` to every running serve
@@ -194,6 +195,22 @@ and pins that no bridge action reads anonymise from its payload.
 the recursion limit, crashed every export instead of counting as damaged. On the CLI a
 `BRISTLENOSE_MCP_ANONYMISE` in the serve's environment overrode the file, so the switch
 silently stayed put: both PUTs now refuse with 409 and the menu says so.
+
+**Fixed after a blind Codex review (19 Dec 2026, F3–F6): the request decides, and
+the artefact says what it got.** Before, a switch still being saved could be
+overtaken by an export that left after it, and the Mac's save panel read the app's
+setting rather than the file, so the line and the file could disagree.
+- The SPA sends the value it shows on every export (dialog, Mac Export Report,
+  spreadsheet, clips). `AnonymiseStore` numbers its changes (an epoch): a read or a
+  refused write that started before a newer value never puts the older one back.
+- The HTML report, CSV and XLSX answer with `X-Bristlenose-Anonymised: true|false`;
+  clips already echoed `anonymised`. The Mac save panel's line is read from that
+  header, and a download without it gets no line.
+- Every Mac push carries a `revision` from one app-wide counter; a hosted serve
+  answers an older one with 409 and keeps what it has.
+- A shared study's agent gate opens only once its serve has taken the value the app
+  holds now (`ServeFleet.hasTakenAnonymise`, keyed on the serve's port); the answer
+  starts a sync, and a late answer for an old value counts for nothing.
 
 **Open for the owner.**
 - The exposed-serve eager restart and the restart-before-exposure (`ServeEnvStaleness`,

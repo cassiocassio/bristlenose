@@ -18,7 +18,9 @@ from starlette.responses import Response
 
 from bristlenose.preferences import resolve_anonymise
 from bristlenose.server.export_core import (
+    ANONYMISED_HEADER,
     ExportableQuote,
+    anonymised_header,
     attachment_disposition,
     csv_safe,
     excel_sheet_name,
@@ -140,9 +142,8 @@ async def export_quotes_csv(
     try:
         project = _check_project(db, project_id)
         ids = parse_quote_ids(quote_ids)
-        quotes = extract_quotes_for_export(
-            db, project_id, ids, anonymise=resolve_anonymise(anonymise)
-        )
+        anonymised = resolve_anonymise(anonymise)
+        quotes = extract_quotes_for_export(db, project_id, ids, anonymise=anonymised)
 
         if not quotes:
             raise HTTPException(status_code=404, detail="No quotes match the filter")
@@ -163,6 +164,7 @@ async def export_quotes_csv(
             media_type="text/csv; charset=utf-8",
             headers={
                 "Content-Disposition": attachment_disposition(filename),
+                ANONYMISED_HEADER: anonymised_header(anonymised),
             },
         )
     finally:
@@ -189,9 +191,8 @@ async def export_quotes_xlsx(
     try:
         project = _check_project(db, project_id)
         ids = parse_quote_ids(quote_ids)
-        quotes = extract_quotes_for_export(
-            db, project_id, ids, anonymise=resolve_anonymise(anonymise)
-        )
+        anonymised = resolve_anonymise(anonymise)
+        quotes = extract_quotes_for_export(db, project_id, ids, anonymise=anonymised)
 
         if not quotes:
             raise HTTPException(status_code=404, detail="No quotes match the filter")
@@ -255,6 +256,7 @@ async def export_quotes_xlsx(
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={
                 "Content-Disposition": attachment_disposition(filename),
+                ANONYMISED_HEADER: anonymised_header(anonymised),
             },
         )
     finally:

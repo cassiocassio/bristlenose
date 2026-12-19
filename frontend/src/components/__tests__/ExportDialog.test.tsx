@@ -42,7 +42,7 @@ describe("ExportDialog", () => {
     expect(hrefs).toHaveLength(1);
   });
 
-  it("states which way names go in place of a checkbox, and leaves the choice to the server", () => {
+  it("states which way names go in place of a checkbox, and sends what it states", () => {
     applyHostAnonymise(true);
     render(<ExportDialog open onClose={vi.fn()} />);
     expect(screen.getByTestId("bn-export-anonymise-line").textContent).toBe(
@@ -50,14 +50,16 @@ describe("ExportDialog", () => {
     );
     expect(screen.queryByRole("checkbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: i18n.t("buttons.export") }));
-    expect(hrefs[0]).not.toContain("anonymise");
+    expect(new URL(hrefs[0], "http://x").searchParams.get("anonymise")).toBe("true");
   });
 
-  it("says names are included when the preference is off", () => {
+  it("says names are included when the preference is off, and sends that", () => {
     applyHostAnonymise(false);
     render(<ExportDialog open onClose={vi.fn()} />);
     expect(screen.getByTestId("bn-export-anonymise-line").textContent).toBe(
       i18n.t("export.namesIncluded"),
     );
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("buttons.export") }));
+    expect(new URL(hrefs[0], "http://x").searchParams.get("anonymise")).toBe("false");
   });
 });

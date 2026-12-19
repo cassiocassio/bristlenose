@@ -54,7 +54,7 @@ import {
   postQuoteEditsState,
 } from "../shims/bridge";
 import { toggleFocusMode, useFocusMode } from "../contexts/FocusModeStore";
-import { applyHostAnonymise } from "../contexts/AnonymiseStore";
+import { applyHostAnonymise, getAnonymise } from "../contexts/AnonymiseStore";
 import { setQuoteEdits, toggleQuoteEdits, useQuoteEdits } from "../contexts/QuoteEditsStore";
 import { getDisplayPrefs, setDisplayPref, subscribeDisplayPrefs, normaliseDensity, type Layout } from "../contexts/DisplayPrefsStore";
 import { useSubtitlePrefs } from "../utils/subtitlePrefs";
@@ -193,9 +193,11 @@ function AppShell() {
       // Normalise via resolveBrowserLang: i18n.language can be a raw region tag
       // (en-US / en-GB) that isSupportedLocale rejects, which would silently drop
       // the bake and fall back to the recipient's browser — the exact bug this fixes.
-      // No `anonymise`: the server applies the researcher-wide preference.
+      // Anonymise as the page shows it now: a switch whose write is still on its
+      // way can't be overtaken by this download.
       const params = new URLSearchParams();
       params.set("locale", resolveBrowserLang(i18n.language) ?? "en");
+      params.set("anonymise", String(getAnonymise()));
       const a = document.createElement("a");
       a.href = `/api/projects/${projectId}/export?${params.toString()}`;
       a.download = "";
@@ -599,7 +601,7 @@ function AppShell() {
           // The native menu reaches here too: no partial report while a first
           // analysis is still delivering (the server refuses it as well).
           if (isReportPartial()) break;
-          // Anonymise is the server's, never a payload field (design-user-preferences.md).
+          // Anonymise goes with the request as the page shows it (triggerReportDownload).
           if (isEmbeddedDesktop()) {
             triggerReportDownload();
           } else {

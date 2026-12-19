@@ -72,6 +72,17 @@ enum AnonymiseStatus {
             || path.hasSuffix("/export/quotes.csv")
             || path.hasSuffix("/export/quotes.xlsx")
     }
+
+    /// Which way the serve says it went for this download (its
+    /// `X-Bristlenose-Anonymised`), or nil when the response doesn't say.
+    static func applied(by response: URLResponse) -> Bool? {
+        switch (response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "X-Bristlenose-Anonymised")?.lowercased() {
+        case "true": return true
+        case "false": return false
+        default: return nil
+        }
+    }
 }
 
 extension Notification.Name {

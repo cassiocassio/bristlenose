@@ -53,9 +53,11 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     setError(null);
     // Bake the researcher's current UI language, normalised to a supported token
     // (see AppLayout.triggerReportDownload).
-    // No `anonymise`: the server applies the preference the footnote states.
+    // The value the footnote states goes with the request, so a switch whose write
+    // is still on its way can't be overtaken by this download.
     const params = new URLSearchParams();
     params.set("locale", exportLocale);
+    params.set("anonymise", String(anonymise));
     const url = `/api/projects/${projectId}/export?${params.toString()}`;
     const a = document.createElement("a");
     a.href = url;

@@ -36,6 +36,12 @@ let anonymise = false;
  * a copy that should have named someone says "Participant names removed".
  */
 let known = false;
+/**
+ * Bumped by every word that is newer than a read in flight: a Mac push, the
+ * researcher's own switch, its rollback. A read applies only if nothing newer
+ * arrived while it was out, so a slow GET cannot undo a push that overtook it.
+ */
+let epoch = 0;
 
 const listeners = new Set<() => void>();
 
@@ -55,11 +61,18 @@ function getSnapshot(): boolean {
   return getAnonymise();
 }
 
-function apply(next: boolean): void {
-  known = true;
-  if (next === anonymise) return;
+// Subscribers hear every change of the value the page shows and the clipboard
+// applies (`getAnonymise`), unknown→off included, not only of the stored boolean.
+function apply(next: boolean, nextKnown = true): void {
+  const shown = getAnonymise();
   anonymise = next;
-  emit();
+  known = nextKnown;
+  if (getAnonymise() !== shown) emit();
+}
+
+function applyNewer(next: boolean, nextKnown = true): void {
+  epoch += 1;
+  apply(next, nextKnown);
 }
 
 
@@ -92,11 +105,12 @@ export async function loadAnonymise(): Promise<void> {
     apply(Boolean((exported as { anonymised?: boolean }).anonymised));
     return;
   }
+  const asked = epoch;
   try {
     const resp = await fetch("/api/preferences", { headers: authHeaders() });
     if (!resp.ok) return;
     const body = (await resp.json()) as { anonymise?: unknown };
-    if (typeof body.anonymise === "boolean") apply(body.anonymise);
+    if (typeof body.anonymise === "boolean" && epoch === asked) apply(body.anonymise);
   } catch {
     // Offline or the serve is restarting: the next read or push corrects it.
   }
@@ -104,7 +118,7 @@ export async function loadAnonymise(): Promise<void> {
 
 /** The Mac app's word, carried by its `preferencesChanged` bridge action. */
 export function applyHostAnonymise(next: boolean): void {
-  apply(next);
+  applyNewer(next);
 }
 
 /**
@@ -113,8 +127,14 @@ export function applyHostAnonymise(next: boolean): void {
  * (a preferences file the serve will not save over) puts the old value back.
  */
 export async function setAnonymise(next: boolean): Promise<boolean> {
-  const before = anonymise;
-  apply(next);
+  // The value and whether it was known go back together: a refusal before the
+  // first read leaves names withheld, never named.
+  const before = { anonymise, known };
+  applyNewer(next);
+  const mine = epoch;
+  const rollback = () => {
+    if (epoch === mine) applyNewer(before.anonymise, before.known);
+  };
   if (isEmbedded()) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -122,7 +142,7 @@ export async function setAnonymise(next: boolean): Promise<boolean> {
         type: "set-preference", key: "anonymise", value: next,
       });
     } catch {
-      apply(before);
+      rollback();
       return false;
     }
     return true;
@@ -134,14 +154,14 @@ export async function setAnonymise(next: boolean): Promise<boolean> {
       body: JSON.stringify({ anonymise: next }),
     });
     if (!resp.ok) {
-      apply(before);
+      rollback();
       return false;
     }
     const body = (await resp.json()) as { anonymise?: unknown };
-    if (typeof body.anonymise === "boolean") apply(body.anonymise);
+    if (typeof body.anonymise === "boolean" && epoch === mine) apply(body.anonymise);
     return true;
   } catch {
-    apply(before);
+    rollback();
     return false;
   }
 }
@@ -164,5 +184,6 @@ export function watchAnonymise(): () => void {
 export function _resetAnonymiseForTests(): void {
   anonymise = false;
   known = false;
+  epoch = 0;
   listeners.clear();
 }

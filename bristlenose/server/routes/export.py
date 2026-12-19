@@ -602,7 +602,11 @@ def export_report(
 
     # Omitted = the researcher-wide preference, resolved once for the whole file.
     anonymised = resolve_anonymise(anonymise)
-    from bristlenose.server.export_core import attachment_disposition
+    from bristlenose.server.export_core import (
+        ANONYMISED_HEADER,
+        anonymised_header,
+        attachment_disposition,
+    )
     from bristlenose.server.routes.codebook import get_codebook as _get_codebook_handler
     from bristlenose.server.routes.dashboard import (
         get_dashboard as _get_dashboard_handler,
@@ -817,5 +821,6 @@ def export_report(
         media_type="text/html; charset=utf-8",
         headers={
             "Content-Disposition": attachment_disposition(filename),
+            ANONYMISED_HEADER: anonymised_header(anonymised),
         },
     )

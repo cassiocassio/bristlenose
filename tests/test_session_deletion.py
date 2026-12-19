@@ -879,3 +879,25 @@ def test_a_link_already_put_back_is_back_even_when_its_target_is_gone(study, tmp
     assert not _session_gone(project, beta)
     assert (project / "beta.vtt").is_symlink()
     assert not target.parent.exists()
+
+
+def test_a_stale_recovery_never_writes_over_a_newer_journal(study) -> None:
+    """Narrows, not exclusion. Where flock is missing (Windows, a disk that refuses it),
+    recovery is best effort (the fail-open ruling). Found by review: a recovery that read s2's
+    journal, then resumed after another had finished s2 and a new delete had written s3's,
+    overwrote s3's journal and cleared it, so s3's partial moves had no record. Each of
+    recovery's writes now goes only over the journal it read."""
+    project, sid_of, trash_dir = study
+    beta, gamma = sid_of["beta.vtt"], sid_of["gamma.vtt"]
+    out = project / "bristlenose-output"
+    stale = {"version": 1, "session_id": beta, "state": "moving",
+             "files": [{"path": str(project / "beta.vtt"), "rel": "beta.vtt",
+                        "set_aside": False}],
+             "moves": [{"from": str(project / "lost.vtt"), "to": None, "where": None}]}
+    newer = _moving_journal(project, [{"from": str(project / "gamma.vtt"), "to": None,
+                                       "where": None}], sid=gamma)
+    on_disk = newer.read_text(encoding="utf-8")
+    assert sd._finish_claimed(project, out, newer, stale, None) is None
+    assert newer.read_text(encoding="utf-8") == on_disk
+    assert (project / "beta.vtt").exists()
+    assert not _session_gone(project, beta)

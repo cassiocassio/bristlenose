@@ -606,17 +606,33 @@ def _can_undo(moves: list[dict[str, Any]]) -> bool:
     return True
 
 
+def _rewrite_journal_if(output_dir: Path, expect: dict[str, Any], new: dict[str, Any]) -> bool:
+    """Write ``new`` only over the journal ``expect`` that was read, as :func:`_unlink_if`.
+
+    Narrows, not exclusion: where there is no flock (the fail-open ruling) a recovery is best
+    effort, and this keeps a stale one from writing over a newer delete's journal (review,
+    19 Dec 2026). The study's lock is what excludes.
+    """
+    if _read_json(_journal_path(output_dir)) != expect:
+        logger.info("the delete journal changed while it was being finished; left in place")
+        return False
+    _write_journal(output_dir, new)
+    return True
+
+
 def _finish_forward(
     project_dir: Path, output_dir: Path, path: Path, data: dict[str, Any],
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     """Move the recorded files still in place to the bin folder; return the journal to purge.
 
+    Returns None, having done nothing more, if the journal is no longer the one read.
     Marked ``forward`` first, so a crash here, or a file that comes back later, never turns
     the delete back with half its files gone. A file that won't move is left where it is,
     and the delete goes on: it is no reason to keep the study refusing runs.
     """
-    data = {**data, "forward": True}
-    _write_journal(output_dir, data)
+    read, data = data, {**data, "forward": True}
+    if not _rewrite_journal_if(output_dir, read, data):
+        return None
     sid = str(data["session_id"])
     for f in data["files"]:
         if not isinstance(f, dict) or not f.get("path"):
@@ -630,8 +646,9 @@ def _finish_forward(
         except OSError:
             logger.warning("a file of a deleted session wouldn't move; left in place",
                            exc_info=True)
-    data = {**data, "state": "purging"}
-    _write_journal(output_dir, data)
+    read, data = data, {**data, "state": "purging"}
+    if not _rewrite_journal_if(output_dir, read, data):
+        return None
     logger.info("a delete of %s whose files couldn't all go back is being finished", sid)
     return data
 
@@ -763,7 +780,10 @@ def _finish_claimed(
         # Some files can't go back (the Trash was emptied, a file was removed): the delete
         # is finished instead, as the researcher asked for it. Leaving it kept its journal
         # for good, and every run refused the study after it (owner, 19 Dec 2026).
-        data = _finish_forward(project_dir, output_dir, path, data)
+        forward = _finish_forward(project_dir, output_dir, path, data)
+        if forward is None:
+            return None  # another recovery or delete wrote the journal meanwhile
+        data = forward
     _finish_purge(project_dir, output_dir, sid, db_factory, expect=data)
     logger.info("finished a delete of %s that was cut off", sid)
     return "finished"

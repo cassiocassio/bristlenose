@@ -1544,7 +1544,9 @@ def test_a_run_finishes_a_delete_whose_files_cannot_go_back(study) -> None:
     shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
     _journal(project).write_text(json.dumps({
         "version": 1, "session_id": beta, "state": "moving",
-        "files": [{"path": str(project / "beta.vtt"), "rel": "beta.vtt", "set_aside": False}],
+        "files": [{"path": str(project / "beta.vtt"), "rel": "beta.vtt", "under_root": True,
+                   "set_aside": False, "id": {"dir": False, "size": -1, "mtime_ns": -1,
+                                              "ino": -1}}],
         "moves": [{"from": str(project / "beta.vtt"), "to": str(trash_dir / "gone.vtt"),
                    "where": "trash"}],
     }), encoding="utf-8")

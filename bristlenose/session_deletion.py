@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -227,6 +228,26 @@ def _rel(path: Path, project_dir: Path) -> str:
         return path.relative_to(project_dir).as_posix()
     except ValueError:
         return path.name
+
+
+def _identity(path: Path) -> dict[str, Any] | None:
+    """What makes the file at ``path`` this file and not another one put there since.
+
+    Taken from the entry itself (a link is the link), so recovery bins a recorded path only
+    while it still names what the delete saw (review, 19 Dec 2026).
+    """
+    try:
+        st = path.lstat()
+    except OSError:
+        return None
+    return {"dir": stat.S_ISDIR(st.st_mode), "size": st.st_size,
+            "mtime_ns": st.st_mtime_ns, "ino": st.st_ino}
+
+
+def _recorded_file(project_dir: Path, sf: SessionFile) -> dict[str, Any]:
+    return {"path": str(sf.path), "rel": sf.rel,
+            "under_root": sf.path.is_relative_to(project_dir),
+            "set_aside": sf.set_aside, "id": _identity(sf.path)}
 
 
 def _digest(session_id: str, files: list[SessionFile]) -> str:
@@ -582,8 +603,9 @@ def _delete_opened(
         "version": JOURNAL_VERSION, "session_id": session_id, "state": "moving",
         # Everything the session is, as the preview found it: recovery moves these and nothing
         # else, never asking the folder again once files have left it (review, 19 Dec 2026).
-        "files": [{"path": str(sf.path), "rel": sf.rel, "set_aside": sf.set_aside}
-                  for sf in preview.files],
+        # Each with its identity, and found again under the study's own folder, wherever
+        # that is when recovery runs.
+        "files": [_recorded_file(project_dir, sf) for sf in preview.files],
         "moves": [],
     }
     _write_journal(output_dir, journal)
@@ -690,12 +712,17 @@ def _finish_forward(
         return None
     sid = str(data["session_id"])
     for f in data["files"]:
-        if not isinstance(f, dict) or not f.get("path"):
-            continue
-        source = Path(str(f["path"]))
+        rel = str(f["rel"])
+        # Under the study's folder as it is now: the delete may have been made through a
+        # link since removed, or the study moved (review, 19 Dec 2026).
+        source = project_dir / rel if f.get("under_root") else Path(str(f["path"]))
         if not _present(source):
             continue  # moved by the delete, or gone
-        sf = SessionFile(source, str(f.get("rel") or source.name), bool(f.get("set_aside")))
+        if _identity(source) != f["id"]:
+            # Something else is at that path now: never the session's to move.
+            logger.warning("a file of a deleted session was replaced since; left in place")
+            continue
+        sf = SessionFile(source, rel, bool(f.get("set_aside")))
         try:
             _move_to_bin(project_dir, sf)
         except OSError:
@@ -706,6 +733,15 @@ def _finish_forward(
         return None
     logger.info("a delete of %s whose files couldn't all go back is being finished", sid)
     return data
+
+
+def _names_its_files(data: dict[str, Any]) -> bool:
+    """Whether the journal records the session's files, each with where and what it was."""
+    files = data.get("files")
+    return isinstance(files, list) and bool(files) and all(
+        isinstance(f, dict) and f.get("path") and f.get("rel") and isinstance(f.get("id"), dict)
+        for f in files
+    )
 
 
 def has_unfinished(output_dir: Path) -> bool:
@@ -827,7 +863,7 @@ def _finish_claimed(
             _unlink_if(path, data)
             logger.info("a delete of %s was cut off while moving files; moved them back", sid)
             return "moved_back"
-        if not isinstance(data.get("files"), list):
+        if not _names_its_files(data):
             # No record of the session's files: finishing would have to ask the folder, which
             # has lost some of them. Kept, so the study says a delete is unfinished.
             logger.warning("a cut-off delete of %s names no files; leaving its journal", sid)

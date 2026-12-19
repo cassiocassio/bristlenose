@@ -465,6 +465,15 @@ def _session_gone(project: Path, sid: str) -> bool:
         engine.dispose()
 
 
+_GONE = {"dir": False, "size": -1, "mtime_ns": -1, "ino": -1}  # a file lost before recovery
+
+
+def _listed(project: Path, p: Path, *, set_aside: bool = False) -> dict:
+    """A journal's entry for ``p``, as a delete records it."""
+    return {"path": str(p), "rel": p.relative_to(project).as_posix(), "under_root": True,
+            "set_aside": set_aside, "id": sd._identity(p) or _GONE}
+
+
 def _moving_journal(project: Path, moves: list[dict], files: list[Path] | None = None,
                     **extra) -> Path:
     """A delete cut off while moving. ``files`` is what its preview listed (every move's file
@@ -473,8 +482,7 @@ def _moving_journal(project: Path, moves: list[dict], files: list[Path] | None =
     journal = project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME
     journal.write_text(json.dumps({
         "version": 1, "session_id": extra.pop("sid"), "state": "moving",
-        "files": [{"path": str(p), "rel": p.relative_to(project).as_posix(), "set_aside": False}
-                  for p in listed],
+        "files": [_listed(project, p) for p in listed],
         "moves": moves, **extra,
     }), encoding="utf-8")
     return journal
@@ -920,8 +928,7 @@ def test_a_stale_recovery_never_writes_over_a_newer_journal(study) -> None:
     beta, gamma = sid_of["beta.vtt"], sid_of["gamma.vtt"]
     out = project / "bristlenose-output"
     stale = {"version": 1, "session_id": beta, "state": "moving",
-             "files": [{"path": str(project / "beta.vtt"), "rel": "beta.vtt",
-                        "set_aside": False}],
+             "files": [_listed(project, project / "beta.vtt")],
              "moves": [{"from": str(project / "lost.vtt"), "to": None, "where": None}]}
     newer = _moving_journal(project, [{"from": str(project / "gamma.vtt"), "to": None,
                                        "where": None}], sid=gamma)
@@ -930,3 +937,111 @@ def test_a_stale_recovery_never_writes_over_a_newer_journal(study) -> None:
     assert newer.read_text(encoding="utf-8") == on_disk
     assert (project / "beta.vtt").exists()
     assert not _session_gone(project, beta)
+
+
+def _lost_first(project: Path, tracks: list[Path], **kw) -> Path:
+    """A delete cut off after its first file left without trace; ``tracks`` still in place."""
+    lost = project / "beta.m4a"
+    return _moving_journal(
+        project, [{"from": str(lost), "to": str(project.parent / "nowhere"), "where": "trash"}],
+        files=[lost, *tracks], **kw)
+
+
+@pytest.mark.parametrize("replacement", ["file", "folder"])
+def test_finishing_a_delete_leaves_alone_what_replaced_a_recorded_file(
+        study, replacement) -> None:
+    """Found by review: recovery took a recorded path as proof the file was still the
+    session's, so another interview saved over it while the app was down went to the bin."""
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    track = project / "beta.wav"
+    track.write_bytes(b"track")
+    journal = _lost_first(project, [track], sid=beta)
+    track.unlink()
+    if replacement == "file":
+        track.write_bytes(b"another interview, longer")
+    else:
+        track.mkdir()
+        (track / "inside.vtt").write_text("x", encoding="utf-8")
+    assert sd.finish_unfinished(project) == "finished"
+    assert track.exists()
+    assert not (project / sd.DELETED_DIR_NAME / "beta.wav").exists()
+    assert not journal.exists()
+
+
+def test_finishing_a_delete_finds_its_files_under_the_study_as_it_is_now(study, tmp_path) -> None:
+    """Found by review: a delete made through a link to the study, the link removed, then
+    the study opened at its real path. Recovery skipped the recorded paths, which no longer
+    resolved, and left a track behind to be read as a new session."""
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    track = project / "beta.wav"
+    track.write_bytes(b"track")
+    alias = tmp_path / "alias"
+    alias.symlink_to(project)
+    journal = _moving_journal(
+        project, [{"from": str(alias / "beta.m4a"), "to": str(tmp_path / "nowhere"),
+                   "where": "trash"}], files=[project / "beta.m4a", track], sid=beta)
+    data = json.loads(journal.read_text(encoding="utf-8"))
+    for f in data["files"]:
+        f["path"] = str(alias / f["rel"])
+    journal.write_text(json.dumps(data), encoding="utf-8")
+    alias.unlink()
+    assert sd.finish_unfinished(project) == "finished"
+    assert not track.exists()
+    assert (project / sd.DELETED_DIR_NAME / "beta.wav").exists()
+
+
+@pytest.mark.parametrize("files", [[], [{}], [{"path": "x"}]])
+def test_a_journal_whose_file_list_says_nothing_is_kept(study, files) -> None:
+    """Found by review: an empty list, or entries without a path or identity, passed the
+    guard meant for a journal that names no files, and the session was purged."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
+    journal = _moving_journal(
+        project, [{"from": str(project / "beta.vtt"), "to": str(trash_dir / "gone.vtt"),
+                   "where": "trash"}], sid=beta)
+    data = json.loads(journal.read_text(encoding="utf-8"))
+    data["files"] = files
+    journal.write_text(json.dumps(data), encoding="utf-8")
+    assert sd.finish_unfinished(project) == "stranded"
+    assert journal.exists()
+    assert not _session_gone(project, beta)
+
+
+def test_finishing_a_delete_moves_a_set_aside_file_too(study) -> None:
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    late = project / "beta late.wav"
+    late.write_bytes(b"late")
+    journal = _lost_first(project, [], sid=beta)
+    data = json.loads(journal.read_text(encoding="utf-8"))
+    data["files"].append(_listed(project, late, set_aside=True))
+    journal.write_text(json.dumps(data), encoding="utf-8")
+    assert sd.finish_unfinished(project) == "finished"
+    assert not late.exists()
+    assert (project / sd.DELETED_DIR_NAME / "beta late.wav").exists()
+
+
+def test_a_two_file_delete_cut_off_mid_move_is_finished_from_its_own_record(study) -> None:
+    """A real delete of two files dies after the first reaches the Trash, before the journal
+    says where: recovery moves the second, which only the delete's own record names."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    (project / "beta.wav").write_bytes(b"track")
+    preview = sd.prepare(project, beta)
+    assert {sf.rel for sf in preview.files} == {"beta.vtt", "beta.wav"}
+    moving = _fake_trash(trash_dir)
+
+    def dies(path: Path) -> Path:
+        moving(path)
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        sd.delete(project, beta, preview.digest, trash=dies)
+    assert sd.finish_unfinished(project) == "finished"
+    assert _session_gone(project, beta)
+    first, second = (sf.rel for sf in preview.files)
+    assert (trash_dir / first).exists()
+    assert (project / sd.DELETED_DIR_NAME / second).exists()

@@ -3053,8 +3053,8 @@ def _finish_cut_off_delete(input_dir: Path, output_dir: Path) -> None:
     except sd.DeleteInProgressError:
         refuse()
     if state == "stranded":
-        # A delete's files that recovery could not put back: scanning the folder now would
-        # read the half-moved session as the session (found by review, 19 Dec 2026).
+        # Recovery raised, so the delete's journal is still there: scanning the folder now
+        # would read the half-moved session as the session (found by review, 19 Dec 2026).
         drop()
         refuse()
 

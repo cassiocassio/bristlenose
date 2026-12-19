@@ -455,20 +455,122 @@ def test_the_only_session_left_with_a_transcript_still_loses_its_rows(study) -> 
     assert not (out / ".bristlenose" / sd.JOURNAL_NAME).exists()
 
 
-def test_a_file_that_cannot_be_moved_back_keeps_the_journal(study) -> None:
+def _session_gone(project: Path, sid: str) -> bool:
+    engine, factory = _db(project)
+    db = factory()
+    try:
+        return db.query(SessionModel).filter_by(session_id=sid).first() is None
+    finally:
+        db.close()
+        engine.dispose()
+
+
+def _moving_journal(project: Path, moves: list[dict], **extra) -> Path:
+    journal = project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME
+    journal.write_text(json.dumps({
+        "version": 1, "session_id": extra.pop("sid"), "state": "moving", "moves": moves,
+        **extra,
+    }), encoding="utf-8")
+    return journal
+
+
+def test_a_file_that_cannot_be_moved_back_finishes_the_delete(study) -> None:
+    """Owner, 19 Dec 2026: a delete whose files can't all go back is finished, not left. It
+    used to keep its journal for good, and every run refused the study after it."""
     project, sid_of, trash_dir = study
     beta = sid_of["beta.vtt"]
-    out = project / "bristlenose-output"
-    gone = trash_dir / "beta.vtt"  # recorded, but not there now (a drive unplugged)
+    gone = trash_dir / "beta.vtt"  # recorded, but not there now (the Trash was emptied)
     shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
-    journal = out / ".bristlenose" / sd.JOURNAL_NAME
-    journal.write_text(json.dumps({
-        "version": 1, "session_id": beta, "state": "moving",
-        "moves": [{"from": str(project / "beta.vtt"), "to": str(gone), "where": "trash"}],
-    }), encoding="utf-8")
-    assert sd.finish_unfinished(project) == "stranded"
-    assert journal.exists()
-    assert sd.prepare(project, beta).refusal == sd.REFUSE_UNFINISHED
+    journal = _moving_journal(
+        project, [{"from": str(project / "beta.vtt"), "to": str(gone), "where": "trash"}],
+        sid=beta)
+    assert sd.finish_unfinished(project) == "finished"
+    assert not journal.exists()
+    assert _session_gone(project, beta)
+    assert not _session_gone(project, sid_of["alpha.vtt"])
+    assert sd.prepare(project, sid_of["alpha.vtt"]).refusal is None
+
+
+def test_finishing_a_delete_moves_the_files_still_in_place_to_the_bin_folder(study) -> None:
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    lost = project / "beta extra.vtt"  # moved, and its destination gone since
+    _moving_journal(
+        project, [{"from": str(lost), "to": str(project.parent / "nowhere"), "where": "trash"}],
+        sid=beta)
+    assert sd.finish_unfinished(project) == "finished"
+    assert not (project / "beta.vtt").exists()
+    assert (project / sd.DELETED_DIR_NAME / "beta.vtt").exists()
+    assert _session_gone(project, beta)
+
+
+def test_a_delete_once_finishing_never_turns_back(study) -> None:
+    """A file that comes back later (a drive plugged in again) doesn't undo a delete that
+    had started to finish: half its files would be back, the rest in the bin folder."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    trash_dir.mkdir()
+    shutil.move(str(project / "beta.vtt"), str(trash_dir / "beta.vtt"))  # could go back
+    journal = _moving_journal(
+        project,
+        [{"from": str(project / "beta.vtt"), "to": str(trash_dir / "beta.vtt"), "where": "trash"}],
+        sid=beta, forward=True)
+    assert sd.finish_unfinished(project) == "finished"
+    assert not journal.exists()
+    assert not (project / "beta.vtt").exists()
+    assert _session_gone(project, beta)
+
+
+def test_finishing_a_delete_leaves_a_trashed_file_in_the_trash(study) -> None:
+    """Not brought back only to be moved out again: a researcher looking in the Trash finds
+    it where the delete put it."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    trash_dir.mkdir()
+    shutil.move(str(project / "beta.vtt"), str(trash_dir / "beta.vtt"))
+    _moving_journal(project, [
+        {"from": str(project / "beta.vtt"), "to": str(trash_dir / "beta.vtt"), "where": "trash"},
+        {"from": str(project / "beta extra.vtt"), "to": str(project.parent / "nowhere"),
+         "where": "trash"},
+    ], sid=beta)
+    assert sd.finish_unfinished(project) == "finished"
+    assert (trash_dir / "beta.vtt").exists()
+    assert not (project / sd.DELETED_DIR_NAME / "beta.vtt").exists()
+
+
+def test_a_file_that_wont_move_doesnt_stop_the_finish(study, monkeypatch) -> None:
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    journal = _moving_journal(
+        project, [{"from": str(project / "beta extra.vtt"), "to": None, "where": None}],
+        sid=beta)
+
+    def refuse(*a, **k):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(sd, "_move_to_bin", refuse)
+    assert sd.finish_unfinished(project) == "finished"
+    assert not journal.exists()
+    assert (project / "beta.vtt").exists()  # left where it was
+    assert _session_gone(project, beta)
+
+
+def test_a_move_back_that_fails_finishes_the_delete(study, monkeypatch) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    trash_dir.mkdir()
+    shutil.move(str(project / "beta.vtt"), str(trash_dir / "beta.vtt"))
+    _moving_journal(
+        project,
+        [{"from": str(project / "beta.vtt"), "to": str(trash_dir / "beta.vtt"), "where": "trash"}],
+        sid=beta)
+
+    def refuse(*a, **k):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(sd, "_move_back", refuse)
+    assert sd.finish_unfinished(project) == "finished"
+    assert _session_gone(project, beta)
 
 
 def test_a_crash_before_a_move_is_recorded_names_the_file(study, monkeypatch) -> None:

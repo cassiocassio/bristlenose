@@ -1530,3 +1530,23 @@ def test_the_cli_refuses_a_delete_during_a_run_at_once_and_says_why(study) -> No
     assert "An analysis is running on this study." in " ".join(r.output.split()), r.output
     assert took < 5, took
     assert (project / "beta.vtt").exists()
+
+
+@needs_flock
+def test_a_run_finishes_a_delete_whose_files_cannot_go_back(study) -> None:
+    """Owner, 19 Dec 2026: such a study used to refuse every run, for good."""
+    import shutil
+
+    import bristlenose.cli as cli
+
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
+    _journal(project).write_text(json.dumps({
+        "version": 1, "session_id": beta, "state": "moving",
+        "moves": [{"from": str(project / "beta.vtt"), "to": str(trash_dir / "gone.vtt"),
+                   "where": "trash"}],
+    }), encoding="utf-8")
+    cli._finish_cut_off_delete(project, _out(project))  # no refusal
+    assert not _journal(project).exists()
+    assert not _lock_is_free(project)

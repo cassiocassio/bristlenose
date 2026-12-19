@@ -559,6 +559,42 @@ def _undo_moves(moves: list[dict[str, Any]]) -> list[str]:
     return stranded
 
 
+def _can_undo(moves: list[dict[str, Any]]) -> bool:
+    """Whether every file a delete moved is either back already or still where it went."""
+    for m in moves:
+        source = Path(str(m.get("from")))
+        if source.exists() or source.is_symlink():
+            continue
+        to = m.get("to")
+        if not to or not (Path(str(to)).exists() or Path(str(to)).is_symlink()):
+            return False
+    return True
+
+
+def _finish_forward(
+    project_dir: Path, output_dir: Path, path: Path, data: dict[str, Any],
+) -> dict[str, Any]:
+    """Move the session's files still in place to the bin folder; return the journal to purge.
+
+    Marked ``forward`` first, so a crash here, or a file that comes back later, never turns
+    the delete back with half its files gone. A file that won't move is left where it is,
+    and the delete goes on: it is no reason to keep the study refusing runs.
+    """
+    data = {**data, "forward": True}
+    _write_journal(output_dir, data)
+    sid = str(data["session_id"])
+    for sf in _session_files(project_dir, output_dir, sid):
+        try:
+            _move_to_bin(project_dir, sf)
+        except OSError:
+            logger.warning("a file of a deleted session wouldn't move; left in place",
+                           exc_info=True)
+    data = {**data, "state": "purging"}
+    _write_journal(output_dir, data)
+    logger.info("a delete of %s whose files couldn't all go back is being finished", sid)
+    return data
+
+
 def has_unfinished(output_dir: Path) -> bool:
     """Whether a delete left its journal: cheap, and taken under no lock."""
     return _journal_path(output_dir).exists()
@@ -574,8 +610,8 @@ def settle_shared(
     looked: a journal seen under the hold is finished under the lock exclusive, then the
     hold is taken and the folder looked at again, since another delete may have started
     and died while nothing was held (found by review, 19 Dec 2026). Returns holding, with
-    None for a clean study or "stranded" for a journal whose files recovery could not put
-    back. Raises :class:`DeleteInProgressError`, holding nothing, on contention or when a
+    None for a clean study or "stranded" when recovery raised (a delete whose files can't
+    go back is finished, never stranded). Raises :class:`DeleteInProgressError`, holding nothing, on contention or when a
     journal is still there after ``attempts`` recoveries.
     """
     for attempt in range(attempts + 1):
@@ -638,8 +674,9 @@ def finish_unfinished(
 ) -> str | None:
     """Finish a delete a crash cut off. Returns what was done ("moved_back", "finished") or None.
 
-    Moving cut off: the files go back where they were and the session stays. Purging cut
-    off: carried through, so the session goes. Called by a serve start before it imports,
+    Moving cut off: the files go back where they were and the session stays, or, when any
+    of them can't, the delete is finished: the rest go to the bin folder and the session
+    goes. Purging cut off: carried through, so the session goes. Called by a serve start before it imports,
     and by a run before it scans.
 
     Under the study's lock, exclusive: a live delete holds it, so a journal read under it is
@@ -671,13 +708,16 @@ def _finish_claimed(
         path.replace(path.with_suffix(".unreadable"))
         return None
     if data.get("state") == "moving":
-        moves = data.get("moves")
-        if _undo_moves([m for m in moves if isinstance(m, dict)] if isinstance(moves, list) else []):
-            # Leave it: a file we can't see now (a drive unplugged) may be back next time.
-            return "stranded"
-        _unlink_if(path, data)
-        logger.info("a delete of %s was cut off while moving files; moved them back", sid)
-        return "moved_back"
+        raw = data.get("moves")
+        moves = [m for m in raw if isinstance(m, dict)] if isinstance(raw, list) else []
+        if not data.get("forward") and _can_undo(moves) and not _undo_moves(moves):
+            _unlink_if(path, data)
+            logger.info("a delete of %s was cut off while moving files; moved them back", sid)
+            return "moved_back"
+        # Some files can't go back (the Trash was emptied, a file was removed): the delete
+        # is finished instead, as the researcher asked for it. Leaving it kept its journal
+        # for good, and every run refused the study after it (owner, 19 Dec 2026).
+        data = _finish_forward(project_dir, output_dir, path, data)
     _finish_purge(project_dir, output_dir, sid, db_factory, expect=data)
     logger.info("finished a delete of %s that was cut off", sid)
     return "finished"

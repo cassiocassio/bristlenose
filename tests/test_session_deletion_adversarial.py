@@ -584,3 +584,21 @@ def test_signals_routes_read_no_card_until_a_delete_ends(study, monkeypatch, pat
         t.join()
     assert r.status_code == 200, r.text
     assert events[:3] == ["delete begins", "delete ends", "route reads the study"]
+
+
+def test_a_job_whose_database_will_not_open_leaves_no_first_apply_behind() -> None:
+    """Found by review, 19 Dec 2026: the first-apply count was raised before the database
+    opened, so a factory that raised left it raised for ever, and later accepts read as a
+    first apply still coding (409)."""
+    import asyncio
+
+    from bristlenose.server import autocode
+
+    def factory():
+        raise _TouchedError("db_factory")
+
+    before = dict(autocode._FIRST_APPLY_CODING)
+    with pytest.raises(_TouchedError):
+        asyncio.run(autocode.run_autocode_job(factory, 7, "garrett", None))
+    assert autocode._FIRST_APPLY_CODING == before
+    assert not autocode.first_apply_ending(7, "garrett")

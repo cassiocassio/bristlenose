@@ -477,8 +477,11 @@ async def run_autocode_job(
     #: Tags the settle made, when the run ends without finishing (the outcome's save may be
     #: tried more than once: the try that commits writes it last).
     settled_tags = [0]
-    db = db_factory()
+    db: SASession | None = None
     try:
+        # Opened inside the try, so a factory that raises still lowers the count below
+        # (found by review, 19 Dec 2026: a raised count read as a first apply for ever).
+        db = db_factory()
         # Load the job row
         job = (
             db.query(AutoCodeJob)
@@ -883,6 +886,8 @@ async def run_autocode_job(
         return settled_tags[0]
 
     except Exception as exc:
+        if db is None:
+            raise  # the database never opened: no job row to mark, as before the move
         if _is_db_error(exc):
             # Its text carries the statement and the row: the type and code only.
             logger.error("AutoCode job failed: the database (%s)", _db_error_name(exc))
@@ -918,7 +923,8 @@ async def run_autocode_job(
             logger.exception("Failed to mark job as failed")
         return settled_tags[0]
     finally:
-        db.close()
+        if db is not None:
+            db.close()
         _FIRST_APPLY_CODING[key] -= 1
         if not _FIRST_APPLY_CODING[key]:
             del _FIRST_APPLY_CODING[key]

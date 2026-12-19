@@ -682,23 +682,6 @@ def _pid_exists(pid: int) -> bool | None:
     return True
 
 
-def _start_token(pid: int, recorded: str) -> str | None:
-    """*pid*'s start-time token in *recorded*'s format, or None if unreadable."""
-    from bristlenose.run_lifecycle import (
-        _LINUX_TOKEN_PREFIX,
-        _linux_proc_start_time,
-        _ps_lstart,
-        _ps_start_time,
-    )
-
-    if sys.platform.startswith("linux"):
-        if not recorded.startswith(_LINUX_TOKEN_PREFIX):
-            return _ps_lstart(pid)
-        token = _linux_proc_start_time(pid)
-        return token if isinstance(token, str) else None
-    return _ps_start_time(pid)
-
-
 def _close_dead_local_run(failed: Path) -> bool:
     """Close the run in *failed*, if it is provably this Mac's and gone. False if it won't write.
 
@@ -712,10 +695,11 @@ def _close_dead_local_run(failed: Path) -> bool:
     marker, BEFORE that history is carried across: a kill at any point leaves
     the run either untouched or closed, never carried across open.
 
-    Closed only on proof of death: the process is gone, or its pid now names a
-    process started at another time. One this Mac cannot inspect (another
-    user's, on a shared study) may be the run, so it is left open, and refuses
-    as before; so is a foreign or unprovable marker, or one naming another run.
+    Closed only on proof of death: no process has the marker's pid. One that
+    exists (even under another start time: a reused pid is left open too), one
+    this Mac cannot inspect (another user's, on a shared study), any run on
+    Windows, and a foreign or unprovable marker or one naming another run are
+    left open, and refuse as in 0.49.0.
     """
     from bristlenose.events import events_path
     from bristlenose.run_condition import read_condition
@@ -738,14 +722,12 @@ def _close_dead_local_run(failed: Path) -> bool:
         latest = read_condition(failed, liveness=lambda _: False).latest
         if latest is None or latest.run_id != marker.get("run_id"):
             return True
-        pid, recorded = marker["pid"], marker["start_time"]
-        exists = _pid_exists(pid)
-        if exists is None:
+        # Only "no such process" is proof. A pid that exists may be the run: a
+        # start string can differ from a live run's own (the ISO fallback when
+        # its first lookup failed, `ps` text in another time zone), so it is
+        # never compared. EPERM, anything unknown, and Windows prove nothing.
+        if _pid_exists(marker["pid"]) is not False:
             return True
-        if exists:
-            token = _start_token(pid, recorded)
-            if token is None or token == recorded:
-                return True  # unreadable, or the run itself: not proof
     except (OSError, UnicodeError, ValueError):
         return True  # no proof read, so nothing to close
     try:

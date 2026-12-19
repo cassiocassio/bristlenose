@@ -90,11 +90,16 @@ def _serve_start(out: Path) -> output_backup.RestoreOutcome:
     return output_backup.reclaim_after_crash(out)
 
 
+#: A test that needs a run closed: on Windows nothing is proof of death, so none is.
+_CLOSES = pytest.mark.skipif(sys.platform == "win32", reason="nothing is proof of death on Windows")
+
+
 @pytest.fixture()
 def out(tmp_path: Path) -> Path:
     return tmp_path / "study" / "bristlenose-output"
 
 
+@_CLOSES
 def test_a_killed_reanalyse_put_back_by_serve_opens_again(out: Path) -> None:
     _strand_a_reanalyse(out)
     dead_run = read_events(events_path(out))[-1].run_id
@@ -112,6 +117,7 @@ def test_a_killed_reanalyse_put_back_by_serve_opens_again(out: Path) -> None:
     assert sum(isinstance(e, RunFailedEvent) for e in read_events(events_path(out))) == 1
 
 
+@_CLOSES
 def test_a_killed_reanalyse_put_back_by_the_next_run_opens_again(out: Path) -> None:
     _strand_a_reanalyse(out)
     assert output_backup.reclaim_stale(out) is output_backup.RestoreOutcome.RESTORED
@@ -145,47 +151,74 @@ def test_a_put_back_never_closes_another_macs_run(out: Path) -> None:
 
 # ── a run is closed only on proof that its process is gone (review, 19 Dec 2026) ──
 #
-# "Cannot inspect" is not "dead": a process another user owns answers EPERM, and a live
-# run closed by a put-back would let a second writer in. Each kind of inspection answer
-# is faked at the module's two seams: does the pid exist, and what started it.
-
-
-def _fake_inspection(monkeypatch, *, exists: bool | None, token: str | None = None,
-                     same_start: bool = False) -> None:
-    def pid_exists(pid: int) -> bool | None:
-        return exists
-
-    def start_token(pid: int, recorded: str) -> str | None:
-        return recorded if same_start else token
-
-    monkeypatch.setattr(output_backup, "_pid_exists", pid_exists)
-    monkeypatch.setattr(output_backup, "_start_token", start_token)
-
+# "Cannot inspect" is not "dead", and a start string that differs is not a reused pid: a
+# live run's marker can carry the ISO time its first lookup fell back to, or `ps` text read
+# in another time zone. Closing a live run lets a second writer in, which 0.49.0 never did.
+# So only "no such process" closes one; everything else stays open and refuses as in 0.49.0.
 
 def _closed(out: Path) -> bool:
     return isinstance(read_events(events_path(out))[-1], RunFailedEvent)
 
 
+def _name_in_marker(out: Path, pid: int, start_time: str) -> None:
+    marker = json.loads(pid_file_path(out).read_text(encoding="utf-8"))
+    marker.update(pid=pid, start_time=start_time)
+    pid_file_path(out).write_text(json.dumps(marker), encoding="utf-8")
+
+
 @pytest.mark.parametrize(
-    ("exists", "token", "same_start", "closed"),
+    ("exists", "closed"),
     [
-        (False, None, False, True),  # ESRCH: no such process
-        (True, "another process", False, True),  # the pid was reused
-        (None, None, False, False),  # EPERM or anything else: cannot inspect
-        (True, None, False, False),  # it exists, its start time cannot be read
-        (True, None, True, False),  # it is the run, alive
+        pytest.param(False, True, id="no-such-process", marks=_CLOSES),
+        pytest.param(None, False, id="cannot-inspect"),  # EPERM, or anything unknown
+        pytest.param(True, False, id="exists"),  # the run, or a reused pid: no telling
     ],
-    ids=["no-such-process", "reused-pid", "cannot-inspect", "unreadable-start", "alive"],
 )
-def test_a_put_back_closes_the_run_only_on_proof_it_is_gone(
-    out: Path, monkeypatch, exists, token, same_start, closed,
+def test_a_put_back_closes_the_run_only_when_no_process_has_its_pid(
+    out: Path, monkeypatch, exists, closed,
 ) -> None:
     _strand_a_reanalyse(out)
-    _fake_inspection(monkeypatch, exists=exists, token=token, same_start=same_start)
+    monkeypatch.setattr(output_backup, "_pid_exists", lambda pid: exists)
     assert output_backup.reclaim_stale(out) is output_backup.RestoreOutcome.RESTORED
     assert _closed(out) is closed
     expected = None if closed else StartupRefusal.UNVERIFIED_UNFINISHED
     assert startup_refusal(out) is expected
+
+
+def test_a_live_run_whose_marker_holds_an_iso_start_time_is_not_closed(out: Path) -> None:
+    """Codex's repro: a run whose first lookup failed records its ISO start time, so the
+    reclaim reads it as dead and puts the report back under it. It must stay open."""
+    from bristlenose.events import _now_iso
+
+    _strand_a_reanalyse(out)
+    _name_in_marker(out, os.getpid(), _now_iso())
+    assert output_backup.reclaim_stale(out) is output_backup.RestoreOutcome.RESTORED
+    assert not _closed(out)
+    assert startup_refusal(out) is StartupRefusal.UNVERIFIED_UNFINISHED
+
+
+def test_a_live_run_whose_marker_holds_ps_text_is_not_closed(out: Path) -> None:
+    _strand_a_reanalyse(out)
+    live = _python("import sys; sys.stdin.readline()", out)
+    try:
+        _name_in_marker(out, live.pid, "Sat Dec 19 09:00:00 2026")
+        assert output_backup.reclaim_stale(out) is output_backup.RestoreOutcome.RESTORED
+        assert not _closed(out)
+        assert startup_refusal(out) is StartupRefusal.UNVERIFIED_UNFINISHED
+    finally:
+        live.kill()
+        live.communicate(timeout=30)
+
+
+@_CLOSES
+def test_a_run_whose_process_has_gone_is_closed(out: Path) -> None:
+    _strand_a_reanalyse(out)
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait(timeout=30)
+    _name_in_marker(out, gone.pid, "Sat Dec 19 09:00:00 2026")
+    assert output_backup.reclaim_stale(out) is output_backup.RestoreOutcome.RESTORED
+    assert _closed(out)
+    assert startup_refusal(out) is None
 
 
 @pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0,
@@ -195,11 +228,21 @@ def test_a_process_this_user_cannot_signal_is_not_proof_of_death() -> None:
     assert output_backup._pid_exists(1) is None
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="nothing is proof on Windows")
-def test_a_process_that_has_gone_is_proof_of_death() -> None:
-    p = subprocess.Popen([sys.executable, "-c", "pass"])
-    p.wait(timeout=30)
-    assert output_backup._pid_exists(p.pid) is False
+def test_on_windows_nothing_is_proof_of_death(monkeypatch) -> None:
+    """There `os.kill` would end the process: even a pid that has gone proves nothing."""
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait(timeout=30)
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert output_backup._pid_exists(gone.pid) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Windows put-back")
+def test_on_windows_a_killed_reanalyse_put_back_still_refuses(out: Path) -> None:
+    """Windows keeps 0.49.0's refusal on purpose until it has a proof of death."""
+    _strand_a_reanalyse(out)
+    assert _serve_start(out) is output_backup.RestoreOutcome.RESTORED
+    assert not _closed(out)
+    assert startup_refusal(out) is StartupRefusal.UNVERIFIED_UNFINISHED
 
 
 # ── a put-back cut off or failing part-way leaves no lock-out (review, 19 Dec 2026) ──
@@ -215,6 +258,7 @@ def _serve_twice(out: Path) -> None:
         assert startup_refusal(out) is None
 
 
+@_CLOSES
 def test_a_put_back_killed_after_the_history_is_across_still_opens(out: Path, monkeypatch) -> None:
     _strand_a_reanalyse(out)
     real = output_backup._append_onto
@@ -246,6 +290,7 @@ def test_a_put_back_killed_before_the_history_is_across_still_opens(out: Path, m
     _serve_twice(out)
 
 
+@_CLOSES
 def test_a_terminus_that_will_not_write_is_not_a_plain_restore(out: Path, monkeypatch) -> None:
     """A full disk while closing the run: the restore says the history was not kept, and
     the run's tree, its marker in it, stays for the next run rather than being deleted."""

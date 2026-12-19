@@ -1053,3 +1053,42 @@ def test_a_clean_run_holds_off_a_delete_until_it_is_running(study, monkeypatch) 
     assert seen.get("beta stayed") is True
     assert seen.get("held after the stash") is True
     assert seen.get("released once running") is True
+
+
+def test_every_claim_file_name_is_registered(study, monkeypatch) -> None:
+    """The register's literal sweep can't see a name built at runtime: take one and look.
+
+    ``session-deletion.json.claim`` and its ``.stale-<pid>`` form are built from the
+    journal's name, so they went unregistered with a green register test (19 Dec 2026).
+    """
+    import json
+    import subprocess
+    import sys
+
+    from tests.test_persisted_files_register import _owner
+
+    project, _, _ = study
+    out = project / "bristlenose-output"
+    made: list[Path] = []
+    real_rename = sd.os.rename
+
+    def rename(src, dst):
+        made.append(Path(dst))
+        return real_rename(src, dst)
+
+    monkeypatch.setattr(sd.os, "rename", rename)
+    release = sd.hold_for_run(project)
+    claim = _journal(project).with_name(sd.JOURNAL_NAME + ".claim")
+    made.append(claim)
+    assert claim.exists()
+    release()
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    claim.write_text(json.dumps({"pid": gone.pid, "start_time": "x", "kind": "run"}),
+                     encoding="utf-8")
+    sd.hold_for_run(project)()  # a dead owner's claim is set aside, under its stale name
+    stale = [p for p in made if ".stale-" in p.name]
+    assert stale, made
+    for p in made:
+        rel = p.relative_to(out).as_posix()
+        assert _owner(rel, "output") == "session-deletion-claim", rel

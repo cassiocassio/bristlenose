@@ -790,6 +790,26 @@
    "since": "0.50.0"
   },
   {
+   "id": "session-deletion-claim",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/session-deletion.json.claim",
+    ".bristlenose/session-deletion.json.claim.stale-*"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "A transient lock naming the process (pid, start time, kind: delete, run or recovery) that holds off every other Delete Session, a run's start and a recovery of an unfinished delete. Taken with O_EXCL and deleted on release. A dead owner's claim is renamed aside as .claim.stale-<pid> by the claimant that finds it, then deleted (or linked back if it turns out to be fresh).",
+   "version": null,
+   "older_build_on_newer": "ignored by a build without the claim, which never reads it",
+   "since": "0.50.0"
+  },
+  {
    "id": "branch-copy-marker",
    "scope": "study",
    "root": "output-parent",

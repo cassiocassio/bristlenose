@@ -117,6 +117,10 @@ def read_preferences() -> dict[str, Any] | None:
     return _load()
 
 
+#: The no-flock warning is said once per process, not on every write (Windows).
+_warned_unlocked = False
+
+
 @contextlib.contextmanager
 def _exclusive(directory: Path) -> Iterator[None]:
     """Hold a kernel ``flock`` on ``LOCK_NAME`` for one read-modify-write, so a second
@@ -125,10 +129,13 @@ def _exclusive(directory: Path) -> Iterator[None]:
     Where there is no ``flock`` (Windows) or the folder can't hold one, it runs unlocked
     with a warning, as ``utils.study_lock`` does. The file is never written or removed.
     """
+    global _warned_unlocked
     try:
         import fcntl
     except ImportError:
-        logger.warning("preferences_unlocked reason=no_flock")
+        if not _warned_unlocked:
+            _warned_unlocked = True
+            logger.warning("preferences_unlocked reason=no_flock")
         yield
         return
     try:

@@ -346,6 +346,33 @@ class TestPreferencesApi:
         assert resolve_anonymise() is False
 
 
+def _contention_probe(monkeypatch, thread_name: str):  # type: ignore[no-untyped-def]
+    """An event set only when ``thread_name`` asks for the preferences lock and finds
+    it already held, by the kernel: the barrier that proves the second writer reached
+    the contested point. A writer that took no flock (or a process-local lock in its
+    place) never sets it."""
+    import fcntl
+    import threading
+
+    real = fcntl.flock
+    contended = threading.Event()
+
+    def probe(fd, op):  # type: ignore[no-untyped-def]
+        if (
+            threading.current_thread().name == thread_name
+            and op & fcntl.LOCK_EX
+            and not op & fcntl.LOCK_NB
+        ):
+            try:
+                return real(fd, op | fcntl.LOCK_NB)
+            except BlockingIOError:
+                contended.set()
+        return real(fd, op)
+
+    monkeypatch.setattr(fcntl, "flock", probe)
+    return contended
+
+
 class TestAdversarialFixes:
     def test_a_file_in_another_encoding_is_damaged_not_a_crash(self) -> None:
         preferences_path().parent.mkdir(parents=True, exist_ok=True)
@@ -409,16 +436,16 @@ class TestAdversarialFixes:
         first = threading.Thread(
             target=write_preference, args=("anonymise", True), name="first"
         )
+        contended = _contention_probe(monkeypatch, "second")
         first.start()
         assert first_read.wait(10)
         second = threading.Thread(target=write_preference, args=("other", 1), name="second")
         second.start()
-        second.join(0.3)
-        blocked = second.is_alive()
+        blocked = contended.wait(5)
         release.set()
         first.join(10)
         second.join(10)
-        assert blocked, "the second writer ran inside the first's read-modify-write"
+        assert blocked, "the second writer never waited on the first's lock"
         assert read_preferences() == {"version": 1, "anonymise": True, "other": 1}
 
     def test_a_seed_never_lands_on_a_choice_stored_while_it_looked(self, monkeypatch) -> None:
@@ -434,12 +461,10 @@ class TestAdversarialFixes:
         real_load = preferences._load
         b_read = threading.Event()
         release = threading.Event()
-        calls = {"b": 0}
 
         def paused_load():
             data = real_load()
             if threading.current_thread().name == "b":
-                calls["b"] += 1
                 b_read.set()
                 assert release.wait(10)
             return data
@@ -451,17 +476,96 @@ class TestAdversarialFixes:
         b = threading.Thread(target=write_preference, args=("anonymise", False), name="b")
         b.start()
         assert b_read.wait(10)
+        contended = _contention_probe(monkeypatch, "a")
         a = threading.Thread(
             target=lambda: seeded.append(seed_anonymise_if_absent(project_flag=True)), name="a"
         )
         a.start()
-        a.join(0.3)
+        assert contended.wait(5), "the seed never waited on the writer's lock"
         release.set()
         b.join(10)
         a.join(10)
         assert seeded == [False]
         assert read_preferences()["anonymise"] is False
         assert resolve_anonymise() is False
+
+    def test_another_process_holding_the_lock_makes_a_writer_wait(self, monkeypatch) -> None:
+        """Two serves are two processes: the lock is the kernel's, not this process's."""
+        import subprocess
+        import sys
+        import threading
+
+        if sys.platform == "win32":
+            pytest.skip("no flock on Windows; the writer runs unlocked there, with a warning")
+        child_code = (
+            "import sys\n"
+            "from bristlenose import preferences as p\n"
+            "path = p.preferences_path()\n"
+            "path.parent.mkdir(parents=True, exist_ok=True)\n"
+            "with p._exclusive(path.parent):\n"
+            "    print('held', flush=True)\n"
+            "    sys.stdin.readline()\n"
+            "    p._write_locked(path, 'child', 1, False)\n"
+        )
+        child = subprocess.Popen(
+            [sys.executable, "-c", child_code],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+        )
+        try:
+            assert child.stdout is not None and child.stdin is not None
+            assert child.stdout.readline().strip() == "held"
+            contended = _contention_probe(monkeypatch, "parent")
+            writer = threading.Thread(
+                target=write_preference, args=("anonymise", True), name="parent"
+            )
+            writer.start()
+            blocked = contended.wait(5)
+            child.stdin.write("\n")
+            child.stdin.flush()
+            assert child.wait(20) == 0
+            writer.join(10)
+        finally:
+            if child.poll() is None:
+                child.kill()
+        assert blocked, "the writer did not wait for another process's lock"
+        assert read_preferences() == {"version": 1, "child": 1, "anonymise": True}
+
+    def test_the_lock_file_is_owner_only_and_registered_under_config(self) -> None:
+        import sys
+
+        from bristlenose.preferences import LOCK_NAME
+
+        write_preference("anonymise", True)
+        if sys.platform != "win32":
+            mode = (preferences_path().parent / LOCK_NAME).stat().st_mode & 0o777
+            assert mode == 0o600
+        register = json.loads(
+            (Path(preferences.__file__).parent / "data" / "persisted-files.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        # The study lock's ".*.lock" would match the name by itself: pin the owner.
+        owners = [e for e in register["entries"] if LOCK_NAME in e["paths"]]
+        assert [(e["id"], e["root"]) for e in owners] == [("user-preferences-lock", "config")]
+
+    def test_no_flock_warns_once_per_process(self, monkeypatch, caplog) -> None:
+        import builtins
+        import logging
+
+        real_import = builtins.__import__
+
+        def no_fcntl(name, *args, **kwargs):  # type: ignore[no-untyped-def]
+            if name == "fcntl":
+                raise ImportError("no fcntl here")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", no_fcntl)
+        monkeypatch.setattr(preferences, "_warned_unlocked", False)
+        with caplog.at_level(logging.WARNING, logger="bristlenose.preferences"):
+            write_preference("anonymise", True)
+            write_preference("anonymise", False)
+        assert [r.message for r in caplog.records].count("preferences_unlocked reason=no_flock") == 1
+        assert read_preferences()["anonymise"] is False
 
     def test_a_deeply_nested_file_is_damaged_not_a_crash(self) -> None:
         _write_raw("[" * 100000)

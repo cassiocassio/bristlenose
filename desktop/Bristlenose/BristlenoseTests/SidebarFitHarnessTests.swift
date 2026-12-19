@@ -552,6 +552,10 @@ struct SidebarFitRig {
         await rig.resize(to: 1000)
         rig.dump("s05a collapsed by width")
         await rig.appKitToggle()
+        // At rest before judging, as below: the binding follows only when the show's
+        // animation ends, which outlasted the settle on macOS 26.6.2 (guest matrix on
+        // 1dbed99ee, 19 Dec 2026). untilAtRest records an issue if they never agree.
+        await rig.untilAtRest(collapsed: false)
         rig.dump("s05b appKit toggleSidebar")
         #expect(rig.appKitCollapsed == false, "toolbar toggle must show the column")
         #expect(rig.inAgreement, "SwiftUI and AppKit disagree after an AppKit toggle")

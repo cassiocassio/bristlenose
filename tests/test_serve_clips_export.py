@@ -594,17 +594,24 @@ class TestExtractionWritesSubtitles:
         self._run(tmp_path, {}, fail_with_subs=False)
         assert mine.read_bytes() == b"my own edit"
 
-    def test_a_cut_that_fails_leaves_no_part_of_a_file(self, tmp_path: Path) -> None:
+    def test_a_folder_that_cannot_be_listed_fails_the_export(self, tmp_path: Path) -> None:
+        """Read as empty, it would let a clip take, then cut over, a researcher's
+        file of the same name (Codex review of 32d44dcfe)."""
+        cut: list[Path] = []
+
         def fake_extract(self, source, output, start, end, subtitles=None, subtitle_language="und"):  # type: ignore[no-untyped-def]
-            output.write_bytes(b"half a clip")  # ffmpeg wrote, then failed or timed out
-            return
+            cut.append(output)
+            output.write_bytes(b"clip")
+            return output
 
         clips_export._jobs[1] = {"status": "running", "progress": 0, "total": 1}
-        with patch.object(clips_export.FFmpegBackend, "extract_clip", fake_extract):
+        with patch.object(clips_export.FFmpegBackend, "extract_clip", fake_extract), \
+                patch.object(Path, "iterdir", side_effect=PermissionError("mode 0300")):
             asyncio.run(clips_export._run_clip_extraction(
                 1, [_spec(tmp_path / "src.mp4")], tmp_path, 1, False, False, {},
             ))
-        assert not list(tmp_path.glob("*.mp4"))
+        assert clips_export._jobs[1]["status"] == "failed"
+        assert cut == [], "a clip was cut into a folder that could not be listed"
 
     def test_temp_srt_never_lands_in_the_clips_folder(self, tmp_path: Path) -> None:
         seen: list[Path] = []

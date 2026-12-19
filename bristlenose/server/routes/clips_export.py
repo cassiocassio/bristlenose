@@ -597,11 +597,10 @@ async def _run_clip_extraction(
 
         # Every name already in the folder is taken: after the earlier export's
         # own files are gone, what is left is the researcher's, and a clip of the
-        # same name would cut over it and then be cleared as ours next time.
-        try:
-            taken = {clip_name_key(p.name) for p in clips_dir.iterdir()}
-        except OSError:
-            taken = set()
+        # same name would cut over it and then be cleared as ours next time. A
+        # folder that cannot be listed fails the export (the handler below): it
+        # is never read as an empty folder.
+        taken = {clip_name_key(p.name) for p in clips_dir.iterdir()}
         for i, spec in enumerate(clips):
             # Stop if cancelled, or if a newer job has replaced this one
             # (cancel, then start again, while this clip was being cut).
@@ -679,10 +678,6 @@ async def _run_clip_extraction(
             else:
                 job["skipped_count"] = job.get("skipped_count", 0) + 1
                 logger.warning("Skipped clip %s (extraction failed)", filename)
-                # A cut that failed or timed out can leave part of a file, which
-                # no manifest names: nothing would ever clear it. The name was
-                # free when the clip was given it, so the file is ours.
-                output_path.unlink(missing_ok=True)
             if vtt_name is None:
                 # A .vtt left by an earlier export must not sit beside a clip
                 # that no longer has one.

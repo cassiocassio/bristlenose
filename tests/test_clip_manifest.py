@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from bristlenose.server.clip_manifest import (
     ClipSpec,
     _QuoteLike,
@@ -230,6 +232,18 @@ class TestUniqueClipFilenames:
         assert "Jos\u00e9" in built
         taken = {clip_name_key(built.replace("\u00e9", "e\u0301"))}
         assert unique_clip_filename(built, taken) != built
+
+    @pytest.mark.parametrize("sidecar", ["p01 00m42.vtt", "p01 00m42 (subtitled).mp4"])
+    def test_a_sidecar_already_in_the_folder_forces_another_stem(self, sidecar: str) -> None:
+        """The clip itself is free, but its subtitles or burned copy would cut over
+        a file already there."""
+        name = unique_clip_filename("p01 00m42.mp4", {clip_name_key(sidecar)})
+        assert name == "p01 00m42 (2).mp4"
+
+    def test_a_clip_reserves_its_burned_copys_name(self) -> None:
+        taken: set[str] = set()
+        unique_clip_filename("x.mp4", taken)
+        assert unique_clip_filename("x (subtitled).mp4", taken) != "x (subtitled).mp4"
 
     def test_a_file_already_in_the_folder_is_never_given_out(self) -> None:
         taken = {clip_name_key("p01 00m42.mp4")}

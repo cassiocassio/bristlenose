@@ -71,17 +71,26 @@ def _take(fd: int, path: Path, shared: bool, wait: float) -> bool | None:
 
 
 @contextlib.contextmanager
-def exclusive(output_dir: Path, wait: float) -> Iterator[bool]:
-    """Hold the study's lock exclusively; yields False if another holder outlasts ``wait``."""
+def _scoped(output_dir: Path, wait: float, *, shared: bool) -> Iterator[bool]:
     path = lock_path(output_dir)
     fd = _open(path)
     if fd is None:
         yield True
         return
     try:
-        yield _take(fd, path, shared=False, wait=wait) is not False
+        yield _take(fd, path, shared=shared, wait=wait) is not False
     finally:
         os.close(fd)
+
+
+def exclusive(output_dir: Path, wait: float) -> contextlib.AbstractContextManager[bool]:
+    """Hold the study's lock exclusively; yields False if another holder outlasts ``wait``."""
+    return _scoped(output_dir, wait, shared=False)
+
+
+def shared(output_dir: Path, wait: float) -> contextlib.AbstractContextManager[bool]:
+    """Hold the study's lock shared for a block (a serve's import); False past ``wait``."""
+    return _scoped(output_dir, wait, shared=True)
 
 
 def hold_shared_for_process(output_dir: Path, wait: float) -> bool:

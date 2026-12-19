@@ -26,6 +26,7 @@ the moving was cut off, carried through if the purge was.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -34,7 +35,7 @@ import re
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -561,6 +562,75 @@ def _undo_moves(moves: list[dict[str, Any]]) -> list[str]:
 def has_unfinished(output_dir: Path) -> bool:
     """Whether a delete left its journal: cheap, and taken under no lock."""
     return _journal_path(output_dir).exists()
+
+
+def settle_shared(
+    project_dir: Path, output_dir: Path, take: Callable[[], bool], drop: Callable[[], None],
+    *, db_factory: Callable[[], Any] | None = None, wait: float = 60.0, attempts: int = 3,
+) -> str | None:
+    """Take a shared hold on the study's lock with no delete half-done under it.
+
+    ``take`` takes the hold (False on contention) and ``drop`` lets it go. Taken, then
+    looked: a journal seen under the hold is finished under the lock exclusive, then the
+    hold is taken and the folder looked at again, since another delete may have started
+    and died while nothing was held (found by review, 19 Dec 2026). Returns holding, with
+    None for a clean study or "stranded" for a journal whose files recovery could not put
+    back. Raises :class:`DeleteInProgressError`, holding nothing, on contention or when a
+    journal is still there after ``attempts`` recoveries.
+    """
+    for attempt in range(attempts + 1):
+        if not take():
+            drop()
+            raise DeleteInProgressError("a session is being deleted from this study now")
+        if not has_unfinished(output_dir):
+            return None
+        drop()
+        if attempt == attempts:
+            raise DeleteInProgressError("a delete's journal is still there after recovery")
+        try:
+            result = finish_unfinished(project_dir, db_factory, wait=wait)
+        except DeleteInProgressError:
+            raise
+        except Exception:
+            # The study still opens; the journal stays for a later start to finish.
+            logger.exception("could not finish a Delete Session that was cut off")
+            result = "stranded"
+        if result == "stranded":
+            if not take():
+                drop()
+                raise DeleteInProgressError("a session is being deleted from this study now")
+            return "stranded"
+    raise AssertionError("unreachable")
+
+
+@contextlib.contextmanager
+def settled(
+    project_dir: Path, db_factory: Callable[[], Any] | None = None, *, wait: float = 60.0,
+) -> Iterator[str | None]:
+    """:func:`settle_shared` for a block: the study's lock held shared until it ends.
+
+    For a serve's import: a delete can't start between the look and the import, nor purge
+    what the import has read and then see it recreated (found by review, 19 Dec 2026). A
+    running analysis holds the lock shared too, so a start beside one never waits.
+    """
+    from bristlenose.utils import study_lock
+
+    output_dir = output_dir_of(project_dir)
+    stack = contextlib.ExitStack()
+
+    def take() -> bool:
+        nonlocal stack
+        stack = contextlib.ExitStack()
+        return stack.enter_context(study_lock.shared(output_dir, wait))
+
+    try:
+        state = settle_shared(project_dir, output_dir, take, lambda: stack.close(),
+                              db_factory=db_factory, wait=wait)
+    except BaseException:
+        stack.close()
+        raise
+    with stack:
+        yield state
 
 
 def finish_unfinished(

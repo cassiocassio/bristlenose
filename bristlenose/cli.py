@@ -3021,9 +3021,10 @@ def _finish_cut_off_delete(input_dir: Path, output_dir: Path) -> None:
     Taken, then looked: the lock (``utils.study_lock``) is held from here until the process
     ends, so a delete refuses while the run starts and runs, and the journal is looked for
     only under it (found by review, 19 Dec 2026). A journal found is finished or undone
-    under the lock exclusive, then the shared hold is taken again; otherwise a run would
-    read a half-moved session's remaining files as the session. Recovery only for the
-    study's own output folder: the journal lives there.
+    under the lock exclusive, then the hold is taken and the folder looked at again
+    (``session_deletion.settle_shared``); a journal that will not go refuses the run, which
+    would otherwise read a half-moved session's remaining files as the session. Recovery
+    only for the study's own output folder: the journal lives there.
     """
     from bristlenose import session_deletion as sd
     from bristlenose.utils import study_lock
@@ -3033,23 +3034,29 @@ def _finish_cut_off_delete(input_dir: Path, output_dir: Path) -> None:
              "Try again once it has finished.")
         raise typer.Exit(1)
 
-    if not study_lock.hold_shared_for_process(output_dir, wait=60.0):
-        refuse()
+    def take() -> bool:
+        return study_lock.hold_shared_for_process(output_dir, wait=60.0)
+
+    def drop() -> None:
+        study_lock.drop_shared(output_dir)
+
     try:
         same = output_dir.resolve() == sd.output_dir_of(input_dir).resolve()
     except OSError:
+        same = False
+    if not same:
+        if not take():
+            refuse()
         return
-    if not same or not sd.has_unfinished(output_dir):
-        return
-    study_lock.drop_shared(output_dir)
     try:
-        sd.finish_unfinished(input_dir)
+        state = sd.settle_shared(input_dir, output_dir, take, drop)
     except sd.DeleteInProgressError:
         refuse()
-    if not study_lock.hold_shared_for_process(output_dir, wait=60.0):
+    if state == "stranded":
+        # A delete's files that recovery could not put back: scanning the folder now would
+        # read the half-moved session as the session (found by review, 19 Dec 2026).
+        drop()
         refuse()
-    # A journal still here is one no delete can be writing (we hold the lock shared): stranded
-    # files the recovery could not put back, which it tries again at the next start.
 
 
 @app.command(name="delete-session")

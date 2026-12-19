@@ -1383,30 +1383,21 @@ def _import_on_startup(
             import_readable_sessions(db, project_dir, set())
             return True
         # A Delete Session a crash cut off is undone or finished first, so the
-        # import below sees the study as the researcher left it.
-        from bristlenose.session_deletion import (
-            DeleteInProgressError,
-            finish_unfinished,
-            has_unfinished,
-            output_dir_of,
-        )
+        # import below sees the study as the researcher left it; and the study's lock is
+        # held shared from that look to the end of the import, so a delete can neither
+        # start between them nor purge what the import has read (found by review,
+        # 19 Dec 2026). A running analysis holds it shared too: no wait beside one.
+        from bristlenose.session_deletion import DeleteInProgressError, settled
 
         try:
-            # No journal, no lock: a run on the Mac holds the study's lock shared for hours,
-            # and a start that waited on it would stall every time one was running.
-            if has_unfinished(output_dir_of(project_dir)):
-                finish_unfinished(project_dir, session_factory, wait=60.0)
+            with settled(project_dir, session_factory, wait=60.0):
+                import_project(db, project_dir)
         except DeleteInProgressError:
             # Another process is deleting a session now: importing over its journal would
             # read a half-moved session as the study (found by review, 19 Dec 2026).
             logger.error("A session is being deleted from this study by another process: "
                          "not imported")
             return False
-        except Exception:
-            # The study still opens; the journal stays and every delete refuses until a
-            # start can finish it.
-            logger.exception("could not finish a Delete Session that was cut off")
-        import_project(db, project_dir)
     except Exception:
         logger.exception("Failed to import project from %s", project_dir)
         return False

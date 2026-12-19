@@ -690,6 +690,31 @@ class TestReExportReplacesTheLastExport:
 
         assert not [p.name for p in tmp_path.iterdir() if "Sarah" in p.name]
 
+    def test_an_unreadable_manifest_deletes_nothing_and_says_so(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """With no readable record of what the last export wrote, nothing in the
+        folder can be proved to be ours, so nothing is deleted, the researcher's
+        file least of all; the export still runs and the log says why the old
+        clips stayed (Codex review of 926fef94d, 19 Dec 2026)."""
+        src = tmp_path / "src.mp4"
+        self._export(tmp_path, [self._named(src)], anonymise=False)
+        earlier = sorted(p.name for p in tmp_path.iterdir() if "Sarah" in p.name)
+        assert earlier  # the control: the named export is there
+        (tmp_path / "clips_manifest.json").write_text("{not json", encoding="utf-8")
+        mine = tmp_path / "p1 00m10 Sarah my own edit.mp4"  # shaped like ours, but hers
+        mine.write_bytes(b"mine")
+
+        with caplog.at_level("WARNING", logger=clips_export.logger.name):
+            self._export(tmp_path, [self._named(src)], anonymise=True)
+
+        assert mine.read_bytes() == b"mine"
+        assert all((tmp_path / n).exists() for n in earlier)
+        assert any("earlier clips left in place" in r.getMessage() for r in caplog.records)
+        manifest = json.loads((tmp_path / "clips_manifest.json").read_text(encoding="utf-8"))
+        assert manifest["anonymised"] is True
+        assert (tmp_path / manifest["clips"][0]["filename"]).exists()
+
     @pytest.mark.parametrize("anonymise", [True, False])
     def test_two_clips_in_the_same_second_never_share_a_file(
         self, tmp_path: Path, anonymise: bool,

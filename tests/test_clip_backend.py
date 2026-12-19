@@ -159,7 +159,7 @@ class TestSubtitleMux:
         args = self._run(tmp_path, None)
         assert args[1:] == [
             "-ss", "10.000", "-to", "20.000", "-i", str(tmp_path / "source.mp4"),
-            "-map", "0:v:0?", "-map", "0:a:0?",
+            "-map", "0:V:0?", "-map", "0:a:0?",
             "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1",
             "-y", str(tmp_path / "clip.mp4"),
         ]
@@ -172,7 +172,7 @@ class TestSubtitleMux:
         assert f"-i {srt}" in joined
         # The same first video and audio as a plain cut, plus the subtitles:
         # every-stream mapping let a second audio track fail the mux.
-        assert "-map 0:v:0? -map 0:a:0? -map 1:0" in joined
+        assert "-map 0:V:0? -map 0:a:0? -map 1:0" in joined
         assert "-c copy -c:s mov_text" in joined
         # Untagged (und), QuickTime's "subtitles in my language" can't find it.
         assert "-metadata:s:s:0 language=und" in joined
@@ -204,7 +204,7 @@ class TestSubtitleMux:
         ) as mock_run:
             FFmpegBackend().extract_clip(source, output, 1.0, 2.0)
         args = list(mock_run.call_args[0][0])
-        assert "0:v:0?" not in args and "0:a:0?" in args
+        assert "0:V:0?" not in args and "0:a:0?" in args
 
 
 _SUBS = " .. subtitles  V->V  Render text subtitles\n"

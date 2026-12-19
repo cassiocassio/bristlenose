@@ -7,6 +7,7 @@ Shared by the FFmpeg backend (CLI/serve) and the future AVFoundation backend (de
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -151,22 +152,38 @@ def build_clip_filename(
     return safe_filename(stem) + ext
 
 
-def unique_clip_filename(filename: str, taken: set[str]) -> str:
-    """``filename``, or ``name (2).ext``, ``name (3).ext``… when an earlier clip of
-    the same export already has it, and record the answer in ``taken``.
+def clip_name_key(name: str) -> str:
+    """How a folder compares two names: macOS and Windows ignore case, and APFS
+    treats a composed and a decomposed "José" as one name."""
+    return unicodedata.normalize("NFC", name).casefold()
 
+
+def derived_clip_names(filename: str) -> list[str]:
+    """Every file one clip can put in the folder: the clip, its ``.vtt`` and its
+    burned ``(subtitled)`` copy. A clip's sidecars share its stem, so a video and
+    an audio clip with one stem would share one ``.vtt`` and one burned name."""
+    stem = filename.rsplit(".", 1)[0] if "." in filename else filename
+    return [filename, f"{stem}.mp4", f"{stem}.m4a", f"{stem}.vtt", f"{stem} (subtitled).mp4"]
+
+
+def unique_clip_filename(filename: str, taken: set[str]) -> str:
+    """``filename``, or ``name (2).ext``, ``name (3).ext``… when any file this clip
+    would write is already taken, and reserve every one of them in ``taken``.
+
+    ``taken`` holds ``clip_name_key`` keys: the files already in the folder that
+    are not this export's to replace, and every name this export has given out.
     Two quotes stored in the same second whose speech is far apart are two clips
-    the merge keeps apart, with one name between them: the second was cut over the
-    first. Compared case-folded, since macOS and Windows folders are.
+    with one name between them: the second was cut over the first. A researcher's
+    own file of that name would have been cut over, then deleted as ours.
     """
     stem, dot, ext = filename.rpartition(".")
     if not dot:
         stem, ext = filename, ""
     candidate, n = filename, 1
-    while candidate.casefold() in taken:
+    while any(clip_name_key(d) in taken for d in derived_clip_names(candidate)):
         n += 1
         candidate = f"{stem} ({n}){dot}{ext}"
-    taken.add(candidate.casefold())
+    taken.update(clip_name_key(d) for d in derived_clip_names(candidate))
     return candidate
 
 

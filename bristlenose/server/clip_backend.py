@@ -217,9 +217,12 @@ class FFmpegBackend:
         # track (or a data track) fail the mux — measured: a second PCM track
         # into .m4a exits 234 — and made a subtitled clip carry different
         # tracks from a plain one. An audio clip takes no video, so an
-        # embedded cover image can't be copied into the .m4a.
+        # embedded cover image can't be copied into the .m4a. `V`, not `v`: `v`
+        # counts an attached cover picture as video, and a sound recording saved
+        # as .mp4 (filed as video by its extension) gave its clip the picture,
+        # which can show the participant, as its one frame.
         if output.suffix.lower() != ".m4a":
-            cmd += ["-map", "0:v:0?"]
+            cmd += ["-map", "0:V:0?"]
         cmd += ["-map", "0:a:0?"]
         if subtitles is not None:
             cmd += [

@@ -519,6 +519,18 @@ class TestClipCues:
         assert "p1" not in vtt and "m1" not in vtt
 
 
+def _plant_earlier_export(folder: Path, name: str, key: str) -> Path:
+    """A file an earlier export made, named by that export's manifest, as every
+    export since 11 Oct 2026 names its files: a file no manifest names is the
+    researcher's and is left alone (Codex review round 5, 19 Dec 2026)."""
+    stale = folder / name
+    stale.write_bytes(b"old text")
+    entry = {"filename": "p1 00m10 i found the dashboard.mp4", "subtitles": None, "burned": None}
+    entry[key] = name
+    (folder / "clips_manifest.json").write_text(json.dumps({"clips": [entry]}), encoding="utf-8")
+    return stale
+
+
 class TestExtractionWritesSubtitles:
     def _cues(self) -> list[Cue]:
         return [Cue(start=0.0, end=2.0, speaker_code="p1", colour="white", lines=("Hi.",))]
@@ -564,11 +576,35 @@ class TestExtractionWritesSubtitles:
         assert not list(tmp_path.glob("*.vtt"))
 
     def test_stale_vtt_from_an_earlier_export_is_removed(self, tmp_path: Path) -> None:
-        stale = tmp_path / "p1 00m10 i found the dashboard.vtt"
-        stale.write_text("WEBVTT\n", encoding="utf-8")
+        stale = _plant_earlier_export(tmp_path, "p1 00m10 i found the dashboard.vtt", "subtitles")
         out = self._run(tmp_path, {}, fail_with_subs=False)
         assert out["manifest"]["clips"][0]["subtitles"] is None
         assert not stale.exists()
+
+    def test_a_researchers_own_file_of_a_clips_name_is_never_touched(
+        self, tmp_path: Path
+    ) -> None:
+        """A file the folder already holds that no manifest names is the researcher's:
+        the clip takes another name, and the next export leaves the file alone."""
+        mine = tmp_path / "p1 00m10 i found the dashboard.mp4"
+        mine.write_bytes(b"my own edit")
+        out = self._run(tmp_path, {}, fail_with_subs=False)
+        assert out["manifest"]["clips"][0]["filename"] == "p1 00m10 i found the dashboard (2).mp4"
+        assert mine.read_bytes() == b"my own edit"
+        self._run(tmp_path, {}, fail_with_subs=False)
+        assert mine.read_bytes() == b"my own edit"
+
+    def test_a_cut_that_fails_leaves_no_part_of_a_file(self, tmp_path: Path) -> None:
+        def fake_extract(self, source, output, start, end, subtitles=None, subtitle_language="und"):  # type: ignore[no-untyped-def]
+            output.write_bytes(b"half a clip")  # ffmpeg wrote, then failed or timed out
+            return
+
+        clips_export._jobs[1] = {"status": "running", "progress": 0, "total": 1}
+        with patch.object(clips_export.FFmpegBackend, "extract_clip", fake_extract):
+            asyncio.run(clips_export._run_clip_extraction(
+                1, [_spec(tmp_path / "src.mp4")], tmp_path, 1, False, False, {},
+            ))
+        assert not list(tmp_path.glob("*.mp4"))
 
     def test_temp_srt_never_lands_in_the_clips_folder(self, tmp_path: Path) -> None:
         seen: list[Path] = []
@@ -904,8 +940,8 @@ class TestBurnIn:
         assert out["calls"] == []
 
     def test_failed_burn_removes_a_stale_copy(self, tmp_path: Path) -> None:
-        stale = tmp_path / "p1 00m10 i found the dashboard (subtitled).mp4"
-        stale.write_bytes(b"old text")
+        stale = _plant_earlier_export(
+            tmp_path, "p1 00m10 i found the dashboard (subtitled).mp4", "burned")
         out = self._run(tmp_path, _spec(tmp_path / "src.mp4"), burn=True, burn_ok=False)
         assert out["manifest"]["clips"][0]["burned"] is None
         assert not stale.exists()
@@ -916,8 +952,8 @@ class TestBurnIn:
     def test_export_without_burn_removes_a_stale_copy(self, tmp_path: Path) -> None:
         """A burned copy made before a correction ("Sarah" → "[her]") must not
         survive the next export, which has burn off by default."""
-        stale = tmp_path / "p1 00m10 i found the dashboard (subtitled).mp4"
-        stale.write_bytes(b"old text")
+        stale = _plant_earlier_export(
+            tmp_path, "p1 00m10 i found the dashboard (subtitled).mp4", "burned")
         self._run(tmp_path, _spec(tmp_path / "src.mp4"), burn=False)
         assert not stale.exists()
 

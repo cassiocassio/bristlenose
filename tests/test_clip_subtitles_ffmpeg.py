@@ -248,3 +248,36 @@ def test_a_clip_keeps_a_phone_videos_rotation(tmp_path: Path) -> None:
         "rotation")
     assert '"rotation": -90' in _run(*probe, str(clip)) or '"rotation": 90' in _run(
         *probe, str(clip))
+
+
+@pytest.mark.parametrize("with_subtitles", [False, True])
+def test_a_clip_never_carries_the_recordings_cover_picture(
+    tmp_path: Path, with_subtitles: bool
+) -> None:
+    """An .mp4 that is a sound recording with a cover picture is filed as video (by
+    its extension), so its clip is an .mp4 too, and `0:v:0` mapped the picture,
+    which can show the participant, as the clip's one frame (Codex review round
+    5, 19 Dec 2026). `0:V:0` leaves an attached picture out."""
+    audio = _audio_source(tmp_path / "plain.m4a")
+    cover = tmp_path / "cover.png"
+    _run("ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+         "-i", "color=c=red:size=64x64", "-frames:v", "1", "-y", str(cover))
+    source = tmp_path / "src.mp4"
+    _run("ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(audio), "-i", str(cover),
+         "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:0", "attached_pic",
+         "-y", str(source))
+    # The control: the source's only video stream is the attached picture.
+    picture = _run("ffprobe", "-v", "error", "-select_streams", "v",
+                   "-show_entries", "stream=width:stream_disposition=attached_pic",
+                   "-of", "csv=p=0", str(source)).split()
+    assert picture == ["64,1"]
+
+    clip = FFmpegBackend().extract_clip(
+        source, tmp_path / "clip.mp4", 7.0, 12.0,
+        _srt(tmp_path) if with_subtitles else None, "eng",
+    )
+    assert clip is not None
+    kinds = _run("ffprobe", "-v", "error", "-show_entries", "stream=codec_type",
+                 "-of", "csv=p=0", str(clip)).split()
+    assert "video" not in kinds
+    assert "audio" in kinds

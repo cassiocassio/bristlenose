@@ -10,6 +10,7 @@ from bristlenose.server.clip_manifest import (
     apply_padding,
     build_clip_filename,
     build_clip_manifest,
+    clip_name_key,
     extract_gist,
     format_clip_timecode,
     merge_adjacent_clips,
@@ -209,6 +210,33 @@ class TestUniqueClipFilenames:
         b = _make_spec(raw_start=42.7, speaker_name="sarah", quote_gist="OK")
         names = unique_clip_filenames([a, b], 3, False)
         assert names[0].casefold() != names[1].casefold()
+
+    def test_a_video_and_an_audio_clip_never_share_a_stem(self) -> None:
+        """Their ``.vtt`` and burned copy are named from the stem, so one stem for
+        two clips would give the second clip's subtitles to the first."""
+        video = _make_spec(raw_start=42.2, quote_gist="", is_audio_only=False)
+        audio = _make_spec(raw_start=42.7, quote_gist="", is_audio_only=True)
+        names = unique_clip_filenames([video, audio], 3, False, anonymise=True)
+        stems = [n.rsplit(".", 1)[0] for n in names]
+        assert names[0].endswith(".mp4") and names[1].endswith(".m4a")
+        assert stems[0] != stems[1]
+
+    def test_a_decomposed_name_in_the_folder_is_the_same_name(self) -> None:
+        """Names Bristlenose builds are composed; a researcher's file of that name can
+        sit in the folder decomposed (as macOS often writes it), and APFS treats the
+        two spellings as one file."""
+        spec = _make_spec(raw_start=42.2, speaker_name="Jos\u00e9", quote_gist="ok")
+        built = build_clip_filename(spec, 3, False)
+        assert "Jos\u00e9" in built
+        taken = {clip_name_key(built.replace("\u00e9", "e\u0301"))}
+        assert unique_clip_filename(built, taken) != built
+
+    def test_a_file_already_in_the_folder_is_never_given_out(self) -> None:
+        taken = {clip_name_key("p01 00m42.mp4")}
+        name = unique_clip_filename(
+            build_clip_filename(_make_spec(raw_start=42.2, quote_gist=""), 3, False,
+                                anonymise=True), taken)
+        assert name == "p01 00m42 (2).mp4"
 
 
 class TestApplyPadding:

@@ -32,6 +32,7 @@ from bristlenose.server.clip_manifest import (
     _QuoteLike,
     build_clip_filename,
     build_clip_manifest,
+    clip_name_key,
     clip_span,
     merge_adjacent_clips,
     unique_clip_filename,
@@ -594,7 +595,13 @@ async def _run_clip_extraction(
                 "clips": manifest_entries,
             }
 
-        taken: set[str] = set()  # names this export has given out, case-folded
+        # Every name already in the folder is taken: after the earlier export's
+        # own files are gone, what is left is the researcher's, and a clip of the
+        # same name would cut over it and then be cleared as ours next time.
+        try:
+            taken = {clip_name_key(p.name) for p in clips_dir.iterdir()}
+        except OSError:
+            taken = set()
         for i, spec in enumerate(clips):
             # Stop if cancelled, or if a newer job has replaced this one
             # (cancel, then start again, while this clip was being cut).
@@ -672,6 +679,10 @@ async def _run_clip_extraction(
             else:
                 job["skipped_count"] = job.get("skipped_count", 0) + 1
                 logger.warning("Skipped clip %s (extraction failed)", filename)
+                # A cut that failed or timed out can leave part of a file, which
+                # no manifest names: nothing would ever clear it. The name was
+                # free when the clip was given it, so the file is ours.
+                output_path.unlink(missing_ok=True)
             if vtt_name is None:
                 # A .vtt left by an earlier export must not sit beside a clip
                 # that no longer has one.

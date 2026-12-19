@@ -350,7 +350,7 @@ def _bin_destination(project_dir: Path, rel: str) -> Path:
     """Where a file goes in the bin folder: its own relative path, never over another file."""
     dest = project_dir / DELETED_DIR_NAME / rel
     n = 2
-    while dest.exists() or dest.is_symlink():
+    while _present(dest):
         stem, suffix = Path(rel).stem, Path(rel).suffix
         dest = (project_dir / DELETED_DIR_NAME / rel).with_name(f"{stem} {n}{suffix}")
         n += 1
@@ -364,12 +364,21 @@ def _move_to_bin(project_dir: Path, sf: SessionFile) -> Path:
     return dest
 
 
+def _present(path: Path) -> bool:
+    """Whether something is at ``path``: a link counts, whether or not its target is there.
+
+    One test for every move and every look back (review, 19 Dec 2026): ``exists()`` alone
+    follows a link, so a link put back whose target was then unplugged read as lost.
+    """
+    return path.exists() or path.is_symlink()
+
+
 def _move_back(source: Path, dest: Path) -> bool:
     """Put a moved file back where it was, never over a file that is there now."""
-    if source.exists() or source.is_symlink():
+    if _present(source):
         logger.warning("a file is back at its old place already; leaving the moved copy alone")
         return False
-    if not (dest.exists() or dest.is_symlink()):
+    if not _present(dest):
         return False
     source.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(dest), str(source))
@@ -571,11 +580,11 @@ def _undo_moves(moves: list[dict[str, Any]]) -> list[str]:
         source = Path(str(m.get("from")))
         if not m.get("to"):
             # Cut off mid-move: either it never left, or it went somewhere unrecorded.
-            if not (source.exists() or source.is_symlink()):
+            if not _present(source):
                 stranded.append(source.name)
             continue
         try:
-            if not _move_back(source, Path(str(m["to"]))) and not source.exists():
+            if not _move_back(source, Path(str(m["to"]))) and not _present(source):
                 stranded.append(source.name)
         except OSError:
             logger.warning("could not move a file back after a failed delete", exc_info=True)
@@ -589,10 +598,10 @@ def _can_undo(moves: list[dict[str, Any]]) -> bool:
     """Whether every file a delete moved is either back already or still where it went."""
     for m in moves:
         source = Path(str(m.get("from")))
-        if source.exists() or source.is_symlink():
+        if _present(source):
             continue
         to = m.get("to")
-        if not to or not (Path(str(to)).exists() or Path(str(to)).is_symlink()):
+        if not to or not _present(Path(str(to))):
             return False
     return True
 
@@ -613,7 +622,7 @@ def _finish_forward(
         if not isinstance(f, dict) or not f.get("path"):
             continue
         source = Path(str(f["path"]))
-        if not (source.exists() or source.is_symlink()):
+        if not _present(source):
             continue  # moved by the delete, or gone
         sf = SessionFile(source, str(f.get("rel") or source.name), bool(f.get("set_aside")))
         try:

@@ -862,3 +862,20 @@ def test_a_delete_cut_off_mid_move_is_finished_from_its_own_record(study) -> Non
     assert sd.finish_unfinished(project) == "finished"
     assert _session_gone(project, beta)
     assert (trash_dir / "beta.vtt").exists()
+
+
+def test_a_link_already_put_back_is_back_even_when_its_target_is_gone(study, tmp_path) -> None:
+    """Found by review: recovery put back a link, died before clearing the journal, and the
+    link's target went away (a drive unplugged). The link is back; reading it as stranded
+    finished the delete and purged the session."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    target = tmp_path / "unplugged" / "beta.vtt"  # never there now
+    (project / "beta.vtt").unlink()
+    (project / "beta.vtt").symlink_to(target)
+    _moving_journal(project, [{"from": str(project / "beta.vtt"),
+                               "to": str(trash_dir / "beta.vtt"), "where": "trash"}], sid=beta)
+    assert sd.finish_unfinished(project) == "moved_back"
+    assert not _session_gone(project, beta)
+    assert (project / "beta.vtt").is_symlink()
+    assert not target.parent.exists()

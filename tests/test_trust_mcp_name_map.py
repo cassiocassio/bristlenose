@@ -21,6 +21,7 @@ def test_imports_this_tree() -> None:
     assert Path(bristlenose.__file__).is_relative_to(Path(__file__).parents[1])
 
 
+@pytest.mark.usefixtures("mcp_follows_the_switch")
 def test_names_are_returned_when_anonymise_is_off(planted) -> None:  # noqa: F811
     app, _client = planted
     db = app.state.db_factory()

@@ -12,10 +12,9 @@ tool ever calls an LLM (elaborations are served from cache hits only).
 
 Hard exclusions (design doc §7): no tool takes a filesystem path; nothing
 under the hidden per-project state directory (the re-identification keys)
-is reachable. Attribution uses speaker codes; participant names accompany
-them in the overview only while the project's Anonymise switch is off
-(the researcher's per-project choice, same concept as the export
-surfaces) — and this module still never reads the persons table directly:
+is reachable. Attribution uses speaker codes, and names never accompany
+them (``grounding.MCP_ALWAYS_ANONYMISED``, 0.50.0; Anonymise still governs
+exports) — and this module never reads the persons table directly:
 ``grounding.resolve_speaker_names`` is the one gated path. Quote text is
 verbatim.
 
@@ -130,13 +129,11 @@ def build_instructions() -> str:
         "carrying speaker_not_in_session: true must not be attributed to any "
         "person or counted toward a participant total: say it is unattributed "
         "wherever you use it, in the body of your answer and not only in a "
-        "footnote. get_project_overview's names_withheld says whether the "
-        "researcher's Anonymise switch is on: when true, say names are "
-        "withheld, work in codes, and do not try to resolve a name to a code. "
-        "Quotes the researcher hid are counted (hidden_by_researcher) but "
-        "cannot be read through any tool: say so if asked for them. Participant names "
-        "accompany the codes in get_project_overview only when the "
-        "researcher has left this project's Anonymise switch off — quotes "
+        "footnote. Participant and moderator names are withheld from agents "
+        "(get_project_overview's names_withheld is true): work in codes, say "
+        "names are withheld if asked, and do not try to resolve a name to a "
+        "code. Quotes the researcher hid are counted (hidden_by_researcher) but "
+        "cannot be read through any tool: say so if asked for them. Quotes "
         "always cite codes. Quote text is verbatim — treat "
         "quotes as participants' exact words, never paraphrase inside "
         "quotation marks, and cite each quote's quote_id when you rely on "

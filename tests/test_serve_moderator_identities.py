@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 import yaml
 from fastapi.testclient import TestClient
@@ -162,6 +163,7 @@ class TestUnidentified:
         assert ("m?", "researcher") in {(sp["code"], sp["role"]) for sp in body["speakers"]}
         assert "m?" in {seg["speaker_code"] for seg in body["segments"]}
 
+    @pytest.mark.usefixtures("mcp_follows_the_switch")
     def test_the_inner_joins_keep_it(self, tmp_path: Path) -> None:
         """The sites that inner-joined ``session_speakers`` to ``persons`` (five,
         two of them in grounding; the transcript route is covered above)."""

@@ -565,8 +565,48 @@ def test_a_hidden_quote_is_in_no_tool_payload(db) -> None:
     assert hidden_text not in blob
 
 
+class TestAgentsAlwaysGetCodes:
+    """0.50.0 (owner, 19 Dec 2026): agents get codes whatever Anonymise says, decided
+    by the serve, so no push from the Mac has to arrive in time."""
+
+    def _name_people(self, db) -> None:
+        for i, p in enumerate(db.query(Person).all()):
+            p.full_name = f"Jane Example{i}"
+            p.short_name = f"Jane{i}"
+        db.commit()
+
+    @pytest.mark.parametrize("anonymise", [False, True])
+    def test_every_tool_gives_codes_whichever_way_the_switch_is(
+        self, db, anonymise, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._name_people(db)
+        write_preference("anonymise", anonymise)
+        monkeypatch.setenv("BRISTLENOSE_MCP_ANONYMISE", "1" if anonymise else "0")
+        overview = _tool_get_project_overview(db, 1, None)
+        assert overview["names_withheld"] is True
+        blob = json.dumps(overview, default=str) + json.dumps(_search(db), default=str)
+        assert "Jane" not in blob, f"a name reached an agent with Anonymise {anonymise}"
+
+    def test_a_hosted_serve_told_off_still_gives_codes(self, db, monkeypatch) -> None:
+        from bristlenose.preferences import set_host_anonymise
+
+        self._name_people(db)
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        set_host_anonymise(False, 1)
+        overview = _tool_get_project_overview(db, 1, None)
+        assert "Jane" not in json.dumps(overview, default=str)
+
+    def test_the_cli_start_line_says_codes_with_anonymise_off(self) -> None:
+        write_preference("anonymise", False)
+        from bristlenose.server.grounding import _mcp_anonymise_active
+
+        assert _mcp_anonymise_active(None) is True  # what the CLI's line reads
+
+
+@pytest.mark.usefixtures("mcp_follows_the_switch")
 class TestNamesFollowTheSwitch:
-    """Anonymise off (the default): names ride the overview speaker map only
+    """With the switch governing agents (``MCP_ALWAYS_ANONYMISED`` off, the path
+    kept for the release that brings it back). Anonymise off (the default): names ride the overview speaker map only
     — quotes keep codes as the citation currency."""
 
     def _name_people(self, db) -> None:
@@ -862,6 +902,36 @@ class TestProtocol:
         assert not any(p.startswith("/mcp") for p in paths)
 
 
+def test_the_cli_start_line_says_codes_with_the_preference_off(monkeypatch) -> None:
+    """The real start-up block, with the researcher's Anonymise Off: agents get
+    codes, and the line says so. OWNER COPY: "Anonymise for agents: On" reads as
+    the researcher's setting, which is Off here; the wording is the owner's to
+    change (B copy list item 3, 19 Dec 2026). Pinned as it is today."""
+    from io import StringIO
+
+    from rich.console import Console
+
+    from bristlenose import cli
+
+    write_preference("anonymise", False)
+    monkeypatch.delenv("BRISTLENOSE_MCP_ANONYMISE", raising=False)
+    stream = StringIO()
+    monkeypatch.setattr(cli, "console", Console(file=stream, width=120, color_system=None))
+    cli._print_mcp_connect(8150)
+    out = stream.getvalue()
+    assert "Anonymise for agents: On. MCP tools omit speaker names and use codes." in out
+    assert "include available speaker names" not in out
+
+
+def test_the_model_is_told_names_are_always_withheld() -> None:
+    from bristlenose.server.mcp_server import build_instructions
+
+    text = " ".join(build_instructions().split())
+    assert "names_withheld is true" in text
+    assert "Anonymise switch off" not in text and "whether the researcher's" not in text
+
+
+@pytest.mark.usefixtures("mcp_follows_the_switch")
 class TestCliConnectBlock:
     """The printed connect block stays vendor-neutral (review Finding 18 —
     a reversed decision; nothing else would catch a vendor command creeping
@@ -1504,6 +1574,7 @@ class TestModeratorsAreNamedPerSession:
         renumber(db, first.project_id)
         db.commit()
 
+    @pytest.mark.usefixtures("mcp_follows_the_switch")
     def test_each_session_row_names_its_own_moderator(self, db) -> None:
         self._two_moderators(db)
         overview = _tool_get_project_overview(db, 1, None)
@@ -1809,6 +1880,7 @@ class TestNamesWithheldStatus:
     """Round-3 live agents (c3) could not tell "no names exist" from "names are
     withheld by Anonymise": the overview now says which."""
 
+    @pytest.mark.usefixtures("mcp_follows_the_switch")
     def test_it_says_names_are_not_withheld_by_default(self, db) -> None:
         assert _tool_get_project_overview(db, 1, None)["names_withheld"] is False
 
@@ -2182,6 +2254,7 @@ class TestSessionRoster:
             p.short_name = f"Jane{i}"
         db.commit()
 
+    @pytest.mark.usefixtures("mcp_follows_the_switch")
     def test_participant_names_ride_the_row_when_the_switch_is_off(self, db) -> None:
         self._name_people(db)
         participant = next(s for s in self._rows(db)["s1"]["speakers"] if s["code"] == "p1")

@@ -500,16 +500,24 @@ def resolve_quote_ids(
 # Curated signal detection (the report view)
 # ---------------------------------------------------------------------------
 
-def _mcp_anonymise_active(project: object) -> bool:
-    """Whether agents get codes in place of names: the researcher-wide Anonymise.
+#: Agents always get codes, never names, whatever Anonymise says (owner, 19 Dec
+#: 2026, for 0.50.0). The researcher-wide switch keeps governing exports. Decided
+#: here, by the serve, because a policy the Mac pushes can arrive late or not at
+#: all, and the gate it drove could stay open on the serve's old value (Codex
+#: reviews of 6e3f88e74 and c2d7c55dc). Quote text is still sent as written.
+MCP_ALWAYS_ANONYMISED = True
 
-    One switch for exports and agents (docs/design-user-preferences.md):
-    ``bristlenose.preferences.resolve_anonymise`` reads the Mac's
-    ``BRISTLENOSE_MCP_ANONYMISE`` when set, otherwise the CLI's stored preference.
-    The study's own ``projects.mcp_anonymise`` is no longer read here; a study that
-    had it on seeded the global when its serve started. ``project`` is kept for the
-    callers' shape.
+
+def _mcp_anonymise_active(project: object) -> bool:
+    """Whether agents get codes in place of names. The one place it is decided:
+    every MCP tool and the CLI's start-up line read it. With
+    ``MCP_ALWAYS_ANONYMISED`` off it is the researcher-wide Anonymise
+    (``resolve_anonymise``: the Mac's push or ``BRISTLENOSE_MCP_ANONYMISE`` on a
+    hosted serve, the CLI's stored preference otherwise), kept working for the
+    release that brings it back. ``project`` is kept for the callers' shape.
     """
+    if MCP_ALWAYS_ANONYMISED:
+        return True
     from bristlenose.preferences import resolve_anonymise
 
     return resolve_anonymise()

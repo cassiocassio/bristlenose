@@ -864,3 +864,10 @@ def open_files_movable() -> None:
 
     if sys.platform == "win32":
         pytest.skip("Windows will not move, rename or delete a file or folder that is held open")
+
+
+@pytest.fixture
+def mcp_follows_the_switch(monkeypatch):  # type: ignore[no-untyped-def]
+    """Agents follow the researcher-wide Anonymise, as before 0.50.0's
+    ``MCP_ALWAYS_ANONYMISED``: for the tests that keep that path working."""
+    monkeypatch.setattr("bristlenose.server.grounding.MCP_ALWAYS_ANONYMISED", False)

@@ -227,6 +227,13 @@ setting rather than the file, so the line and the file could disagree.
   old one moot, and discarding the study drops it. Between the switch and the
   answer, a shared study reads "not shared" for one round trip; a serve that cannot be
   reached keeps it shut until a sync gets through.
+- _0.50.0 fallback (owner, 19 Dec 2026, option B):_ agents always get codes, whatever
+  Anonymise says, decided by the serve (`grounding.MCP_ALWAYS_ANONYMISED`, the one
+  policy every MCP tool and the CLI's start line read), and the Mac no longer gates
+  agent access on the switch. The switch keeps governing exports. Reason: rule G
+  closed the Mac's desired gate, not the serve's, and the scope PUT carries no order
+  (Codex review of c2d7c55dc). The switchable path stays in the code and its tests
+  (the `mcp_follows_the_switch` fixture) for the release that brings it back.
 - _Also replaced the same day (C2):_ an embedded report no longer reads Anonymise
   from its serve, which can lag the app by one push: a focus re-read could hand back
   an Off the serve still held after the app moved to On. The app tells each report

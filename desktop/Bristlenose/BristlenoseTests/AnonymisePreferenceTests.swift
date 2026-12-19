@@ -80,12 +80,16 @@ struct AnonymisePreferenceTests {
     private static let running = UUID()
     private static let idle = UUID()
 
-    private static func fleet(on: Bool) -> (ServeFleet, Pushed, URL) {
+    private static func fleet(on: Bool, hosted: Bool = false) -> (ServeFleet, Pushed, URL) {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("BristlenoseTests-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // `hosted`: a serve the app runs and pushes to, as every bundled serve is
+        // (it has a process, so a preferences URL); otherwise an External Server.
         let fleet = ServeFleet(screenReading: ScreenReadingStore(), makeManager: {
-            ServeManager(resolvedMode: .success(.external(port: 9_997)))
+            hosted
+                ? ServeManager(resolvedMode: .success(.devSidecar(path: URL(fileURLWithPath: "/bin/true"))))
+                : ServeManager(resolvedMode: .success(.external(port: 9_997)))
         })
         fleet.handshakeDirectory = dir
         fleet.applyAgentScope = { _, _ in }
@@ -100,6 +104,7 @@ struct AnonymisePreferenceTests {
         }
         let m = fleet.manager(for: running)
         m.instance.state = .running(port: 5000)
+        if hosted { m.instance.process = Process() }
         m.instance.mcpInstanceID = "serve-a"
         m.instance.currentProjectPath = "/studies/running"
         _ = fleet.manager(for: idle)  // no serve running
@@ -206,7 +211,7 @@ struct AnonymisePreferenceTests {
         #expect(heard.values.isEmpty, "a same-value write fired: \(heard.values)")
     }
 
-    // MARK: - While On, no pushed-to serve is open to agents (M1)
+    // MARK: - Agent access does not follow Anonymise in 0.50.0 (the serve gives codes)
 
     private final class Gate { var calls: [Bool] = [] }
 
@@ -228,13 +233,15 @@ struct AnonymisePreferenceTests {
         }
     }
 
-    private static func gateRig(on: Bool) throws -> GateRig {
+    private static func gateRig(on: Bool, hosted: Bool) throws -> GateRig {
         let suite = "AnonymiseGate.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defaults.set(on, forKey: AnonymisePreference.key)
-        let (fleet, pushed, dir) = Self.fleet(on: on)
+        let (fleet, pushed, dir) = Self.fleet(on: on, hosted: hosted)
+        if hosted {   // the control: this serve is one the app pushes to
+            #expect(fleet.managers[Self.running]?.preferencesURL != nil)
+        }
         fleet.anonymiseValue = { AnonymisePreference.isOn(defaults) }
-        fleet.awaitsAnonymiseAck = { _ in true }
         fleet.agentAccessByID = { $0 == Self.running }
         fleet.shownProjectsForSync = { [Self.running] }
         let gate = Gate()
@@ -255,144 +262,32 @@ struct AnonymisePreferenceTests {
         try? await Task.sleep(for: .milliseconds(20))
     }
 
-    /// Switching On shuts an open gate at once, before any serve has answered
-    /// (Codex review of 6e3f88e74, finding 3: the observer only pushed).
-    @Test func switchingOnShutsAnOpenGateBeforeAnyAnswer() async throws {
-        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
+    /// 0.50.0 (owner, 19 Dec 2026): the serve gives agents codes whatever Anonymise
+    /// says, so the switch never closes agent access. A study shared under Off stays
+    /// open when the switch goes On, before and after any serve answers the push,
+    /// and the push still goes out, for exports.
+    @Test(arguments: [true, false])
+    func switchingOnLeavesAgentAccessOpen(hosted: Bool) async throws {
+        let rig = try Self.gateRig(on: false, hosted: hosted); defer { rig.cleanup() }
         rig.fleet.syncHandshake()
         #expect(rig.gate.calls.last == true, "precondition: open under Off")
-        let answersBefore = rig.pushed.answers.count
         rig.set(true)
         await Self.settle()
-        #expect(rig.gate.calls.last == false, "the gate stayed open after switching On")
         #expect(rig.pushed.calls.last?.1 == true, "the change did not push On")
-        #expect(rig.pushed.answers.count > answersBefore)
-        #expect(!rig.fleet.readableProjects.contains(Self.running),
-                "the register still says the study is open to agents")
-    }
-
-    /// The confirmation the gate opens on: this serve, the current push.
-    private static func ack(_ rig: GateRig, instance: String = "serve-a") -> AnonymiseAck {
-        AnonymiseAck(instance: instance, revision: rig.fleet.anonymiseRevision)
-    }
-
-    /// The serve's own word for the current push reopens the gate, and a sync
-    /// follows at once (rule G).
-    @Test func theServesWordForTheCurrentPushOpensTheGate() async throws {
-        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
+        #expect(rig.gate.calls.last == true, "switching On closed agent access")
+        rig.pushed.answers.last?(nil)            // the push failed
+        await Self.settle()
         rig.fleet.syncHandshake()
-        rig.set(true)
-        await Self.settle()
-        #expect(rig.gate.calls.last == false)
-        rig.pushed.answers.last?(Self.ack(rig))
-        await Self.settle()
-        #expect(rig.gate.calls.last == true, "the serve took On and the gate stayed shut")
+        #expect(rig.gate.calls.last == true)
         #expect(rig.fleet.readableProjects.contains(Self.running))
     }
 
-    /// Nothing but that reopens it while On: a failure, a refusal, an answer to an
-    /// older push, an answer from another serve (findings 3–5).
-    @Test func nothingElseReopensTheGateWhileOn() async throws {
-        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
+    /// A study opens to agents under On as under Off.
+    @Test(arguments: [true, false])
+    func theGateOpensUnderOn(hosted: Bool) async throws {
+        let rig = try Self.gateRig(on: true, hosted: hosted); defer { rig.cleanup() }
         rig.fleet.syncHandshake()
-        let offAnswer = rig.pushed.answers.last
-        let offRevision = rig.fleet.anonymiseRevision
-        rig.set(true)
-        await Self.settle()
-        rig.pushed.answers.last?(nil)                       // failed or refused
-        await Self.settle()
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "a failed push reopened the gate")
-        offAnswer?(AnonymiseAck(instance: "serve-a", revision: offRevision))
-        await Self.settle()
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "an answer to an older push reopened the gate")
-        rig.pushed.answers.last?(Self.ack(rig, instance: "serve-b"))
-        await Self.settle()
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "another serve's answer reopened the gate")
-    }
-
-    /// On, Off, On again, and the first On's answer arrives last: it is for an
-    /// older push, so the gate stays shut until the current one is confirmed
-    /// (finding 4).
-    @Test func aLateAnswerToAnEarlierOnIsNotThisOne() async throws {
-        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
-        rig.fleet.syncHandshake()
-        rig.set(true)
-        await Self.settle()
-        let firstOn = rig.pushed.answers.last
-        let firstRevision = rig.fleet.anonymiseRevision
-        rig.set(false)
-        await Self.settle()
-        rig.set(true)
-        await Self.settle()
-        firstOn?(AnonymiseAck(instance: "serve-a", revision: firstRevision))
-        await Self.settle()
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "a late answer to the first On reopened the gate")
-        rig.pushed.answers.last?(Self.ack(rig))
-        await Self.settle()
-        #expect(rig.gate.calls.last == true)
-    }
-
-    /// A late failure after a good confirmation does not erase it (finding 4).
-    @Test func aLateFailureLeavesAGoodConfirmationStanding() async throws {
-        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
-        rig.fleet.syncHandshake()
-        let early = rig.pushed.answers.last
-        rig.fleet.syncHandshake()
-        rig.pushed.answers.last?(Self.ack(rig))
-        await Self.settle()
-        #expect(rig.gate.calls.last == true, "precondition: confirmed")
-        early?(nil)
-        await Self.settle()
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == true, "a late failure erased a good confirmation")
-    }
-
-    /// A serve restarted on the same port is a new serve: the old one's
-    /// confirmation is not its own (finding 5); a project discarded and recreated
-    /// starts with none.
-    @Test func aRestartedOrRecreatedServeIsNotConfirmed() async throws {
-        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
-        rig.fleet.syncHandshake()
-        rig.pushed.answers.last?(Self.ack(rig))
-        await Self.settle()
-        #expect(rig.gate.calls.last == true, "precondition: confirmed")
-        rig.fleet.managers[Self.running]!.instance.mcpInstanceID = "serve-b"
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "a restarted serve inherited the old confirmation")
-        rig.pushed.answers.last?(Self.ack(rig, instance: "serve-b"))
-        await Self.settle()
-        #expect(rig.gate.calls.last == true)
-
-        rig.fleet.discard(Self.running)
-        let m = rig.fleet.manager(for: Self.running)
-        m.instance.state = .running(port: 5000)
-        m.instance.mcpInstanceID = "serve-b"
-        m.instance.currentProjectPath = "/studies/running"
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "a recreated serve kept the discarded one's confirmation")
-    }
-
-    /// Off opens it again, without waiting for any answer: a serve still on On
-    /// only withholds names.
-    @Test func switchingOffOpensTheGateAgain() async throws {
-        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "precondition: shut under On")
-        rig.set(false)
-        await Self.settle()
-        #expect(rig.gate.calls.last == true, "switching Off did not reopen the gate")
-    }
-
-    /// An External Server is never pushed to, so Anonymise never shuts its gate.
-    @Test func anExternalServerIsNotHeldByAnonymise() async throws {
-        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
-        rig.fleet.awaitsAnonymiseAck = { _ in false }
-        rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == true)
+        #expect(rig.gate.calls.last == true, "Anonymise On kept agent access shut")
     }
 
     /// The change itself, without waiting for a sync.

@@ -1550,3 +1550,69 @@ def test_a_run_finishes_a_delete_whose_files_cannot_go_back(study) -> None:
     cli._finish_cut_off_delete(project, _out(project))  # no refusal
     assert not _journal(project).exists()
     assert not _lock_is_free(project)
+
+
+# ── a report set aside by a crashed Re-analyse (row 61, 19 Dec 2026) ─────
+
+
+def _strand_a_reanalyse(project: Path) -> Path:
+    """The real row-61 state: a `run --clean` sets the report aside, its ingest writes the new
+    output's registry, and the run is killed -9. Returns the set-aside report's path."""
+    import shutil
+
+    from bristlenose.utils import output_backup
+
+    out = _out(project)
+    child = _Child(_RUN_CLEAN, str(project))
+    child.expect("stashed")
+    child.go()
+    child.expect("running")
+    backup = output_backup.backup_path_for(out)
+    assert backup.is_dir()
+    shutil.copy2(backup / ".bristlenose" / "sessions.json", out / ".bristlenose" / "sessions.json")
+    child.kill()
+    assert not (out / ".bristlenose" / "bristlenose.db").exists()
+    return backup
+
+
+@needs_flock
+def test_a_delete_puts_back_a_report_a_crashed_reanalyse_set_aside(study, monkeypatch) -> None:
+    """Found by measuring row 61 (19 Dec 2026): a delete purged the crashed run's partial
+    output, then the next start put the set-aside report back with the session in it."""
+    from bristlenose.utils import output_backup
+
+    project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
+    beta = sid_of["beta.vtt"]
+    out = _out(project)
+    backup = _strand_a_reanalyse(project)
+
+    r = _cli(["delete-session", str(project), beta[1:], "--yes"])
+    assert r.exit_code == 1, r.output
+    assert "The session's files changed while you were asked. Nothing was deleted." in \
+        " ".join(r.output.split()), r.output
+    assert (project / "beta.vtt").exists()  # the recording didn't move
+    assert not backup.exists()  # the report is back
+    assert (out / ".bristlenose" / "bristlenose.db").is_file()
+
+    # The retry, through the shared path: the CLI's own retry is refused by the startup check,
+    # since the put-back report carries the dead run's history without its PID file (reported
+    # 19 Dec 2026, a reclaim problem of its own).
+    sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
+    assert not (project / "beta.vtt").exists()
+    assert _files_holding(out, CANARY) == []
+    assert output_backup.reclaim_after_crash(out) is output_backup.RestoreOutcome.NOTHING_TO_DO
+    assert _files_holding(out, CANARY) == []
+
+
+@needs_flock
+def test_the_serve_delete_puts_back_a_set_aside_report_too(study) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    backup = _strand_a_reanalyse(project)
+    with pytest.raises(sd.DeletionRefusedError) as e:
+        sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
+    assert e.value.code == sd.REFUSE_CHANGED
+    assert not backup.exists()
+    assert (project / "beta.vtt").exists()

@@ -439,6 +439,7 @@ def delete(
             raise DeletionRefusedError(
                 REFUSE_DELETING if _journal_path(output_dir).exists() else REFUSE_RUNNING
             )
+        _refuse_if_report_set_aside(output_dir)
         preview = prepare(project_dir, session_id, busy_kinds=busy_kinds)
         if preview.refusal is not None:
             raise DeletionRefusedError(preview.refusal)
@@ -456,6 +457,26 @@ def delete(
         finally:
             if engine is not None:
                 engine.dispose()
+
+
+def _refuse_if_report_set_aside(output_dir: Path) -> None:
+    """Put back a report a crashed Re-analyse set aside, then refuse, whatever came of it.
+
+    Found by measuring row 61 (19 Dec 2026): with the report set aside, the study on disk is
+    the dead run's partial output, so a delete purged that, and the next start put the report
+    back with the session in it. Under the study's lock no run is live (a run holds it shared
+    from before its stash), so the run's own reclaim is safe here. The confirmation was built
+    from the tree that has just changed, so this delete refuses; the retry previews the report.
+    """
+    from bristlenose.utils import output_backup
+
+    if not output_backup.backup_path_for(output_dir).exists():
+        return
+    try:
+        output_backup.reclaim_stale(output_dir)
+    except Exception:
+        logger.warning("could not put back a report set aside before a delete", exc_info=True)
+    raise DeletionRefusedError(REFUSE_CHANGED)
 
 
 def _refuse_if_changed_elsewhere(db_factory: Callable[[], Any]) -> None:

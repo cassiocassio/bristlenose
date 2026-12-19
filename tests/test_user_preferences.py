@@ -251,10 +251,18 @@ class TestExportsFollowThePreference:
 
         from openpyxl import load_workbook
 
+        def workbook_text() -> str:
+            body = _named_client().get("/api/projects/1/export/quotes.xlsx").content
+            book = load_workbook(io.BytesIO(body))
+            return "\n".join(
+                str(c.value) for sheet in book.worksheets for row in sheet.iter_rows() for c in row
+            )
+
+        # Substring over every cell of every sheet: a whole-cell check passed with the
+        # full name present (Codex review, 19 Dec 2026). The control proves it can see one.
+        assert "Zelda" in workbook_text()
         write_preference("anonymise", True)
-        body = _named_client().get("/api/projects/1/export/quotes.xlsx").content
-        cells = [c.value for row in load_workbook(io.BytesIO(body)).active.iter_rows() for c in row]
-        assert "Zelda" not in cells
+        assert "Zelda" not in workbook_text()
 
     def test_the_mac_push_governs_a_hosted_serve(self, monkeypatch) -> None:
         client = _named_client()
@@ -346,6 +354,34 @@ class TestAdversarialFixes:
         client = _named_client()
         assert client.get("/api/projects/1/export/quotes.csv").status_code == 200
         assert client.put("/api/preferences", json={"anonymise": False}).status_code == 409
+
+    def test_a_boolean_version_is_damaged(self) -> None:
+        # bool is an int in Python: {"version": true} passed the version check.
+        _write_raw('{"version": true, "anonymise": false}')
+        assert read_preferences() is None
+        assert resolve_anonymise() is True
+
+    def test_a_failed_seed_keeps_this_process_withholding_names(self, monkeypatch) -> None:
+        """A flagged study whose seed can't be written must not start sharing names."""
+        from bristlenose import preferences
+
+        def refuse(*_a, **_k):
+            raise OSError("read-only config directory")
+
+        monkeypatch.setattr(preferences, "write_preference", refuse)
+        assert seed_anonymise_if_absent(project_flag=True) is False
+        assert resolve_anonymise() is True
+        assert set(_csv_names(_named_client())) == {""}
+
+    def test_a_failed_seed_yields_to_a_later_stored_choice(self, monkeypatch) -> None:
+        from bristlenose import preferences
+
+        real = preferences.write_preference
+        monkeypatch.setattr(preferences, "write_preference", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+        seed_anonymise_if_absent(project_flag=True)
+        monkeypatch.setattr(preferences, "write_preference", real)
+        write_preference("anonymise", False)
+        assert resolve_anonymise() is False
 
     def test_a_deeply_nested_file_is_damaged_not_a_crash(self) -> None:
         _write_raw("[" * 100000)

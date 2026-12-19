@@ -444,6 +444,7 @@ def _isolate_machine_config(
     monkeypatch.delenv("BRISTLENOSE_MCP_ANONYMISE", raising=False)
     # The value a Mac push left in this process (bristlenose.preferences).
     monkeypatch.setattr("bristlenose.preferences._host_anonymise", None)
+    monkeypatch.setattr("bristlenose.preferences._unseeded_on", False)
     for name, field in BristlenoseSettings.model_fields.items():
         if not (name.startswith(("llm_", "azure_")) or name.endswith("_api_key")):
             continue

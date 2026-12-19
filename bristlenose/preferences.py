@@ -46,6 +46,11 @@ _TRUTHY = {"1", "true", "yes", "on"}
 #: restart loses nothing.
 _host_anonymise: bool | None = None
 
+#: A study's old agent flag said on and the seed could not be written (unwritable
+#: config directory, full disk, a newer build's file). Until a choice is stored, this
+#: process withholds names rather than fall back to off and start sharing them.
+_unseeded_on: bool = False
+
 
 def carrier_overrides_file() -> bool:
     """On the CLI's serve, ``BRISTLENOSE_MCP_ANONYMISE`` in its environment wins over
@@ -95,6 +100,7 @@ def _load() -> dict[str, Any] | None:
         return None
     if (
         not isinstance(data, dict)
+        or isinstance(data.get("version"), bool)
         or not isinstance(data.get("version", PREFERENCES_VERSION), int)
         or not isinstance(data.get(_ANONYMISE, False), bool)
     ):
@@ -157,7 +163,9 @@ def resolve_anonymise(override: bool | None = None) -> bool:
     data = _load()
     if data is None:
         return True
-    return bool(data.get(_ANONYMISE, False))
+    if _ANONYMISE not in data:
+        return _unseeded_on
+    return bool(data[_ANONYMISE])
 
 
 def seed_anonymise_if_absent(*, project_flag: bool) -> bool:
@@ -176,7 +184,13 @@ def seed_anonymise_if_absent(*, project_flag: bool) -> bool:
     try:
         write_preference(_ANONYMISE, True)
     except (PreferencesNotWritableError, OSError):
-        logger.warning("preferences_seed_failed path=%s", preferences_path(), exc_info=True)
+        global _unseeded_on
+        _unseeded_on = True
+        logger.warning(
+            "preferences_seed_failed path=%s withholding_names_this_process=true",
+            preferences_path(),
+            exc_info=True,
+        )
         return False
     logger.info(
         "preferences_seeded key=anonymise value=true reason=study_agent_flag path=%s",

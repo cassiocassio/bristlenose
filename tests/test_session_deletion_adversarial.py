@@ -627,6 +627,46 @@ def test_a_signals_snapshot_is_stored_inside_its_busy_mark(monkeypatch) -> None:
     assert len(seen) == 2 and all("signals" in kinds for kinds in seen)
 
 
+
+def test_a_signals_snapshot_is_built_only_after_a_delete_ends(monkeypatch) -> None:
+    """The wait, not only the mark: a delete in flight holds the build off until it ends.
+
+    Found by review, 19 Dec 2026: the mark test above never started a delete, so it
+    stayed green with the wait removed.
+    """
+    import asyncio
+    import time
+    from types import SimpleNamespace
+
+    from bristlenose.server import busy
+    from bristlenose.server.routes import signals as signals_route
+
+    events: list[str] = []
+
+    async def built(*a, **k):
+        events.append("snapshot built")
+        return SimpleNamespace(model_dump=lambda mode: {"codebooks": []})
+
+    monkeypatch.setattr(signals_route, "_build_codebook_analysis", built)
+    monkeypatch.setattr(signals_route, "store_completed_snapshot", lambda *a, **k: None)
+    release = threading.Event()
+
+    def deleting() -> None:
+        with busy.working("delete"):
+            events.append("delete begins")
+            release.wait(5)
+            events.append("delete ends")
+
+    t = threading.Thread(target=deleting)
+    t.start()
+    while "delete begins" not in events:
+        time.sleep(0.01)
+    threading.Timer(0.3, release.set).start()
+    db = SimpleNamespace(commit=lambda: None)
+    asyncio.run(signals_route.materialise_completed_signal_snapshot(db, 1, source="test"))
+    t.join()
+    assert events == ["delete begins", "delete ends", "snapshot built"]
+
 # ── a delete that outlasts the wait (found by review, 19 Dec 2026) ─────
 
 

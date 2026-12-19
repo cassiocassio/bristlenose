@@ -47,6 +47,12 @@ let epoch = 0;
  * reads answered out of order can't leave the older one's value standing.
  */
 let reads = 0;
+/**
+ * Writes to the serve still on their way. A read that comes back while one is out
+ * may carry the value from before it, so it applies nothing (Codex review of
+ * b92ac3d40: a focus read during an On write restored Off).
+ */
+let writing = 0;
 
 const listeners = new Set<() => void>();
 
@@ -125,7 +131,9 @@ export async function loadAnonymise(): Promise<void> {
     const resp = await fetch("/api/preferences", { headers: authHeaders() });
     if (!resp.ok) return;
     const body = (await resp.json()) as { anonymise?: unknown };
-    if (typeof body.anonymise === "boolean" && epoch === asked && mine === reads) {
+    if (
+      typeof body.anonymise === "boolean" && epoch === asked && mine === reads && writing === 0
+    ) {
       apply(body.anonymise);
     }
   } catch {
@@ -164,6 +172,7 @@ export async function setAnonymise(next: boolean): Promise<boolean> {
     }
     return true;
   }
+  writing += 1;
   try {
     const resp = await fetch("/api/preferences", {
       method: "PUT",
@@ -180,6 +189,10 @@ export async function setAnonymise(next: boolean): Promise<boolean> {
   } catch {
     rollback();
     return false;
+  } finally {
+    writing -= 1;
+    // A read that started while this write was out must not land after it.
+    epoch += 1;
   }
 }
 
@@ -204,5 +217,6 @@ export function _resetAnonymiseForTests(): void {
   known = false;
   epoch = 0;
   reads = 0;
+  writing = 0;
   listeners.clear();
 }

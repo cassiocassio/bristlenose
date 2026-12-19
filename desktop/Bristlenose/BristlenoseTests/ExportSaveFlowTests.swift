@@ -341,8 +341,10 @@ struct ExportSaveFlowTests {
         for on in [false, true] {
             let rig = try ExportRig(); defer { rig.cleanup() }
             try await rig.export(query: "locale=en&anonymise=\(on)")
-            // The file exists before its bytes land: wait for what the test reads.
-            await rig.until { !(rig.saved ?? "").isEmpty }
+            // The file exists before its bytes land: wait for the whole of what
+            // the serve sent for this value.
+            let expected = on ? "<html>ANONYMISED</html>" : "<html>NAMED</html>"
+            await rig.until { rig.saved == expected }
 
             #expect(rig.panels == 1)
             #expect(rig.offered.first?.message
@@ -362,7 +364,8 @@ struct ExportSaveFlowTests {
         let rig = try ExportRig(); defer { rig.cleanup() }
         rig.serve.saysWhatItApplied = false
         try await rig.export(query: "locale=en&anonymise=true")
-        await rig.until { !(rig.saved ?? "").isEmpty }
+        await rig.until { rig.saved == "<html>ANONYMISED</html>" }
+        #expect(rig.saved == "<html>ANONYMISED</html>", "the download never finished")
         #expect(rig.panels == 1)
         #expect(rig.offered.first?.message.isEmpty ?? false,
                 "the panel vouched for a file that didn't say")

@@ -46,6 +46,64 @@ describe("AnonymiseStore", () => {
     expect(getAnonymise()).toBe(true);
   });
 
+  it("applies a read of Off, which the unknown state never shows", async () => {
+    vi.stubGlobal("fetch", respond({ anonymise: false, hosted: false }));
+    expect(getAnonymise()).toBe(true);
+    await loadAnonymise();
+    expect(getAnonymise()).toBe(false);
+  });
+
+  it("in a browser, a read during a write cannot put the old value back", async () => {
+    vi.stubGlobal("fetch", respond({ anonymise: false, hosted: false }));
+    await loadAnonymise();
+    let answerPut!: (v: unknown) => void;
+    let answerGet!: (v: unknown) => void;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) =>
+      new Promise((r) => {
+        if (init?.method === "PUT") answerPut = r;
+        else answerGet = r;
+      })));
+    const write = setAnonymise(true);
+    const read = loadAnonymise();                      // a focus, while the PUT is out
+    answerGet({ ok: true, json: async () => ({ anonymise: false, hosted: false }) });
+    await read;
+    expect(getAnonymise()).toBe(true);
+    answerPut({ ok: true, json: async () => ({ anonymise: true, hosted: false }) });
+    await write;
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("in a browser, a read started during a write and answered after it is ignored", async () => {
+    vi.stubGlobal("fetch", respond({ anonymise: false, hosted: false }));
+    await loadAnonymise();
+    let answerPut!: (v: unknown) => void;
+    let answerGet!: (v: unknown) => void;
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) =>
+      new Promise((r) => {
+        if (init?.method === "PUT") answerPut = r;
+        else answerGet = r;
+      })));
+    const write = setAnonymise(true);
+    const read = loadAnonymise();
+    answerPut({ ok: true, json: async () => ({ anonymise: true, hosted: false }) });
+    await write;
+    answerGet({ ok: true, json: async () => ({ anonymise: false, hosted: false }) });
+    await read;
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("in the Mac app, installs no focus or visibility re-read", () => {
+    w.__BRISTLENOSE_EMBEDDED__ = true;
+    const onWindow = vi.spyOn(window, "addEventListener");
+    const onDocument = vi.spyOn(document, "addEventListener");
+    const stop = watchAnonymise();
+    expect(onWindow.mock.calls.map((c) => c[0])).not.toContain("focus");
+    expect(onDocument.mock.calls.map((c) => c[0])).not.toContain("visibilitychange");
+    stop();
+    onWindow.mockRestore();
+    onDocument.mockRestore();
+  });
+
   it("keeps what it had when the read fails", async () => {
     applyHostAnonymise(true);
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));

@@ -171,6 +171,41 @@ struct AnonymisePreferenceTests {
         #expect(sent == on, "ready did not tell the report the app's Anonymise")
     }
 
+    /// Off, the report says `ready` (and hears Off), then On, all in one turn: the
+    /// app must still tell the report On (Codex review of b92ac3d40).
+    @Test func twoChangesInOneTurnEachReachTheReports() async throws {
+        let suite = "AnonymiseTwoChanges.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: AnonymisePreference.key)
+        final class Heard { var values: [Bool] = [] }
+        let heard = Heard()
+        let observation = AnonymisePreference.observe(defaults) { heard.values.append($0) }
+        defer { observation.invalidate() }
+        defaults.set(false, forKey: AnonymisePreference.key)
+        let toldOnReady = AnonymisePreference.isOn(defaults)   // what `ready` sends
+        defaults.set(true, forKey: AnonymisePreference.key)
+        await Self.settle()
+        #expect(toldOnReady == false)
+        #expect(heard.values.last == true, "the report was left at Off: \(heard.values)")
+    }
+
+    /// A write of the value already stored (a report writing back what it was
+    /// told) fires nothing, so the bridge cannot loop.
+    @Test func writingTheSameValueFiresNothing() async throws {
+        let suite = "AnonymiseSame.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: AnonymisePreference.key)
+        final class Heard { var values: [Bool] = [] }
+        let heard = Heard()
+        let observation = AnonymisePreference.observe(defaults) { heard.values.append($0) }
+        defer { observation.invalidate() }
+        defaults.set(true, forKey: AnonymisePreference.key)
+        await Self.settle()
+        #expect(heard.values.isEmpty, "a same-value write fired: \(heard.values)")
+    }
+
     // MARK: - While On, no pushed-to serve is open to agents (M1)
 
     private final class Gate { var calls: [Bool] = [] }

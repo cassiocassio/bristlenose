@@ -14,9 +14,9 @@ vi.mock("../pages/QuotesTab", () => ({
   QuotesTab: () => <div data-testid="quotes-lens" />,
 }));
 
-function menuAction(action: string): void {
+function menuAction(action: string, payload?: unknown): void {
   act(() => {
-    window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action } }));
+    window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action, payload } }));
   });
 }
 
@@ -73,5 +73,21 @@ describe("File ▸ Export Report in the Mac app", () => {
     menuAction("exportReport");
     expect(hrefs).toHaveLength(1);
     expect(new URL(hrefs[0], "http://x").searchParams.get("anonymise")).toBe(String(on));
+  });
+
+  // The app's word reaches the store through the layout's own handler, as the
+  // Mac sends it on `ready` and on a change (Codex review of b92ac3d40).
+  it("takes the app's preferencesChanged into the download, both ways", () => {
+    const hrefs: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      hrefs.push(this.getAttribute("href") ?? "");
+    });
+    menuAction("preferencesChanged", { anonymise: false });
+    menuAction("exportReport");
+    menuAction("preferencesChanged", { anonymise: true });
+    menuAction("exportReport");
+    expect(hrefs.map((h) => new URL(h, "http://x").searchParams.get("anonymise"))).toEqual([
+      "false", "true",
+    ]);
   });
 });

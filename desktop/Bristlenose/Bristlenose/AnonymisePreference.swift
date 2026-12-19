@@ -23,11 +23,15 @@ enum AnonymisePreference {
     /// The one app-level observer (`beginObserving`). Held for the process.
     @MainActor private static var observation: NSKeyValueObservation?
 
-    /// Call `onChange` on the main actor each time the stored value CHANGES, from
-    /// any writer (the popover, Settings, the bridge). Writes of the same value
-    /// are ignored, which is what stops the bridge's echo looping: the app tells
-    /// each report the new value, a report that writes it back writes the same
-    /// value, and nothing fires. Once per process; a second call is a no-op.
+    /// Call `onChange` on the main actor after each write that CHANGES the stored
+    /// value, from any writer (the popover, Settings, the bridge), with the value
+    /// stored when it runs. A write of the same value is ignored, judged by that
+    /// write's own old and new values, so a report that writes back what the app
+    /// told it fires nothing. Two changes in one turn (Off, then On) each fire, and
+    /// each delivers the value stored by then: comparing with the last value seen
+    /// coalesced them into "On to On" and said nothing, leaving a report that
+    /// heard Off on `ready` at Off (Codex review of b92ac3d40). Once per process; a
+    /// second call is a no-op.
     @MainActor
     static func beginObserving(_ defaults: UserDefaults = .standard,
                                onChange: @escaping @MainActor (Bool) -> Void) {
@@ -41,15 +45,9 @@ enum AnonymisePreference {
     @MainActor
     static func observe(_ defaults: UserDefaults,
                         onChange: @escaping @MainActor (Bool) -> Void) -> NSKeyValueObservation {
-        final class Seen: @unchecked Sendable { var value: Bool; init(_ v: Bool) { value = v } }
-        let seen = Seen(isOn(defaults))
-        return defaults.observe(\.mcpAnonymise, options: [.new]) { _, _ in
-            Task { @MainActor in
-                let now = isOn(defaults)
-                guard now != seen.value else { return }
-                seen.value = now
-                onChange(now)
-            }
+        defaults.observe(\.mcpAnonymise, options: [.old, .new]) { _, change in
+            guard (change.oldValue ?? false) != (change.newValue ?? false) else { return }
+            Task { @MainActor in onChange(isOn(defaults)) }
         }
     }
 }

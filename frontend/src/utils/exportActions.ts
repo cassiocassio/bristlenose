@@ -168,10 +168,11 @@ export async function extractVideoClips(
   ids: string[] | null,
   t: TFunction,
 ): Promise<void> {
+  // Read once: the request carries it, and an answer that doesn't echo what it
+  // applied is described by what was asked for, never by a value that moved since.
+  const asked = getAnonymise();
   try {
-    const result = await startClipExtraction(
-      ids, getSubtitlePrefs().burnSubtitles, getAnonymise(),
-    );
+    const result = await startClipExtraction(ids, getSubtitlePrefs().burnSubtitles, asked);
     if (result.total === 0) {
       toast(t("export.clips.noClips"), undefined, "info");
       return;
@@ -188,8 +189,8 @@ export async function extractVideoClips(
     // line below lands in the same frame and would replace it, so the spoken line
     // carries the notices too, then the progress.
     const notices = [
-      // The server's answer for this export, not the page's cached one.
-      anonymiseStatusLine(t, typeof result.anonymised === "boolean" ? result.anonymised : undefined),
+      // The server's answer for this export, else what this export asked for.
+      anonymiseStatusLine(t, typeof result.anonymised === "boolean" ? result.anonymised : asked),
       result.pii_warning ? t("export.clips.piiWarning") : null,
       result.burn_unavailable ? t("export.clips.burnUnavailable") : null,
     ].filter((n): n is string => n !== null);

@@ -92,6 +92,16 @@ describe("extractVideoClips — anonymise", () => {
     vi.unstubAllGlobals();
   });
 
+  it("an answer with no echo is described by what was asked, not by a later value", async () => {
+    applyHostAnonymise(true);
+    start.mockImplementation(async () => {
+      applyHostAnonymise(false); // the switch moves while the request is out
+      return { total: 2, pii_warning: false } as never;
+    });
+    await extractVideoClips(["q1"], t);
+    expect(vi.mocked(toast).mock.calls[0][0]).toContain("export.namesRemoved");
+  });
+
   it("withholds names before the value is known", async () => {
     _resetAnonymiseForTests();
     start.mockResolvedValue({ total: 2, pii_warning: false } as never);

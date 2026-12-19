@@ -151,6 +151,25 @@ def build_clip_filename(
     return safe_filename(stem) + ext
 
 
+def unique_clip_filename(filename: str, taken: set[str]) -> str:
+    """``filename``, or ``name (2).ext``, ``name (3).ext``… when an earlier clip of
+    the same export already has it, and record the answer in ``taken``.
+
+    Two quotes stored in the same second whose speech is far apart are two clips
+    the merge keeps apart, with one name between them: the second was cut over the
+    first. Compared case-folded, since macOS and Windows folders are.
+    """
+    stem, dot, ext = filename.rpartition(".")
+    if not dot:
+        stem, ext = filename, ""
+    candidate, n = filename, 1
+    while candidate.casefold() in taken:
+        n += 1
+        candidate = f"{stem} ({n}){dot}{ext}"
+    taken.add(candidate.casefold())
+    return candidate
+
+
 # ---------------------------------------------------------------------------
 # Padding
 # ---------------------------------------------------------------------------

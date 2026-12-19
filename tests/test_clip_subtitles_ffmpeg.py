@@ -8,6 +8,7 @@ keyframe before it, which is what keeps those cues in sync.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -176,29 +177,74 @@ def test_portrait_text_stays_inside_the_frame(tmp_path: Path) -> None:
     assert lit and lit[0] > 2 and lit[-1] < frame[0] - 3
 
 
-@pytest.mark.parametrize("with_subtitles", [False, True])
-def test_a_clip_leaves_the_recordings_own_metadata_behind(
-    tmp_path: Path, with_subtitles: bool
-) -> None:
-    """A recording's title, artist and chapters often name the participant; a stream
-    copy kept them in every clip (Codex review, 19 Dec 2026)."""
-    plain = _video_source(tmp_path / "plain.mp4")
-    source = tmp_path / "src.mp4"
+_NAMING_METADATA = (
+    ";FFMETADATA1\n"
+    "title=Interview with Zelda Quixote\nartist=Zelda Quixote\ncomment=Zelda Quixote\n"
+    "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=Zelda Quixote intro\n"
+)
+
+
+def _naming_source(tmp_path: Path, plain: Path, *, rotate: bool = False) -> Path:
+    """``plain`` with the recording's own name in every place FFmpeg keeps one: the
+    file's tags, a chapter, and each stream's tags (``handler_name``, as a
+    phone or a recorder writes it)."""
+    meta = tmp_path / "meta.txt"
+    meta.write_text(_NAMING_METADATA, encoding="utf-8")
+    source = tmp_path / f"src{plain.suffix}"
     _run(
-        "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(plain),
-        "-metadata", "title=Interview with Zelda Quixote", "-metadata", "artist=Zelda Quixote",
-        "-metadata", "comment=Zelda Quixote", "-c", "copy", "-y", str(source),
+        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        *(["-display_rotation", "90"] if rotate else []),
+        "-i", str(plain), "-i", str(meta), "-map", "0", "-map_metadata", "1",
+        "-map_chapters", "1",
+        "-metadata:s", "handler_name=Zelda Quixote microphone",
+        "-metadata:s", "title=Zelda Quixote",
+        "-c", "copy", "-y", str(source),
     )
-    tags = _run("ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json",
-                str(source))
-    assert "Zelda" in tags  # the control: ffprobe sees the source's tags
+    return source
+
+
+def _every_tag(path: Path) -> str:
+    return _run("ffprobe", "-v", "error", "-show_entries",
+                "format_tags:stream_tags:chapters:chapter_tags", "-of", "json", str(path))
+
+
+@pytest.mark.parametrize("kind", ["video", "video+subtitles", "audio", "audio+subtitles"])
+def test_a_clip_leaves_the_recordings_own_metadata_behind(tmp_path: Path, kind: str) -> None:
+    """A recording's title, artist, chapters and stream tags often name the
+    participant; a stream copy kept them in every clip (Codex reviews, 19 Dec 2026:
+    the global tags first, then a stream's ``handler_name``)."""
+    audio = kind.startswith("audio")
+    plain = (_audio_source(tmp_path / "plain.m4a") if audio
+             else _video_source(tmp_path / "plain.mp4"))
+    source = _naming_source(tmp_path, plain)
+    planted = _every_tag(source)
+    # The controls: ffprobe sees the name in the file, a stream and a chapter.
+    assert '"artist": "Zelda Quixote"' in planted
+    assert '"handler_name": "Zelda Quixote microphone"' in planted
+    assert "Zelda Quixote intro" in planted
     clip = FFmpegBackend().extract_clip(
-        source, tmp_path / "clip.mp4", 7.0, 12.0,
-        _srt(tmp_path) if with_subtitles else None, "eng",
+        source, tmp_path / ("clip.m4a" if audio else "clip.mp4"), 7.0, 12.0,
+        _srt(tmp_path) if kind.endswith("subtitles") else None, "eng",
     )
     assert clip is not None
-    every_tag = _run("ffprobe", "-v", "error", "-show_entries",
-                     "format_tags:stream_tags:chapter_tags", "-of", "json", str(clip))
+    every_tag = _every_tag(clip)
     assert "Zelda" not in every_tag
-    if with_subtitles:
+    # No chapter at all, not one with its title stripped: a marker is the recording's.
+    assert not json.loads(every_tag).get("chapters")
+    if kind.endswith("subtitles"):
         assert '"language": "eng"' in every_tag
+
+
+def test_a_clip_keeps_a_phone_videos_rotation(tmp_path: Path) -> None:
+    """Rotation is the stream's display matrix, not a tag: dropping the tags must
+    leave an upright phone video upright."""
+    source = _naming_source(tmp_path, _video_source(tmp_path / "plain.mp4"), rotate=True)
+    probe = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+             "stream_side_data=rotation", "-of", "json"]
+    assert '"rotation"' in _run(*probe, str(source))  # the control
+    clip = FFmpegBackend().extract_clip(source, tmp_path / "clip.mp4", 7.0, 12.0, None, "eng")
+    assert clip is not None
+    assert _run(*probe, str(source)).count("rotation") == _run(*probe, str(clip)).count(
+        "rotation")
+    assert '"rotation": -90' in _run(*probe, str(clip)) or '"rotation": 90' in _run(
+        *probe, str(clip))

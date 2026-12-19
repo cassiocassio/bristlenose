@@ -479,17 +479,24 @@ class TestAdversarialFixes:
 
         monkeypatch.setattr(preferences, "_load", paused_load)
         first = threading.Thread(
-            target=write_preference, args=("anonymise", True), name="first"
+            target=write_preference, args=("anonymise", True), name="first", daemon=True
+        )
+        second = threading.Thread(
+            target=write_preference, args=("other", 1), name="second", daemon=True
         )
         contended = _contention_probe(monkeypatch, "second")
-        first.start()
-        assert first_read.wait(10)
-        second = threading.Thread(target=write_preference, args=("other", 1), name="second")
-        second.start()
-        blocked = contended.wait(5)
-        release.set()
-        first.join(10)
-        second.join(10)
+        try:
+            first.start()
+            assert first_read.wait(10), "the first writer never reached its read"
+            second.start()
+            blocked = contended.wait(5)
+        finally:
+            # Whatever failed above, nothing is left waiting on the release.
+            release.set()
+            first.join(10)
+            if second.ident is not None:
+                second.join(10)
+        assert not first.is_alive() and not second.is_alive(), "a writer never finished"
         assert blocked, "the second writer never waited on the first's lock"
         assert read_preferences() == {"version": 1, "anonymise": True, "other": 1}
 
@@ -518,24 +525,33 @@ class TestAdversarialFixes:
         seeded: list[bool] = []
         # A has already looked and seen nothing stored when B starts its write.
         assert "anonymise" not in (real_load() or {})
-        b = threading.Thread(target=write_preference, args=("anonymise", False), name="b")
-        b.start()
-        assert b_read.wait(10)
-        contended = _contention_probe(monkeypatch, "a")
-        a = threading.Thread(
-            target=lambda: seeded.append(seed_anonymise_if_absent(project_flag=True)), name="a"
+        b = threading.Thread(
+            target=write_preference, args=("anonymise", False), name="b", daemon=True
         )
-        a.start()
-        assert contended.wait(5), "the seed never waited on the writer's lock"
-        release.set()
-        b.join(10)
-        a.join(10)
+        a = threading.Thread(
+            target=lambda: seeded.append(seed_anonymise_if_absent(project_flag=True)),
+            name="a", daemon=True,
+        )
+        contended = _contention_probe(monkeypatch, "a")
+        try:
+            b.start()
+            assert b_read.wait(10), "the writer never reached its read"
+            a.start()
+            waited = contended.wait(5)
+        finally:
+            release.set()
+            b.join(10)
+            if a.ident is not None:
+                a.join(10)
+        assert not a.is_alive() and not b.is_alive(), "a thread never finished"
+        assert waited, "the seed never waited on the writer's lock"
         assert seeded == [False]
         assert read_preferences()["anonymise"] is False
         assert resolve_anonymise() is False
 
     def test_another_process_holding_the_lock_makes_a_writer_wait(self, monkeypatch) -> None:
         """Two serves are two processes: the lock is the kernel's, not this process's."""
+        import select
         import subprocess
         import sys
         import threading
@@ -556,22 +572,35 @@ class TestAdversarialFixes:
             [sys.executable, "-c", child_code],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
         )
+        writer = threading.Thread(
+            target=write_preference, args=("anonymise", True), name="parent", daemon=True
+        )
         try:
             assert child.stdout is not None and child.stdin is not None
+            # Bounded: a child stuck before it prints fails the test, never hangs it.
+            ready, _, _ = select.select([child.stdout], [], [], 20)
+            assert ready, "the child never took the lock"
             assert child.stdout.readline().strip() == "held"
             contended = _contention_probe(monkeypatch, "parent")
-            writer = threading.Thread(
-                target=write_preference, args=("anonymise", True), name="parent"
-            )
             writer.start()
             blocked = contended.wait(5)
-            child.stdin.write("\n")
-            child.stdin.flush()
-            assert child.wait(20) == 0
-            writer.join(10)
         finally:
-            if child.poll() is None:
+            # Let the child go, then make sure it and the writer are gone.
+            try:
+                if child.stdin is not None and child.poll() is None:
+                    child.stdin.write("\n")
+                    child.stdin.flush()
+            except OSError:
+                pass
+            try:
+                child.wait(20)
+            except subprocess.TimeoutExpired:
                 child.kill()
+                child.wait(10)
+            if writer.ident is not None:
+                writer.join(10)
+        assert child.returncode == 0, "the child failed"
+        assert not writer.is_alive(), "the writer never finished"
         assert blocked, "the writer did not wait for another process's lock"
         assert read_preferences() == {"version": 1, "child": 1, "anonymise": True}
 
@@ -589,8 +618,15 @@ class TestAdversarialFixes:
                 encoding="utf-8"
             )
         )
-        # The study lock's ".*.lock" would match the name by itself: pin the owner.
-        owners = [e for e in register["entries"] if LOCK_NAME in e["paths"]]
+        # The study lock's ".*.lock" would match the name by itself: pin the owner,
+        # by pattern as well as by spelling, so a wildcard entry in the same root
+        # can't claim it either.
+        from fnmatch import fnmatchcase
+
+        owners = [
+            e for e in register["entries"]
+            if e["root"] == "config" and any(fnmatchcase(LOCK_NAME, p) for p in e["paths"])
+        ]
         assert [(e["id"], e["root"]) for e in owners] == [("user-preferences-lock", "config")]
 
     def test_no_flock_warns_once_per_process(self, monkeypatch, caplog) -> None:

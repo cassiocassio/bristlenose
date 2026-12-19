@@ -13,6 +13,7 @@ from bristlenose.server.clip_manifest import (
     extract_gist,
     format_clip_timecode,
     merge_adjacent_clips,
+    unique_clip_filename,
     zero_pad_code,
 )
 
@@ -186,6 +187,28 @@ class TestBuildClipFilename:
 # ---------------------------------------------------------------------------
 # apply_padding
 # ---------------------------------------------------------------------------
+
+
+def unique_clip_filenames(specs, count, use_hours, *, anonymise=False):  # type: ignore[no-untyped-def]
+    taken: set[str] = set()
+    return [unique_clip_filename(build_clip_filename(s, count, use_hours, anonymise=anonymise),
+                                 taken) for s in specs]
+
+
+class TestUniqueClipFilenames:
+    def test_a_name_already_taken_gets_a_number(self) -> None:
+        # Anonymised, as the manifest builds it: no gist.
+        specs = [_make_spec(raw_start=t, quote_gist="") for t in (42.2, 42.7, 42.9, 80.0)]
+        names = unique_clip_filenames(specs, 3, False, anonymise=True)
+        assert names == ["p01 00m42.mp4", "p01 00m42 (2).mp4", "p01 00m42 (3).mp4",
+                         "p01 01m20.mp4"]
+
+    def test_names_that_differ_only_in_case_collide(self) -> None:
+        """macOS and Windows folders don't tell `Sarah` from `sarah`."""
+        a = _make_spec(raw_start=42.2, speaker_name="Sarah", quote_gist="ok")
+        b = _make_spec(raw_start=42.7, speaker_name="sarah", quote_gist="OK")
+        names = unique_clip_filenames([a, b], 3, False)
+        assert names[0].casefold() != names[1].casefold()
 
 
 class TestApplyPadding:

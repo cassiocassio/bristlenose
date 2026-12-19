@@ -160,7 +160,7 @@ class TestSubtitleMux:
         assert args[1:] == [
             "-ss", "10.000", "-to", "20.000", "-i", str(tmp_path / "source.mp4"),
             "-map", "0:v:0?", "-map", "0:a:0?",
-            "-c", "copy", "-map_metadata:g", "-1", "-map_chapters", "-1",
+            "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1",
             "-y", str(tmp_path / "clip.mp4"),
         ]
 

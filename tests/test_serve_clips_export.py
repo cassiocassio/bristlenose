@@ -690,6 +690,51 @@ class TestReExportReplacesTheLastExport:
 
         assert not [p.name for p in tmp_path.iterdir() if "Sarah" in p.name]
 
+    @pytest.mark.parametrize("anonymise", [True, False])
+    def test_two_clips_in_the_same_second_never_share_a_file(
+        self, tmp_path: Path, anonymise: bool,
+    ) -> None:
+        """Two quotes stored at the same second whose speech is far apart are two
+        clips that don't merge. Named from the stored second, both were
+        `p01 00m42.mp4`, the second overwrote the first, and the manifest listed
+        two clips in one file (Codex review of 926fef94d, 19 Dec 2026)."""
+        src = tmp_path / "src.mp4"
+        specs = [
+            ClipSpec(
+                quote_id=f"q-p1-42{suffix}", participant_id="p1", session_id="s1",
+                source_path=src, start=start, end=start + 5.0, raw_start=42.0 + frac,
+                # As the manifest builds them: an anonymised clip has no name or gist.
+                speaker_name="" if anonymise else "Sarah",
+                quote_gist="" if anonymise else "i found the dashboard",
+                is_audio_only=False, is_starred=True, is_hero=False,
+            )
+            for suffix, start, frac in (("", 43.0, 0.2), ("-2", 68.0, 0.7))
+        ]
+        written: dict[str, int] = {}
+
+        def fake_extract(self, source, output, start, end, subtitles=None, subtitle_language="und"):  # type: ignore[no-untyped-def]
+            written[output.name] = written.get(output.name, 0) + 1
+            output.write_bytes(f"clip {start}".encode())
+            return output
+
+        cues = {i: [Cue(start=0.0, end=2.0, speaker_code="p1", colour="white",
+                        lines=("Hi.",))] for i in range(2)}
+        clips_export._jobs[1] = {"status": "running", "progress": 0, "total": 2}
+        with patch.object(clips_export.FFmpegBackend, "extract_clip", fake_extract):
+            asyncio.run(clips_export._run_clip_extraction(
+                1, specs, tmp_path, 1, False, anonymise, cues,
+            ))
+        manifest = json.loads((tmp_path / "clips_manifest.json").read_text(encoding="utf-8"))
+        files = [e["filename"] for e in manifest["clips"]]
+        vtts = [e["subtitles"] for e in manifest["clips"]]
+        assert len(files) == 2 and len(set(files)) == 2, files
+        assert len(set(vtts)) == 2, vtts
+        assert all(n == 1 for n in written.values()), written  # nothing cut over another
+        bodies = {(tmp_path / f).read_bytes() for f in files}
+        assert bodies == {b"clip 43.0", b"clip 68.0"}
+        if anonymise:
+            assert files[0] == "p01 00m42.mp4"  # the first keeps the plain name
+
     def test_a_manifest_naming_paths_outside_the_folder_is_not_followed(
         self, tmp_path: Path,
     ) -> None:

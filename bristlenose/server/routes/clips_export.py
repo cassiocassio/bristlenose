@@ -34,6 +34,7 @@ from bristlenose.server.clip_manifest import (
     build_clip_manifest,
     clip_span,
     merge_adjacent_clips,
+    unique_clip_filename,
 )
 from bristlenose.server.clip_subtitles import (
     CORRECTION_TAIL_SECONDS,
@@ -593,15 +594,16 @@ async def _run_clip_extraction(
                 "clips": manifest_entries,
             }
 
+        taken: set[str] = set()  # names this export has given out, case-folded
         for i, spec in enumerate(clips):
             # Stop if cancelled, or if a newer job has replaced this one
             # (cancel, then start again, while this clip was being cut).
             if job.get("status") == "cancelled" or _jobs.get(project_id) is not job:
                 break
 
-            filename = build_clip_filename(
+            filename = unique_clip_filename(build_clip_filename(
                 spec, participant_count, use_hours, anonymise=anonymise,
-            )
+            ), taken)
             output_path = clips_dir / filename
             stem = filename.rsplit(".", 1)[0]
 

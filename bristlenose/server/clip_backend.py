@@ -228,10 +228,12 @@ class FFmpegBackend:
             ]
         else:
             cmd += ["-c", "copy"]
-        # The recording's own title, artist, comment and chapters often name the
-        # participant, and a stream copy carries them into every clip. Stream tags
-        # (language, rotation) stay: they are how a player shows the clip.
-        cmd += ["-map_metadata:g", "-1", "-map_chapters", "-1"]
+        # The recording's own title, artist, comment, chapters and stream tags
+        # (a phone's or a recorder's `handler_name`) often name the participant,
+        # and a stream copy carries them into every clip, so none is copied. The
+        # subtitle track's language is set above, explicitly, and rotation is the
+        # stream's display matrix, not a tag, so both stay.
+        cmd += ["-map_metadata", "-1", "-map_chapters", "-1"]
         cmd += ["-y", str(output)]
         try:
             result = subprocess.run(
@@ -336,6 +338,9 @@ class FFmpegBackend:
                         *encoder_args,
                         "-pix_fmt", "yuv420p",
                         "-c:a", "copy", "-movflags", "+faststart",
+                        # The clip carries none of the recording's tags; neither
+                        # does its burned copy (see `extract_clip`).
+                        "-map_metadata", "-1", "-map_chapters", "-1",
                         "-y", str(output.absolute()),
                     ],
                     cwd=tmp,

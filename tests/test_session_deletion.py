@@ -801,22 +801,17 @@ def _no_rescan(monkeypatch) -> None:
 
 
 def test_finishing_a_delete_never_touches_another_interview(study, monkeypatch) -> None:
-    """Found by review (19 Dec 2026): in a study with no registry (a supported older study),
-    losing beta renumbered gamma into beta's id, and recovery binned gamma's recording."""
+    """Found by review (19 Dec 2026): recovery asked the folder which files were the session's,
+    and in a study with no registry losing beta renumbered gamma into beta's id, so gamma's
+    recording was binned. Recovery now never asks the folder (the stub fails on any look);
+    the registry-less case itself is refused before anything moves, pinned by
+    test_a_delete_with_no_registry_to_record_it_is_never_finished."""
     project, sid_of, trash_dir = study
     beta = sid_of["beta.vtt"]
-    (project / "bristlenose-output" / ".bristlenose" / "sessions.json").unlink()
     shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
     _moving_journal(project, [{"from": str(project / "beta.vtt"),
                                "to": str(trash_dir / "gone.vtt"), "where": "trash"}], sid=beta)
     _no_rescan(monkeypatch)
-    # Restored: this registry-less study would now be refused outright (see below).
-    from bristlenose.session_registry import SessionRegistry
-    from bristlenose.stages.s01_ingest import ingest
-
-    reg = SessionRegistry.load(project / "bristlenose-output")
-    reg.apply(ingest(project), project)
-    reg.save()
     assert sd.finish_unfinished(project) == "finished"
     assert (project / "gamma.vtt").exists()
     assert (project / "alpha.vtt").exists()

@@ -1656,19 +1656,24 @@ def test_a_journal_that_names_no_files_is_kept_and_a_run_refuses(study) -> None:
 # ── a study with no session registry (19 Dec 2026) ───────────────────────
 
 
-def test_a_delete_in_a_study_without_a_registry_never_renumbers_the_rest(study) -> None:
-    """Found by review, confirmed with a real `transcribe`: in a study analysed before
-    `sessions.json`, the delete wrote a registry holding only its tombstone, so the next run
-    numbered the survivors after it: alpha took gamma's s3 (its transcript written over
-    gamma's) and gamma became s4, the researcher's work left on the wrong interviews."""
+def test_a_study_without_a_registry_is_numbered_by_a_run_before_a_delete(
+        study, monkeypatch) -> None:
+    """Found by review, confirmed with a real `transcribe`: in a study last analysed before
+    `sessions.json`, the delete left a gap the next run closed, numbering alpha (s1) s3 and
+    gamma (s3) s4, its transcript written over gamma's. Writing the numbering down at the
+    delete can't keep gamma's participant code (the database holds no speaker labels), so
+    the delete refuses until a run has numbered the study; after that it keeps s3 and p3."""
+    import os
     import subprocess
     import sys
 
     from bristlenose.server.importer import import_project
-    from bristlenose.server.models import Quote, QuoteState, SourceFile
-    from bristlenose.server.models import Session as SessionRow
+    from bristlenose.server.models import Quote, QuoteState
+    from bristlenose.session_registry import SessionRegistry
 
     project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
     alpha, beta, gamma = sid_of["alpha.vtt"], sid_of["beta.vtt"], sid_of["gamma.vtt"]
     assert (alpha, beta, gamma) == ("s1", "s2", "s3")
     out = _out(project)
@@ -1682,65 +1687,63 @@ def test_a_delete_in_a_study_without_a_registry_never_renumbers_the_rest(study) 
     finally:
         db.close()
         engine.dispose()
-    (out / ".bristlenose" / "sessions.json").unlink()
+    registry_file = out / ".bristlenose" / "sessions.json"
+    registry_file.unlink()
+    for name, who in (("alpha.vtt", "Ana"), ("beta.vtt", "Ben"), ("gamma.vtt", "Cy")):
+        # Each a named participant who says enough not to be read as an observer.
+        vtt = project / name
+        st = vtt.stat()
+        more = " And then I spent quite a while poking at every menu to see what else it does."
+        text = vtt.read_text(encoding="utf-8").replace("<v Guest>", f"<v {who}>")
+        vtt.write_text(text.rstrip("\n") + more + "\n", encoding="utf-8")
+        os.utime(vtt, ns=(st.st_atime_ns, st.st_mtime_ns))
 
-    sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
-    r = subprocess.run(
-        [sys.executable, "-m", "bristlenose", "transcribe", str(project)],
-        capture_output=True, text=True, timeout=300, encoding="utf-8",
-    )
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "Ingested 2 sessions" in r.stdout, r.stdout  # the run did read the folder
+    r = _cli(["delete-session", str(project), "2", "--yes"])
+    assert r.exit_code == 1, r.output
+    assert (project / "beta.vtt").exists()
+    assert not registry_file.exists()
+    assert not _journal(project).exists()
 
-    def source(sid: str) -> str:
-        head = (out / "transcripts-raw" / f"{sid}.txt").read_text(encoding="utf-8")
-        return next(ln for ln in head.splitlines() if ln.startswith("# Source:"))
+    def transcribe(sessions: int) -> None:
+        r = subprocess.run(
+            [sys.executable, "-m", "bristlenose", "transcribe", str(project)],
+            capture_output=True, text=True, timeout=300, encoding="utf-8",
+        )
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert f"Ingested {sessions} sessions" in r.stdout, r.stdout  # it read the folder
 
+    def transcript(sid: str) -> str:
+        return (out / "transcripts-raw" / f"{sid}.txt").read_text(encoding="utf-8")
+
+    transcribe(3)  # the run that writes the registry, as any run does
+    assert registry_file.exists()
+    assert "# Source: gamma.vtt" in transcript("s3")
+
+    r = _cli(["delete-session", str(project), "2", "--yes"])
+    assert r.exit_code == 0, r.output
+    transcribe(2)
     assert sorted(p.name for p in (out / "transcripts-raw").glob("*.txt")) == ["s1.txt", "s3.txt"]
-    assert source("s1") == "# Source: alpha.vtt"
-    assert source("s3") == "# Source: gamma.vtt"
-    registry = json.loads((out / ".bristlenose" / "sessions.json").read_text(encoding="utf-8"))
-    assert set(registry["sessions"].values()) == {"s1", "s2", "s3"}
-    assert registry["sessions"]["stem:alpha"] == "s1"
-    assert registry["sessions"]["stem:gamma"] == "s3"
+    assert "# Source: alpha.vtt" in transcript("s1") and "[p1]" in transcript("s1")
+    assert "# Source: gamma.vtt" in transcript("s3") and "[p3]" in transcript("s3")
+    reg = SessionRegistry.load(out)
+    assert reg.sessions["stem:alpha"] == "s1" and reg.sessions["stem:gamma"] == "s3"
+    assert "p3" in reg.speakers["s3"].values()
+    assert reg.participants_issued >= 3
 
     engine, factory = _db(project)
     db = factory()
     try:
         import_project(db, project)
         starred = {
-            (q.session_id, q.text) for q, _ in db.query(Quote, QuoteState)
+            (q.session_id, q.participant_id, q.text) for q, _ in db.query(Quote, QuoteState)
             .filter(QuoteState.quote_id == Quote.id, QuoteState.is_starred.is_(True))
         }
-        files = {
-            s.session_id: {Path(f.path).name for f in db.query(SourceFile).filter_by(session_id=s.id)}
-            for s in db.query(SessionRow).all()
-        }
+        per_session = {sid: db.query(Quote).filter_by(session_id=sid).count()
+                       for sid in ("s1", "s2", "s3")}
     finally:
         db.close()
         engine.dispose()
-    assert starred == {("s1", "The login page was easy enough."),
-                       ("s3", "Search was the best part.")}
-    assert files == {"s1": {"alpha.vtt"}, "s3": {"gamma.vtt"}}
+    assert starred == {("s1", "p1", "The login page was easy enough."),
+                       ("s3", "p3", "Search was the best part.")}
+    assert per_session == {"s1": 1, "s2": 0, "s3": 1}
     assert _files_holding(out, CANARY) == []
-
-
-def test_a_study_whose_numbering_cant_be_established_refuses_the_delete(study) -> None:
-    """A recording older than the rest arrived after the last run: numbered afresh it would
-    take s1, which the database gives alpha. The delete refuses rather than write a guess."""
-    import os
-
-    project, sid_of, trash_dir = study
-    beta = sid_of["beta.vtt"]
-    out = _out(project)
-    (out / ".bristlenose" / "sessions.json").unlink()
-    early = project / "aardvark.vtt"
-    early.write_text((project / "alpha.vtt").read_text(encoding="utf-8").replace(
-        "The login page", "The early page"), encoding="utf-8")
-    os.utime(early, (1_600_000_000, 1_600_000_000))
-    with pytest.raises(sd.DeletionRefusedError) as e:
-        sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
-    assert e.value.code == sd.REFUSE_CHANGED
-    assert (project / "beta.vtt").exists()
-    assert not (out / ".bristlenose" / "sessions.json").exists()
-    assert not _journal(project).exists()

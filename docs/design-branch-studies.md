@@ -1,6 +1,14 @@
+---
+status: current
+last-trued: 2026-12-19
+trued-against: HEAD@main on 2026-12-19 (f6dce49af)
+---
+
 # Branch studies: a branch can change the schema without breaking anyone's studies
 
-_18 Dec 2026. Built on `main`; nothing pushed._
+_18 Dec 2026. Built on `main`, pushed 19 Dec 2026._
+
+> **Trued 19 Dec 2026** against `scripts/branch-studies.sh`, `bristlenose/server/db.py` and `scripts/check-study-stamps.py`: the branch-copy mark's shape and where it sits, "skipped" not "refused", the scan's reach, and the copy that carries its answer. Nothing in the design changed.
 
 ## What went wrong
 
@@ -17,12 +25,12 @@ Random migration ids (since 10 Dec) stop a collision passing as "at head", but t
 
 | Layer | What it does | Where |
 |---|---|---|
-| Branch studies | A worktree's trial-runs entries link to the branch's own APFS clones in `~/bn-branch-studies/<branch>-<hash>/`, not to main's studies. An entry that is itself a link, holds an open database or links to a folder outside itself is skipped and named, because a clone keeps links as links. A clone shares blocks with main's study, so it costs only what the branch writes. | `scripts/branch-studies.sh`, `/new-branch` Step 9 |
+| Branch studies | A worktree's trial-runs entries link to the branch's own APFS clones in `~/bn-branch-studies/<branch>-<hash>/`, not to main's studies. An entry that is itself a link, is on another drive, holds an open database or links to a folder outside itself is skipped and named, because a clone keeps links as links. A clone shares blocks with main's study, so it costs only what the branch writes. | `scripts/branch-studies.sh`, `/new-branch` Step 9 |
 | Branch sidebar | A Debug build from any branch but `main` (a detached HEAD, a build that doesn't know its branch) keeps its own sidebar, empty at first launch, with its own Work on a Copy journal, run queue and lock, and selected project, in `…/Application Support/Bristlenose/branches/<slug>/`. Release builds always share. | `SidebarScope.swift` |
-| Draft migrations | `scripts/new-migration.py` marks a migration made off `main` `PROVISIONAL = True`. A Debug or `.dmg` build asks (Work on a Copy) before applying a draft, even to a study a development build wrote last, unless the study is already at a draft or is a branch's clone. Main refuses to carry a draft. | `db.upgrade_needs_consent`, `tests/test_no_provisional_migrations.py` |
-| The scan | Lists every study main can't open, in main's trial-runs folder and in both sidebar files, read-only. Refuses to run off `main`, whose code would vouch for a branch's own migrations. | `scripts/check-study-stamps.py`, `/close-branch` Step 6.5 |
+| Draft migrations | `scripts/new-migration.py` marks a migration made off `main` `PROVISIONAL = True`. A Debug or `.dmg` build asks (Work on a Copy) before applying a draft, even to a study a development build wrote last, unless the study is already at a draft, is a branch's clone, or is a copy Work on a Copy made (the copy carries the answer, so opening it never asks again; `45c216d6a`). Main refuses to carry a draft. | `db.upgrade_needs_consent`, `tests/test_no_provisional_migrations.py` |
+| The scan | Lists every study main can't open, in main's trial-runs folder (nested and set-aside studies included) and in every sidebar file, branch sidebars included, read-only. Refuses to run off `main`, whose code would vouch for a branch's own migrations. | `scripts/check-study-stamps.py`, `/close-branch` Step 6.5 |
 
-The clones live outside `~/Code` because the code backup copies `~/Code` file by file, which would store every clone in full (about 43 GB a branch). Each clone carries an empty `.bristlenose-branch-copy` in its study folder, so the upgrade check doesn't offer to copy what is already a copy. It sits beside `bristlenose-output`, not in it, so deleting the output folder to analyse from scratch keeps it. The script refuses a study on another drive (a clone works only within one volume), a study whose database is open, and a study holding a link that leads back into main's studies.
+The clones live outside `~/Code` because the code backup copies `~/Code` file by file, which would store every clone in full (about 43 GB a branch). Each clone carries a one-line `.bristlenose-branch-copy` holding the path of the folder it sits in, so the upgrade check doesn't offer to copy what is already a copy. The script writes one in the entry, in every output folder and in the folder holding each, so deleting an output folder to analyse from scratch keeps a mark beside it. A mark counts only in the folder it names (`db.is_branch_copy`), so a copy of a clone made elsewhere is a real study again. The script skips and names a study on another drive (a clone works only within one volume), a study whose database is open, and a study holding a link that leads back into main's studies; the run carries on with the rest.
 
 **Debug seed:** `BRISTLENOSE_DEBUG_SIDEBAR=<name>` makes a Debug build use the sidebar of a branch named `<name>`; `main` or `shared` means the shared one. It is read only in Debug, so the name is absent from a Release binary.
 
@@ -79,6 +87,7 @@ The 18 Dec repair used step 4 on five studies: four found first, and a fifth nes
 - **The MCP handshake** is still one file per container, so the last build to front a serve is what agents reach, a branch build included.
 - **Window restoration** is macOS's, kept per bundle id, so a branch build reopens as many windows as the last copy of the app to quit had, and the next `main` launch gets the branch's count. The windows come up empty, because each names a study only the other sidebar holds (checked 18 Dec 2026).
 - **A branch folder that can't be made** (a file in its place, a full disk) leaves that build with an empty sidebar that logs `Failed to save projects.json` on each change and never falls back to the shared one (checked 18 Dec 2026).
+- **An entry `convert` skips stays linked to main's study**, and the run counts it as "still shared with main": the branch can still reach that real study. Clear the cause it names and run `convert` again.
 - **Two copies of one branch's app** share that branch's sidebar file, as two copies of main always have.
 - **`route-c-phase1`** carries a plain-numbered `013`, colliding with main's released `013`. It must be renumbered before it lands; any study it upgraded looks normal and silently skipped a change.
 

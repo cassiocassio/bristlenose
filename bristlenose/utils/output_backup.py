@@ -93,6 +93,7 @@ import logging
 import os
 import re
 import shutil
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -638,6 +639,14 @@ def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
     if failed.is_dir():
         # The run's tree: stepped aside above, or by a restore cut short
         # between its renames, which left no output and this.
+        if not _close_dead_local_run(failed):
+            # Its run is this Mac's and dead, but the terminus would not write
+            # (a full disk): carried across unclosed, the history would refuse
+            # every later open. The tree and its marker stay; the next run
+            # clears them (`_clear_leftover_attempt`).
+            logger.warning("output_backup: kept %s, whose run could not be closed", failed)
+            logger.info("output_backup: restored %s from %s", output_dir, backup)
+            return RestoreOutcome.RESTORED_WITHOUT_HISTORY
         for rel in _APPEND_ONLY:
             ok = _append_onto(failed / rel, output_dir / rel)
             if rel.name == "llm-calls.jsonl":
@@ -647,8 +656,6 @@ def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
                     logger.warning("output_backup: the failed run's call record was not kept")
                 continue
             history_ok = ok and history_ok
-        if history_ok:
-            _close_dead_local_run(failed, output_dir)
         # The run produced nothing to keep (`settle`), so once its history is
         # across its tree goes: there is no attempt to finish from.
         _drop_tree(failed, exports_to=output_dir)
@@ -657,20 +664,62 @@ def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
     return RestoreOutcome.RESTORED if history_ok else RestoreOutcome.RESTORED_WITHOUT_HISTORY
 
 
-def _close_dead_local_run(failed: Path, output_dir: Path) -> None:
-    """Close a dead run of this Mac's that the put-back history now ends with.
+def _pid_exists(pid: int) -> bool | None:
+    """True if *pid* exists, False only on proof it does not, None if unknown.
+
+    Signal 0 delivers nothing. ``ESRCH`` is the only proof of absence: ``EPERM``
+    (another user's process) and anything else is a process that may be the run.
+    On Windows `os.kill` would end the process, so nothing there is proof.
+    """
+    if sys.platform == "win32":
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return None
+    return True
+
+
+def _start_token(pid: int, recorded: str) -> str | None:
+    """*pid*'s start-time token in *recorded*'s format, or None if unreadable."""
+    from bristlenose.run_lifecycle import (
+        _LINUX_TOKEN_PREFIX,
+        _linux_proc_start_time,
+        _ps_lstart,
+        _ps_start_time,
+    )
+
+    if sys.platform.startswith("linux"):
+        if not recorded.startswith(_LINUX_TOKEN_PREFIX):
+            return _ps_lstart(pid)
+        token = _linux_proc_start_time(pid)
+        return token if isinstance(token, str) else None
+    return _ps_start_time(pid)
+
+
+def _close_dead_local_run(failed: Path) -> bool:
+    """Close the run in *failed*, if it is provably this Mac's and gone. False if it won't write.
 
     The run's tree carries its `run.pid`, the only proof whose run it was, and
-    that tree is deleted next. Without the proof the restored history ends in a
-    `run_started` with no terminus and no marker, which the startup check
-    (`study_startup`) can only refuse as unverifiable: every later open of the
-    study was refused (row 61, 19 Dec 2026). So while the proof is still on
-    disk, a run it names as this Mac's, dead, and the history's latest gets the
-    terminus the next run would have given it (`_reconcile_stranded_run`). A
-    foreign, live or unprovable run is left as it is, and refuses as before.
+    the tree is deleted after its history is carried onto the report put back.
+    Without the proof the restored history ended in a `run_started` with no
+    terminus and no marker, which the startup check (`study_startup`) can only
+    refuse as unverifiable: every later open of the study was refused (row 61,
+    19 Dec 2026). So the terminus the next run would have given it
+    (`_reconcile_stranded_run`) goes into the tree's own history, beside its
+    marker, BEFORE that history is carried across: a kill at any point leaves
+    the run either untouched or closed, never carried across open.
+
+    Closed only on proof of death: the process is gone, or its pid now names a
+    process started at another time. One this Mac cannot inspect (another
+    user's, on a shared study) may be the run, so it is left open, and refuses
+    as before; so is a foreign or unprovable marker, or one naming another run.
     """
+    from bristlenose.events import events_path
     from bristlenose.run_condition import read_condition
-    from bristlenose.run_lifecycle import _is_alive_owned, _read_pid_file, _reconcile_stranded_run
+    from bristlenose.run_lifecycle import _read_pid_file, _reconcile_stranded_run
     from bristlenose.utils.machine_identity import machine_id
 
     try:
@@ -684,18 +733,27 @@ def _close_dead_local_run(failed: Path, output_dir: Path) -> None:
             or marker["pid"] <= 0
             or not isinstance(marker.get("start_time"), str)
             or not marker["start_time"].strip()
-            or _is_alive_owned(marker)
         ):
-            return
-        latest = read_condition(output_dir, liveness=lambda _: False).latest
+            return True
+        latest = read_condition(failed, liveness=lambda _: False).latest
         if latest is None or latest.run_id != marker.get("run_id"):
-            return
-        from bristlenose.events import events_path
-
-        _reconcile_stranded_run(events_path(output_dir))
-    except (OSError, UnicodeError, ValueError) as exc:
-        logger.error("output_backup: could not close the dead run in %s's history (%s); "
-                     "the study will read as unfinished", output_dir, exc)
+            return True
+        pid, recorded = marker["pid"], marker["start_time"]
+        exists = _pid_exists(pid)
+        if exists is None:
+            return True
+        if exists:
+            token = _start_token(pid, recorded)
+            if token is None or token == recorded:
+                return True  # unreadable, or the run itself: not proof
+    except (OSError, UnicodeError, ValueError):
+        return True  # no proof read, so nothing to close
+    try:
+        _reconcile_stranded_run(events_path(failed))
+    except OSError as exc:
+        logger.error("output_backup: could not close the dead run in %s (%s)", failed, exc)
+        return False
+    return True
 
 
 def _drop_tree(tree: Path, *, exports_to: Path) -> None:

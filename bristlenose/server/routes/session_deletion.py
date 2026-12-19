@@ -149,8 +149,10 @@ def post_delete(
     try:
         # Busy while it runs, so the Mac doesn't stop this serve mid-purge.
         with _deleting:
-            kinds = busy.active_kinds()
+            # Marked first, then read: a paid pass marks itself and then waits for a delete
+            # (``busy.wait_for_deletes``), so of two that start together one sees the other.
             with busy.working("delete"):
+                kinds = [k for k in busy.active_kinds() if k != "delete"]
                 outcome = sd.delete(
                     project_dir, sid, body.digest, busy_kinds=kinds, trash=trash,
                     db_factory=request.app.state.db_factory,

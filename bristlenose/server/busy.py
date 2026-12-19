@@ -54,8 +54,38 @@ def working(kind: str) -> Iterator[None]:
                 del _active[kind]
 
 
+#: How long a paid pass waits for a delete in flight before going on regardless. A delete
+#: takes about a second; this only bounds a wedged one.
+DELETE_WAIT_SECONDS = 120.0
+
+
+def _deleting() -> bool:
+    with _lock:
+        return _active.get("delete", 0) > 0
+
+
+async def wait_for_deletes() -> None:
+    """Wait while a Delete Session is in flight, for at most :data:`DELETE_WAIT_SECONDS`.
+
+    A paid pass marks itself busy first and then waits here, and the delete marks itself
+    and then reads what else is busy, so of a pass and a delete that start together one
+    always sees the other: the delete refuses, or the pass reads the study once the
+    session has gone. Without it a pass that started during a delete's purge could read
+    the deleted session's quotes and send them to the model (found 18 Dec 2026).
+    """
+    import asyncio
+    import time
+
+    deadline = time.monotonic() + DELETE_WAIT_SECONDS
+    while _deleting() and time.monotonic() < deadline:
+        await asyncio.sleep(0.05)
+
+
 def tracked(kind: str) -> Callable[[F], F]:
-    """Decorate a function (sync or async) so it counts as busy for as long as it runs."""
+    """Decorate a function (sync or async) so it counts as busy for as long as it runs.
+
+    An async one (every paid pass) also waits for a delete in flight before it starts.
+    """
 
     def wrap(fn: F) -> F:
         if inspect.iscoroutinefunction(fn):
@@ -63,6 +93,7 @@ def tracked(kind: str) -> Callable[[F], F]:
             @functools.wraps(fn)
             async def async_inner(*args: Any, **kwargs: Any) -> Any:
                 with working(kind):
+                    await wait_for_deletes()
                     return await fn(*args, **kwargs)
 
             async_inner._busy_kind = kind  # type: ignore[attr-defined]

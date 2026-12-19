@@ -351,3 +351,192 @@ def test_an_unreadable_run_condition_refuses_as_running(study, monkeypatch) -> N
 
     monkeypatch.setattr(rc, "read_condition", broken)
     assert sd.prepare(project, sid_of["beta.vtt"]).refusal == sd.REFUSE_RUNNING
+
+
+# ── a delete and a paid pass that start together ──────────────────────
+
+
+def test_a_paid_pass_waits_for_a_delete_in_flight() -> None:
+    """A pass that started during a delete reads the study only once the delete is done.
+
+    Found 18 Dec 2026: an AutoCode or Signals pass started while a delete purged would read
+    the deleted session's quotes, and could send them to the model.
+    """
+    import asyncio
+    import time
+
+    from bristlenose.server import busy
+
+    events: list[str] = []
+
+    @busy.tracked("autocode")
+    async def paid_pass() -> None:
+        events.append("pass reads the study")
+
+    release = threading.Event()
+
+    def deleting() -> None:
+        with busy.working("delete"):
+            events.append("delete begins")
+            release.wait(5)
+            events.append("delete ends")
+
+    t = threading.Thread(target=deleting)
+    t.start()
+    while "delete begins" not in events:
+        time.sleep(0.01)
+    threading.Timer(0.3, release.set).start()
+    asyncio.run(paid_pass())
+    t.join()
+    assert events == ["delete begins", "delete ends", "pass reads the study"]
+
+
+def test_the_delete_marks_itself_before_it_reads_what_else_is_busy(study, monkeypatch) -> None:
+    """Both sides mark, then look: a pass that starts in between is seen by one of them."""
+    from bristlenose.server import busy
+
+    project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
+    seen: list[bool] = []
+    real = busy.active_kinds
+
+    def watching() -> list[str]:
+        seen.append("delete" in real())
+        return real()
+
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        digest = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()["digest"]
+        monkeypatch.setattr(busy, "active_kinds", watching)
+        r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
+    assert r.status_code == 200, r.text
+    assert seen and all(seen)
+
+
+# ── a run that starts while the serve deletes ─────────────────────────
+
+
+def _live_journal(project: Path, pid: int, start_time: str | None) -> Path:
+    import json
+
+    path = project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME
+    path.write_text(json.dumps({
+        "version": sd.JOURNAL_VERSION, "session_id": "s2", "state": "moving",
+        "moves": [], "pid": pid, "start_time": start_time,
+    }), encoding="utf-8")
+    return path
+
+
+def test_a_run_leaves_a_live_delete_alone(study) -> None:
+    """A run's start-up clean-up must not undo or repeat a delete another process is making."""
+    import subprocess
+    import sys
+
+    from bristlenose.run_lifecycle import _ps_start_time
+
+    project, _, _ = study
+    owner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        start = _ps_start_time(owner.pid)
+        if start is None:
+            pytest.skip("this platform can't read a process's start time")
+        journal = _live_journal(project, owner.pid, start)
+        with pytest.raises(sd.DeleteInProgressError):
+            sd.finish_unfinished(project, wait_for_owner=0.2)
+        assert journal.exists()
+    finally:
+        owner.kill()
+        owner.wait()
+
+
+def test_a_dead_owners_journal_is_finished(study) -> None:
+    import subprocess
+    import sys
+
+    from bristlenose.run_lifecycle import _ps_start_time
+
+    project, _, _ = study
+    owner = subprocess.Popen([sys.executable, "-c", "pass"])
+    start = _ps_start_time(owner.pid) or "gone"
+    owner.wait()
+    journal = _live_journal(project, owner.pid, start)
+    assert sd.finish_unfinished(project, wait_for_owner=0.2) == "moved_back"
+    assert not journal.exists()
+
+
+def test_the_delete_names_its_owner_in_the_journal(study, monkeypatch) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    seen: list[dict] = []
+    real = sd._write_journal
+
+    def spy(output_dir, data):
+        seen.append(dict(data))
+        real(output_dir, data)
+
+    monkeypatch.setattr(sd, "_write_journal", spy)
+    _delete(project, beta, trash_dir)
+    assert seen and all(d.get("pid") == os.getpid() for d in seen)
+
+
+class _TouchedError(Exception):
+    pass
+
+
+def _entry_points():
+    from bristlenose.server.autocode import reapply_to_new_quotes, run_autocode_job
+    from bristlenose.server.elaboration import generate_elaborations
+
+    class _Db:
+        """Any use of the study's database is the pass reading it."""
+
+        def __getattr__(self, name):
+            raise _TouchedError(name)
+
+    def factory():
+        raise _TouchedError("db_factory")
+
+    return [
+        ("run_autocode_job", lambda: run_autocode_job(factory, 1, "garrett", None)),
+        ("reapply_to_new_quotes", lambda: reapply_to_new_quotes(factory, 1, "garrett", None)),
+        ("generate_elaborations",
+         lambda: generate_elaborations([object()], "garrett", None, _Db(), 1)),
+    ]
+
+
+@pytest.mark.parametrize("name", ["run_autocode_job", "reapply_to_new_quotes",
+                                  "generate_elaborations"])
+def test_each_paid_entry_point_reads_nothing_until_a_delete_ends(name, monkeypatch) -> None:
+    """The callers, not only the helper: each real paid pass waits for the delete first."""
+    import asyncio
+    import time
+
+    from bristlenose.server import busy
+
+    monkeypatch.setattr(busy, "DELETE_WAIT_SECONDS", 10.0)
+    start = dict(_entry_points())[name]
+    events: list[str] = []
+    release = threading.Event()
+
+    def deleting() -> None:
+        with busy.working("delete"):
+            events.append("delete begins")
+            release.wait(5)
+            events.append("delete ends")
+
+    async def run() -> None:
+        try:
+            await start()
+        except Exception:  # _TouchedError, or whatever a pass raises once it reads the study
+            pass
+        events.append("pass read the study")
+
+    t = threading.Thread(target=deleting)
+    t.start()
+    while "delete begins" not in events:
+        time.sleep(0.01)
+    threading.Timer(0.3, release.set).start()
+    asyncio.run(run())
+    t.join()
+    assert events == ["delete begins", "delete ends", "pass read the study"]

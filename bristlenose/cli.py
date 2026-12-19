@@ -3020,7 +3020,14 @@ def _finish_cut_off_delete(input_dir: Path, output_dir: Path) -> None:
     except OSError:
         return
     if same:
-        finish_unfinished(input_dir)
+        from bristlenose.session_deletion import DeleteInProgressError
+
+        try:
+            finish_unfinished(input_dir)
+        except DeleteInProgressError:
+            _say(MessageKind.ERROR, "A session is being deleted from this study. "
+                 "Try again once it has finished.")
+            raise typer.Exit(1) from None
 
 
 @app.command(name="delete-session")
@@ -3055,7 +3062,12 @@ def delete_session(
     sid = session if session.startswith("s") else f"s{session}"
     _refuse_unsafe_study(output_dir)
     # A delete a crash cut off is finished (or undone) before another starts.
-    sd.finish_unfinished(project_dir)
+    try:
+        sd.finish_unfinished(project_dir)
+    except sd.DeleteInProgressError:
+        _say(MessageKind.ERROR, "Another session is being deleted from this study. "
+             "Try again once it has finished.")
+        raise typer.Exit(1) from None
     preview = sd.prepare(project_dir, sid)
     if preview.refusal == sd.REFUSE_UNKNOWN:
         _say(MessageKind.ERROR, f"There's no session {session} in this study.")

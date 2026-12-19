@@ -83,6 +83,10 @@ class DeletionFailedError(Exception):
         self.stranded = stranded
 
 
+class DeleteInProgressError(RuntimeError):
+    """Another process is deleting a session from this study now: its journal is live."""
+
+
 @dataclass(frozen=True)
 class SessionFile:
     path: Path
@@ -464,6 +468,9 @@ def _delete_opened(
 ) -> Outcome:
     journal: dict[str, Any] = {
         "version": JOURNAL_VERSION, "session_id": session_id, "state": "moving", "moves": [],
+        # Who is deleting, so a run starting meanwhile leaves the journal alone
+        # (``finish_unfinished``). Optional: a journal without it is read as before.
+        **_owner(),
     }
     _write_journal(output_dir, journal)
     outcome = Outcome(session_id)
@@ -526,15 +533,57 @@ def _undo_moves(moves: list[dict[str, Any]]) -> list[str]:
     return stranded
 
 
-def finish_unfinished(project_dir: Path, db_factory: Callable[[], Any] | None = None) -> str | None:
+def _owner() -> dict[str, Any]:
+    from bristlenose.run_lifecycle import _ps_start_time
+
+    return {"pid": os.getpid(), "start_time": _ps_start_time(os.getpid())}
+
+
+def _owner_alive(data: dict[str, Any]) -> bool:
+    """Whether another live process wrote this journal (pid and start time both match)."""
+    from bristlenose.run_lifecycle import _is_alive_owned
+
+    pid = data.get("pid")
+    if not isinstance(pid, int) or pid == os.getpid():
+        return False
+    try:
+        return _is_alive_owned({"pid": pid, "start_time": data.get("start_time")})
+    except Exception:
+        logger.warning("could not tell whether a delete's process is alive", exc_info=True)
+        return False
+
+
+def finish_unfinished(
+    project_dir: Path, db_factory: Callable[[], Any] | None = None,
+    *, wait_for_owner: float = 60.0,
+) -> str | None:
     """Finish a delete a crash cut off. Returns what was done ("moved_back", "finished") or None.
 
     Moving cut off: the files go back where they were and the session stays. Purging cut
-    off: carried through, so the session goes. Called by a serve start before it imports.
+    off: carried through, so the session goes. Called by a serve start before it imports,
+    and by a run before it scans.
+
+    A journal another live process is writing is not cut off: a run started on the Mac
+    while the serve deleted used to undo or repeat that delete (found 18 Dec 2026). It is
+    waited for, up to ``wait_for_owner`` seconds, and then refused with
+    :class:`DeleteInProgressError`, nothing touched.
     """
+    import time
+
     output_dir = output_dir_of(project_dir)
     path = _journal_path(output_dir)
     data = _read_json(path)
+    if isinstance(data, dict) and _owner_alive(data):
+        deadline = time.monotonic() + wait_for_owner
+        while time.monotonic() < deadline:
+            time.sleep(0.1)
+            data = _read_json(path)
+            if not (isinstance(data, dict) and _owner_alive(data)):
+                break
+        else:
+            raise DeleteInProgressError("a session is being deleted from this study now")
+        if data is None and not path.exists():
+            return None  # the owner finished meanwhile
     if not isinstance(data, dict):
         if path.exists():
             logger.warning("an unreadable delete journal; setting it aside")

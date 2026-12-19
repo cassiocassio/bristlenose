@@ -571,6 +571,9 @@ struct SidebarFitRig {
         defer { rig.close() }
         await rig.resize(to: 1000)
         await rig.bindingToggle()
+        // Judged at rest, as s05 is: on a slow guest the show's animation outlasts the
+        // fixed settle (guest matrix on 8b2aa4751, macOS 26.6.2, 19 Dec 2026).
+        await rig.untilAtRest(collapsed: false)
         rig.dump("s06 binding toggle at 1000")
         #expect(rig.appKitCollapsed == false, "menu toggle must show the column")
         #expect(rig.inAgreement)

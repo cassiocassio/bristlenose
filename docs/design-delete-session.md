@@ -373,6 +373,20 @@ fails without it and a mutation that proves the test.
   PID file. Found while building `28032258f`; until it is fixed, that test's retry goes through
   the shared delete path rather than the CLI.
 - **Deferred from the 19 Dec review** (recorded, not built):
+  - **ds-6, from our own writer:** a file that vanishes, or can't be read, between the
+    preview and the journal write is recorded with `id: null`, and a crash after that
+    strands the journal for good (every entry must have an identity). Record a lost
+    file's entry in a valid form, or drop it, before the first move.
+  - **ds-7, permanent data loss:** the purge follows a parent link. If `transcripts-raw` is
+    replaced by a link after a crash, the purge unlinks a file of the same name, such as
+    `s2.wav`, wherever the link points, outside the study.
+  - **ds-8, consent withdrawal:** a study copied to another volume before recovery has new
+    inodes, so recovery reads a surviving recording as a replacement and leaves it, purges
+    the session and clears the journal. The next scan ingests that recording as a new
+    session: a participant who withdrew comes back.
+  - ds-1: undo trusts whatever is at the bin-folder, Trash or source path now, with no
+    identity check, so an unrelated file there is moved into the study.
+  - ds-4: `st_dev` is missing from a file's identity (one line).
   - An undo that half-succeeds then finishes forward sends a file that could have gone back to
     the Trash into the bin folder instead.
   - Reserving the bin-folder destination before the move, so a cut-off move can be found.
@@ -396,9 +410,17 @@ fails without it and a mutation that proves the test.
   - An undo still moves a file back to the path recorded at the delete, so a delete made
     through a link to the study since removed puts it back under the old path, not the
     study as it is now. Forward recovery finds files under the current study.
-  - ~~Renumbering in a study with no `sessions.json`~~: fixed in `670080d3d`. The delete
-    records the study's numbering before it moves anything, if it agrees with the database,
-    and refuses otherwise; a recovery with no registry keeps its journal.
+  - ~~Renumbering in a study with no `sessions.json`~~: a delete there left a gap the next
+    run closed (a real `transcribe` made alpha s3 and gamma s4). `670080d3d` seeded the
+    registry at the delete; review found it couldn't keep participant codes (the database has
+    no speaker labels, so gamma's p3 became p2 and its quotes came back uncurated) nor a name
+    shared across two folders. Replaced: a delete in a study with no registry refuses, and
+    any run writes the registry, after which it goes ahead. It refuses with "files changed",
+    which a retry won't change: the sentence is the owner's call. Only studies last analysed
+    before 0.33.0 have no registry.
+  - A recovery that finds no registry (a journal from before that refusal, or a registry
+    removed by hand) keeps its journal and refuses for good, even where its moved files can't
+    come back. No released build wrote a journal, so it has no way out yet.
 
 ## Related: the parked in-app Bin
 

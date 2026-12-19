@@ -515,7 +515,12 @@ def _delete_opened(
     trash: TrashFn | None, db_factory: Callable[[], Any] | None,
 ) -> Outcome:
     journal: dict[str, Any] = {
-        "version": JOURNAL_VERSION, "session_id": session_id, "state": "moving", "moves": [],
+        "version": JOURNAL_VERSION, "session_id": session_id, "state": "moving",
+        # Everything the session is, as the preview found it: recovery moves these and nothing
+        # else, never asking the folder again once files have left it (review, 19 Dec 2026).
+        "files": [{"path": str(sf.path), "rel": sf.rel, "set_aside": sf.set_aside}
+                  for sf in preview.files],
+        "moves": [],
     }
     _write_journal(output_dir, journal)
     outcome = Outcome(session_id)
@@ -595,7 +600,7 @@ def _can_undo(moves: list[dict[str, Any]]) -> bool:
 def _finish_forward(
     project_dir: Path, output_dir: Path, path: Path, data: dict[str, Any],
 ) -> dict[str, Any]:
-    """Move the session's files still in place to the bin folder; return the journal to purge.
+    """Move the recorded files still in place to the bin folder; return the journal to purge.
 
     Marked ``forward`` first, so a crash here, or a file that comes back later, never turns
     the delete back with half its files gone. A file that won't move is left where it is,
@@ -604,7 +609,13 @@ def _finish_forward(
     data = {**data, "forward": True}
     _write_journal(output_dir, data)
     sid = str(data["session_id"])
-    for sf in _session_files(project_dir, output_dir, sid):
+    for f in data["files"]:
+        if not isinstance(f, dict) or not f.get("path"):
+            continue
+        source = Path(str(f["path"]))
+        if not (source.exists() or source.is_symlink()):
+            continue  # moved by the delete, or gone
+        sf = SessionFile(source, str(f.get("rel") or source.name), bool(f.get("set_aside")))
         try:
             _move_to_bin(project_dir, sf)
         except OSError:
@@ -735,6 +746,11 @@ def _finish_claimed(
             _unlink_if(path, data)
             logger.info("a delete of %s was cut off while moving files; moved them back", sid)
             return "moved_back"
+        if not isinstance(data.get("files"), list):
+            # No record of the session's files: finishing would have to ask the folder, which
+            # has lost some of them. Kept, so the study says a delete is unfinished.
+            logger.warning("a cut-off delete of %s names no files; leaving its journal", sid)
+            return "stranded"
         # Some files can't go back (the Trash was emptied, a file was removed): the delete
         # is finished instead, as the researcher asked for it. Leaving it kept its journal
         # for good, and every run refused the study after it (owner, 19 Dec 2026).

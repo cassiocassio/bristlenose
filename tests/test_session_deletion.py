@@ -465,11 +465,17 @@ def _session_gone(project: Path, sid: str) -> bool:
         engine.dispose()
 
 
-def _moving_journal(project: Path, moves: list[dict], **extra) -> Path:
+def _moving_journal(project: Path, moves: list[dict], files: list[Path] | None = None,
+                    **extra) -> Path:
+    """A delete cut off while moving. ``files`` is what its preview listed (every move's file
+    unless given)."""
+    listed = files if files is not None else [Path(m["from"]) for m in moves]
     journal = project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME
     journal.write_text(json.dumps({
-        "version": 1, "session_id": extra.pop("sid"), "state": "moving", "moves": moves,
-        **extra,
+        "version": 1, "session_id": extra.pop("sid"), "state": "moving",
+        "files": [{"path": str(p), "rel": p.relative_to(project).as_posix(), "set_aside": False}
+                  for p in listed],
+        "moves": moves, **extra,
     }), encoding="utf-8")
     return journal
 
@@ -497,7 +503,7 @@ def test_finishing_a_delete_moves_the_files_still_in_place_to_the_bin_folder(stu
     lost = project / "beta extra.vtt"  # moved, and its destination gone since
     _moving_journal(
         project, [{"from": str(lost), "to": str(project.parent / "nowhere"), "where": "trash"}],
-        sid=beta)
+        files=[lost, project / "beta.vtt"], sid=beta)
     assert sd.finish_unfinished(project) == "finished"
     assert not (project / "beta.vtt").exists()
     assert (project / sd.DELETED_DIR_NAME / "beta.vtt").exists()
@@ -543,7 +549,7 @@ def test_a_file_that_wont_move_doesnt_stop_the_finish(study, monkeypatch) -> Non
     beta = sid_of["beta.vtt"]
     journal = _moving_journal(
         project, [{"from": str(project / "beta extra.vtt"), "to": None, "where": None}],
-        sid=beta)
+        files=[project / "beta extra.vtt", project / "beta.vtt"], sid=beta)
 
     def refuse(*a, **k):
         raise OSError("read-only")
@@ -776,3 +782,83 @@ def test_serve_start_finishes_a_cut_off_delete(study, monkeypatch) -> None:
         ids = {s["session_id"] for s in client.get("/api/projects/1/sessions").json()["sessions"]}
     assert beta not in ids
     assert not (project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME).exists()
+
+
+def _no_rescan(monkeypatch) -> None:
+    """Recovery acts on what the delete recorded, never on the folder as it stands now."""
+    def rescan(*a, **k):
+        raise AssertionError("recovery looked at the folder to learn the session's files")
+
+    monkeypatch.setattr(sd, "_session_files", rescan)
+
+
+def test_finishing_a_delete_never_touches_another_interview(study, monkeypatch) -> None:
+    """Found by review (19 Dec 2026): in a study with no registry (a supported older study),
+    losing beta renumbered gamma into beta's id, and recovery binned gamma's recording."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    (project / "bristlenose-output" / ".bristlenose" / "sessions.json").unlink()
+    shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
+    _moving_journal(project, [{"from": str(project / "beta.vtt"),
+                               "to": str(trash_dir / "gone.vtt"), "where": "trash"}], sid=beta)
+    _no_rescan(monkeypatch)
+    assert sd.finish_unfinished(project) == "finished"
+    assert (project / "gamma.vtt").exists()
+    assert (project / "alpha.vtt").exists()
+    assert not (project / sd.DELETED_DIR_NAME).exists()
+    assert _session_gone(project, beta)
+    assert not _session_gone(project, sid_of["gamma.vtt"])
+
+
+def test_a_crash_while_finishing_leaves_no_file_of_the_session_behind(study, monkeypatch) -> None:
+    """Found by review: the primary recording lost, its sibling tracks still there, and recovery
+    cut off between them. The restart must move the rest from the record, and the forward mark
+    must be on disk before the first move."""
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    lost = project / "beta.m4a"  # recorded, moved, and gone since
+    tracks = [project / "beta.mp4", project / "beta.wav"]
+    for t in tracks:
+        t.write_bytes(b"track")
+    journal = _moving_journal(
+        project, [{"from": str(lost), "to": str(project.parent / "nowhere"), "where": "trash"}],
+        files=[lost, *tracks], sid=beta)
+    _no_rescan(monkeypatch)
+    real = sd._move_to_bin
+    moved: list[str] = []
+
+    def cut_off(project_dir, sf):
+        if moved:
+            raise KeyboardInterrupt  # the process dies here
+        assert json.loads(journal.read_text(encoding="utf-8")).get("forward") is True
+        moved.append(sf.rel)
+        return real(project_dir, sf)
+
+    monkeypatch.setattr(sd, "_move_to_bin", cut_off)
+    with pytest.raises(KeyboardInterrupt):
+        sd.finish_unfinished(project)
+    assert moved == ["beta.mp4"]
+    assert json.loads(journal.read_text(encoding="utf-8")).get("forward") is True
+    monkeypatch.setattr(sd, "_move_to_bin", real)
+    assert sd.finish_unfinished(project) == "finished"
+    assert not any(t.exists() for t in tracks)
+    assert {p.name for p in (project / sd.DELETED_DIR_NAME).iterdir()} == {"beta.mp4", "beta.wav"}
+    assert not journal.exists()
+
+
+def test_a_delete_cut_off_mid_move_is_finished_from_its_own_record(study) -> None:
+    """The delete dies just after a file reaches the Trash, before the journal says where:
+    recovery can't put it back, so it finishes, from the files the delete itself recorded."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    moving = _fake_trash(trash_dir)
+
+    def dies(path: Path) -> Path:
+        moving(path)
+        raise KeyboardInterrupt  # the process ends here
+
+    with pytest.raises(KeyboardInterrupt):
+        sd.delete(project, beta, sd.prepare(project, beta).digest, trash=dies)
+    assert sd.finish_unfinished(project) == "finished"
+    assert _session_gone(project, beta)
+    assert (trash_dir / "beta.vtt").exists()

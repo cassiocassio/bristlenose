@@ -1617,3 +1617,31 @@ def test_the_serve_delete_puts_back_a_set_aside_report_too(study) -> None:
     assert e.value.code == sd.REFUSE_CHANGED
     assert not backup.exists()
     assert (project / "beta.vtt").exists()
+
+
+@needs_flock
+def test_a_journal_that_names_no_files_is_kept_and_a_run_refuses(study) -> None:
+    """A moving journal with no record of the session's files can't be finished without
+    asking a folder that has lost some of them, so it is kept: the study says a delete is
+    unfinished, and a run refuses. (No released build wrote a journal: 87c404761, 18 Dec.)"""
+    import shutil
+
+    import typer
+
+    import bristlenose.cli as cli
+
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
+    _journal(project).write_text(json.dumps({
+        "version": 1, "session_id": beta, "state": "moving",
+        "moves": [{"from": str(project / "beta.vtt"), "to": str(trash_dir / "gone.vtt"),
+                   "where": "trash"}],
+    }), encoding="utf-8")
+    assert sd.finish_unfinished(project) == "stranded"
+    assert _journal(project).exists()
+    assert not (project / sd.DELETED_DIR_NAME).exists()
+    assert sd.prepare(project, sid_of["alpha.vtt"]).refusal == sd.REFUSE_UNFINISHED
+    with pytest.raises(typer.Exit):
+        cli._finish_cut_off_delete(project, _out(project))
+    assert _journal(project).exists()

@@ -332,7 +332,11 @@ fails without it and a mutation that proves the test.
 - **A delete whose files can't all go back is finished** (owner, 19 Dec 2026): when recovery
   finds a moved file gone (the Trash emptied, a file removed), it marks the journal `forward`,
   moves the session's remaining files to the bin folder, and purges the session, as the
-  researcher asked. A trashed file that could go back stays in the Trash; a file that won't
+  researcher asked. "Remaining" means the files the delete recorded in its first journal write
+  (`files`, from the preview), never a fresh look at the folder, which has lost some of them by
+  then and can read another interview as this session (`99a178d4f`). A journal with no `files`
+  is never finished forward: it is kept, and the study refuses with "A session is being deleted
+  from this study." No released build wrote a journal, so `JOURNAL_VERSION` stays 1. A trashed file that could go back stays in the Trash; a file that won't
   move stays in place, and the delete goes on. Before, the journal stayed for good and every
   run refused the study. A live delete that fails this way still reports the failure; the
   next start finishes it.
@@ -342,10 +346,47 @@ fails without it and a mutation that proves the test.
 - **Before any file moves**: a database that won't open refuses (`fd0087aa5`), and so does a
   study another build upgraded (`f007b391b`). A paid pass that starts mid-delete waits for it,
   and fails if the wait runs out (`busy.wait_for_deletes`, `d8aeb0dcb`).
+- **A report set aside by a crashed Re-analyse is put back first** (`28032258f`, measured as
+  row 61): with `.bristlenose-output-previous` beside the output, the study on disk is the dead
+  run's partial output, and a delete purged that while the report kept the session. A delete
+  now runs the run's reclaim under its exclusive lock, then refuses with "The session's files
+  changed while you were asked. Nothing was deleted." whatever came of it; the retry previews
+  the report. It is in the shared delete path, so the CLI and the serve both take it. A backup
+  kept for good (an incomplete carry) gets that refusal on every try: the wording is the
+  owner's.
+- **A link counts as present whether or not its target is there** (`_present`, `82f1130a8`):
+  every move and look back uses it, so a link recovery put back is not read as lost.
+- **Recovery writes the journal only over the one it read** (`37b2ddce9`), as the removal
+  already did. This narrows a race and does not exclude one: without `flock`, recovery is best
+  effort (the fail-open ruling).
 - **Open**: a file whose move was cut off before its destination was recorded (`to: null`) can't
   be found; recording the planned destination before a bin-folder move would close that for the
   bin folder, not the Trash (filed). The live failure's copy ("tries again the next time it
   opens this study") predates finishing forward: owner's wording.
+- **Open, owned by the reclaim work**: once a reclaim puts a crashed Re-analyse's report back,
+  the study's startup check refuses it ("An unfinished analysis was found, but the Mac that
+  started it could not be verified."): the report carries the dead run's history without its
+  PID file. Found while building `28032258f`; until it is fixed, that test's retry goes through
+  the shared delete path rather than the CLI.
+- **Deferred from the 19 Dec review** (recorded, not built):
+  - An undo that half-succeeds then finishes forward sends a file that could have gone back to
+    the Trash into the bin folder instead.
+  - Reserving the bin-folder destination before the move, so a cut-off move can be found.
+  - Locking on Windows (`msvcrt`): there the delete and a run don't exclude each other.
+  - The serve start's reclaim of a set-aside report (`reclaim_after_crash`) runs outside the
+    study's lock.
+  - Binding recovery to the database the journal was written against, and re-entrancy of the
+    serve's `_settling`.
+  - Holding a run's ingest back when a recorded file won't move to the bin folder, so it isn't
+    read as a new session.
+  - A journal written by a build before `28032258f` against a crashed Re-analyse's partial
+    output is finished by recovery before the set-aside check runs. No released build wrote
+    one.
+  - **Renumbering in a study with no `sessions.json`** (probed 19 Dec, not yet confirmed by a
+    full run): the delete's registry purge creates the registry holding only the deleted
+    session's tombstone, so the next run numbers the survivors after it (`s1`, `s3` become
+    `s3`, `s4`), and the first survivor takes the old number of another. Seeding the registry
+    with the current numbering before the tombstone would close it.
 
 ## Related: the parked in-app Bin
 

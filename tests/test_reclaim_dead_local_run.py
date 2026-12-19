@@ -10,6 +10,7 @@ startup check. A run another Mac started still refuses.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import subprocess
@@ -90,8 +91,9 @@ def _serve_start(out: Path) -> output_backup.RestoreOutcome:
     return output_backup.reclaim_after_crash(out)
 
 
-#: A test that needs a run closed: on Windows nothing is proof of death, so none is.
-_CLOSES = pytest.mark.skipif(sys.platform == "win32", reason="nothing is proof of death on Windows")
+#: A test that needs a run closed: off macOS nothing is proof of death, so none is.
+_CLOSES = pytest.mark.skipif(sys.platform != "darwin",
+                             reason="only macOS (no PID namespaces) has a proof of death")
 
 
 @pytest.fixture()
@@ -210,6 +212,24 @@ def test_a_live_run_whose_marker_holds_ps_text_is_not_closed(out: Path) -> None:
         live.communicate(timeout=30)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("run_id", "another-run"), ("start_time", ""), ("start_time", "   ")],
+    ids=["another-run-id", "empty-start-time", "blank-start-time"],
+)
+def test_a_marker_that_does_not_name_this_run_is_not_closed(out: Path, field, value) -> None:
+    """Its process is gone, but the marker is not this run's, or proves nothing."""
+    _strand_a_reanalyse(out)
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait(timeout=30)
+    marker = json.loads(pid_file_path(out).read_text(encoding="utf-8"))
+    marker.update({"pid": gone.pid, field: value})
+    pid_file_path(out).write_text(json.dumps(marker), encoding="utf-8")
+    assert output_backup.reclaim_stale(out) is output_backup.RestoreOutcome.RESTORED
+    assert not _closed(out)
+    assert startup_refusal(out) is StartupRefusal.UNVERIFIED_UNFINISHED
+
+
 @_CLOSES
 def test_a_run_whose_process_has_gone_is_closed(out: Path) -> None:
     _strand_a_reanalyse(out)
@@ -221,24 +241,37 @@ def test_a_run_whose_process_has_gone_is_closed(out: Path) -> None:
     assert startup_refusal(out) is None
 
 
-@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0,
-                    reason="root may signal pid 1; Windows has no signal 0")
+@pytest.mark.skipif(sys.platform != "darwin" or os.geteuid() == 0,
+                    reason="root may signal pid 1; off macOS nothing is proof")
 def test_a_process_this_user_cannot_signal_is_not_proof_of_death() -> None:
     """The real answer for pid 1 (launchd/init, another user's): it exists, unprovably."""
     assert output_backup._pid_exists(1) is None
 
 
-def test_on_windows_nothing_is_proof_of_death(monkeypatch) -> None:
-    """There `os.kill` would end the process: even a pid that has gone proves nothing."""
+@pytest.mark.parametrize("platform", ["linux", "win32"])
+def test_off_macos_nothing_is_proof_of_death(monkeypatch, platform: str) -> None:
+    """Linux: a container or cloned VM sharing the machine id sees ESRCH for a writer alive
+    in another PID namespace. Windows: `os.kill` would end the process. Even a pid that has
+    gone proves nothing there."""
     gone = subprocess.Popen([sys.executable, "-c", "pass"])
     gone.wait(timeout=30)
-    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "platform", platform)
     assert output_backup._pid_exists(gone.pid) is None
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="the Windows put-back")
-def test_on_windows_a_killed_reanalyse_put_back_still_refuses(out: Path) -> None:
-    """Windows keeps 0.49.0's refusal on purpose until it has a proof of death."""
+@pytest.mark.parametrize("err", [errno.EIO, errno.EINVAL], ids=["EIO", "EINVAL"])
+def test_an_unknown_signal_error_is_not_proof_of_death(monkeypatch, err: int) -> None:
+    def kill(pid: int, sig: int) -> None:
+        raise OSError(err, os.strerror(err))
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(os, "kill", kill)
+    assert output_backup._pid_exists(12345) is None
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="the put-back off macOS")
+def test_off_macos_a_killed_reanalyse_put_back_still_refuses(out: Path) -> None:
+    """Linux and Windows keep 0.49.0's refusal on purpose: no proof of death there."""
     _strand_a_reanalyse(out)
     assert _serve_start(out) is output_backup.RestoreOutcome.RESTORED
     assert not _closed(out)

@@ -667,11 +667,15 @@ def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
 def _pid_exists(pid: int) -> bool | None:
     """True if *pid* exists, False only on proof it does not, None if unknown.
 
-    Signal 0 delivers nothing. ``ESRCH`` is the only proof of absence: ``EPERM``
-    (another user's process) and anything else is a process that may be the run.
-    On Windows `os.kill` would end the process, so nothing there is proof.
+    Only on macOS, which has no PID namespaces: there, signal 0 answering
+    ``ESRCH`` proves no process has the pid. ``EPERM`` (another user's process)
+    and anything else is a process that may be the run. On Linux a matching
+    machine id does not mean a matching PID namespace (a container or a cloned
+    VM sharing ``/etc/machine-id`` sees ESRCH for a writer alive elsewhere), and
+    on Windows `os.kill` would end the process: nothing there is proof, and a
+    put-back run stays open and refuses, as in 0.49.0.
     """
-    if sys.platform == "win32":
+    if sys.platform != "darwin":
         return None
     try:
         os.kill(pid, 0)
@@ -697,9 +701,8 @@ def _close_dead_local_run(failed: Path) -> bool:
 
     Closed only on proof of death: no process has the marker's pid. One that
     exists (even under another start time: a reused pid is left open too), one
-    this Mac cannot inspect (another user's, on a shared study), any run on
-    Windows, and a foreign or unprovable marker or one naming another run are
-    left open, and refuse as in 0.49.0.
+    this Mac cannot inspect (another user's, on a shared study), and a foreign or unprovable marker or one naming another run are
+    left open, and refuse as in 0.49.0. So is any run off macOS (`_pid_exists`).
     """
     from bristlenose.events import events_path
     from bristlenose.run_condition import read_condition

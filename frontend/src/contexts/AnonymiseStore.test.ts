@@ -73,6 +73,65 @@ describe("AnonymiseStore", () => {
     expect(getAnonymise()).toBe(true);
   });
 
+  // A fake serve whose answers the test releases one by one, in any order.
+  function heldServe() {
+    const puts: Array<(v: unknown) => void> = [];
+    const gets: Array<(v: unknown) => void> = [];
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) =>
+      new Promise((r) => (init?.method === "PUT" ? puts : gets).push(r))));
+    const ok = (anonymise: boolean) => ({ ok: true, json: async () => ({ anonymise, hosted: false }) });
+    const refused = { ok: false, json: async () => ({}) };
+    return { puts, gets, ok, refused };
+  }
+  const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+
+  it("in a browser, On then a refused Off shows the stored On", async () => {
+    vi.stubGlobal("fetch", respond({ anonymise: false, hosted: false }));
+    await loadAnonymise();
+    const serve = heldServe();
+    const on = setAnonymise(true);
+    const off = setAnonymise(false);
+    serve.puts[0](serve.ok(true));   // the On is saved
+    await on;
+    serve.puts[1](serve.refused);    // the Off is refused
+    await off;
+    expect(getAnonymise()).toBe(true);
+    await flush();                   // the settling read agrees
+    serve.gets[0]?.(serve.ok(true));
+    await flush();
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("in a browser, both writes refused: the serve's own value is read back", async () => {
+    vi.stubGlobal("fetch", respond({ anonymise: false, hosted: false }));
+    await loadAnonymise();
+    const serve = heldServe();
+    const on = setAnonymise(true);
+    const off = setAnonymise(false);
+    serve.puts[0](serve.refused);
+    await on;
+    serve.puts[1](serve.refused);
+    await off;
+    await flush();
+    expect(serve.gets).toHaveLength(1);
+    serve.gets[0](serve.ok(false));
+    await flush();
+    expect(getAnonymise()).toBe(false);
+  });
+
+  it("in a browser, a read after the writes settle applies again", async () => {
+    vi.stubGlobal("fetch", respond({ anonymise: false, hosted: false }));
+    await loadAnonymise();
+    const serve = heldServe();
+    const on = setAnonymise(true);
+    serve.puts[0](serve.ok(true));
+    await on;
+    const read = loadAnonymise();    // another tab has since turned it Off
+    serve.gets[0](serve.ok(false));
+    await read;
+    expect(getAnonymise()).toBe(false);
+  });
+
   it("in a browser, a read started during a write and answered after it is ignored", async () => {
     vi.stubGlobal("fetch", respond({ anonymise: false, hosted: false }));
     await loadAnonymise();

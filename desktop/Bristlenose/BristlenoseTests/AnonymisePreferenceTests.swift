@@ -193,6 +193,9 @@ struct AnonymisePreferenceTests {
         await Self.settle()
         #expect(toldOnReady == false)
         #expect(heard.values.last == true, "the report was left at Off: \(heard.values)")
+        // Each change is told, and each tells the value stored when it runs, not
+        // the value its own write carried: a late Off delivery must not land last.
+        #expect(heard.values == [true, true], "\(heard.values)")
     }
 
     /// A write of the value already stored (a report writing back what it was

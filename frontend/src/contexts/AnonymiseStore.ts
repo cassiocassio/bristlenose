@@ -53,6 +53,18 @@ let reads = 0;
  * b92ac3d40: a focus read during an On write restored Off).
  */
 let writing = 0;
+/**
+ * Which write is the newest, for the browser's PUTs: only it may put a value back
+ * or apply the serve's echo. Its own count, apart from `epoch`, which every
+ * settling write bumps (Codex review of 1204c6d96: On then Off, the On settled,
+ * its bump took the refused Off's right to roll back, and the page showed Off
+ * over a stored On).
+ */
+let writeSeq = 0;
+/** A write in the current burst was refused or failed: read the truth once all settle. */
+let burstRefused = false;
+/** Counts the Mac app's pushes: a refused write never undoes one that came after it. */
+let hostSeq = 0;
 
 const listeners = new Set<() => void>();
 
@@ -143,6 +155,7 @@ export async function loadAnonymise(): Promise<void> {
 
 /** The Mac app's word, carried by its `preferencesChanged` bridge action. */
 export function applyHostAnonymise(next: boolean): void {
+  hostSeq += 1;
   applyNewer(next);
 }
 
@@ -172,6 +185,14 @@ export async function setAnonymise(next: boolean): Promise<boolean> {
     }
     return true;
   }
+  const myWrite = ++writeSeq;
+  const pushesSeen = hostSeq;
+  const refused = () => {
+    burstRefused = true;
+    if (myWrite === writeSeq && hostSeq === pushesSeen) {
+      applyNewer(before.anonymise, before.known);
+    }
+  };
   writing += 1;
   try {
     const resp = await fetch("/api/preferences", {
@@ -180,19 +201,25 @@ export async function setAnonymise(next: boolean): Promise<boolean> {
       body: JSON.stringify({ anonymise: next }),
     });
     if (!resp.ok) {
-      rollback();
+      refused();
       return false;
     }
     const body = (await resp.json()) as { anonymise?: unknown };
-    if (typeof body.anonymise === "boolean" && epoch === mine) apply(body.anonymise);
+    if (typeof body.anonymise === "boolean" && myWrite === writeSeq) apply(body.anonymise);
     return true;
   } catch {
-    rollback();
+    refused();
     return false;
   } finally {
     writing -= 1;
     // A read that started while this write was out must not land after it.
     epoch += 1;
+    // Putting back the value from before the newest write is a guess when an
+    // earlier write was also out; once they have all settled, ask the serve.
+    if (writing === 0 && burstRefused) {
+      burstRefused = false;
+      void loadAnonymise();
+    }
   }
 }
 
@@ -218,5 +245,8 @@ export function _resetAnonymiseForTests(): void {
   epoch = 0;
   reads = 0;
   writing = 0;
+  writeSeq = 0;
+  burstRefused = false;
+  hostSeq = 0;
   listeners.clear();
 }

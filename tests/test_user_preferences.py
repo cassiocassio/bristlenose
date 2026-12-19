@@ -368,7 +368,7 @@ class TestAdversarialFixes:
         def refuse(*_a, **_k):
             raise OSError("read-only config directory")
 
-        monkeypatch.setattr(preferences, "write_preference", refuse)
+        monkeypatch.setattr(preferences, "_write", refuse)
         assert seed_anonymise_if_absent(project_flag=True) is False
         assert resolve_anonymise() is True
         assert set(_csv_names(_named_client())) == {""}
@@ -376,11 +376,91 @@ class TestAdversarialFixes:
     def test_a_failed_seed_yields_to_a_later_stored_choice(self, monkeypatch) -> None:
         from bristlenose import preferences
 
-        real = preferences.write_preference
-        monkeypatch.setattr(preferences, "write_preference", lambda *a, **k: (_ for _ in ()).throw(OSError()))
-        seed_anonymise_if_absent(project_flag=True)
-        monkeypatch.setattr(preferences, "write_preference", real)
+        def refuse(*_a, **_k):
+            raise OSError("read-only config directory")
+
+        with monkeypatch.context() as m:
+            m.setattr(preferences, "_write", refuse)
+            seed_anonymise_if_absent(project_flag=True)
         write_preference("anonymise", False)
+        assert resolve_anonymise() is False
+
+    def test_two_writers_never_lose_each_others_keys(self, monkeypatch) -> None:
+        """The read-modify-write is exclusive: a second writer waits for the first."""
+        import sys
+        import threading
+
+        from bristlenose import preferences
+
+        if sys.platform == "win32":
+            pytest.skip("no flock on Windows; the writer runs unlocked there, with a warning")
+        real_load = preferences._load
+        first_read = threading.Event()
+        release = threading.Event()
+
+        def paused_load():
+            data = real_load()
+            if threading.current_thread().name == "first":
+                first_read.set()
+                assert release.wait(10)
+            return data
+
+        monkeypatch.setattr(preferences, "_load", paused_load)
+        first = threading.Thread(
+            target=write_preference, args=("anonymise", True), name="first"
+        )
+        first.start()
+        assert first_read.wait(10)
+        second = threading.Thread(target=write_preference, args=("other", 1), name="second")
+        second.start()
+        second.join(0.3)
+        blocked = second.is_alive()
+        release.set()
+        first.join(10)
+        second.join(10)
+        assert blocked, "the second writer ran inside the first's read-modify-write"
+        assert read_preferences() == {"version": 1, "anonymise": True, "other": 1}
+
+    def test_a_seed_never_lands_on_a_choice_stored_while_it_looked(self, monkeypatch) -> None:
+        """Serve A sees nothing stored; serve B stores Off; A's seed must not then
+        write On over it (Codex review of 8b8e9c17f, 19 Dec 2026)."""
+        import sys
+        import threading
+
+        from bristlenose import preferences
+
+        if sys.platform == "win32":
+            pytest.skip("no flock on Windows; the writer runs unlocked there, with a warning")
+        real_load = preferences._load
+        b_read = threading.Event()
+        release = threading.Event()
+        calls = {"b": 0}
+
+        def paused_load():
+            data = real_load()
+            if threading.current_thread().name == "b":
+                calls["b"] += 1
+                b_read.set()
+                assert release.wait(10)
+            return data
+
+        monkeypatch.setattr(preferences, "_load", paused_load)
+        seeded: list[bool] = []
+        # A has already looked and seen nothing stored when B starts its write.
+        assert "anonymise" not in (real_load() or {})
+        b = threading.Thread(target=write_preference, args=("anonymise", False), name="b")
+        b.start()
+        assert b_read.wait(10)
+        a = threading.Thread(
+            target=lambda: seeded.append(seed_anonymise_if_absent(project_flag=True)), name="a"
+        )
+        a.start()
+        a.join(0.3)
+        release.set()
+        b.join(10)
+        a.join(10)
+        assert seeded == [False]
+        assert read_preferences()["anonymise"] is False
         assert resolve_anonymise() is False
 
     def test_a_deeply_nested_file_is_damaged_not_a_crash(self) -> None:

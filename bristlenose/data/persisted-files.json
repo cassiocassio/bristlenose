@@ -907,6 +907,25 @@
    "since": "0.50.0"
   },
   {
+   "id": "user-preferences-lock",
+   "scope": "machine",
+   "root": "config",
+   "paths": [
+    ".preferences.json.lock"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "The lock on preferences.json (bristlenose.preferences): an empty file a writer holds a kernel flock on for one read-modify-write, so two serves or the CLI never lose each other's keys. Created once, never written to and never removed; the lock is the kernel's, released when its holder exits.",
+   "version": null,
+   "older_build_on_newer": "ignored by a build without it, which takes no lock",
+   "since": "0.50.0"
+  },
+  {
    "id": "instance-database",
    "scope": "machine",
    "root": "config",

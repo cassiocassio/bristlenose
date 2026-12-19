@@ -19,10 +19,12 @@ Not the instance database (``free-to-rebuild`` in the register) and not ``.env``
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +37,7 @@ logger = logging.getLogger(__name__)
 PREFERENCES_VERSION = 1
 
 FILE_NAME = "preferences.json"
+LOCK_NAME = ".preferences.json.lock"
 
 _ANONYMISE = "anonymise"
 _TRUTHY = {"1", "true", "yes", "on"}
@@ -114,20 +117,65 @@ def read_preferences() -> dict[str, Any] | None:
     return _load()
 
 
+@contextlib.contextmanager
+def _exclusive(directory: Path) -> Iterator[None]:
+    """Hold a kernel ``flock`` on ``LOCK_NAME`` for one read-modify-write, so a second
+    writer (another serve, the CLI) reads only after the first has replaced the file.
+    os.replace alone keeps a reader from half a file, not a writer from a stale one.
+    Where there is no ``flock`` (Windows) or the folder can't hold one, it runs unlocked
+    with a warning, as ``utils.study_lock`` does. The file is never written or removed.
+    """
+    try:
+        import fcntl
+    except ImportError:
+        logger.warning("preferences_unlocked reason=no_flock")
+        yield
+        return
+    try:
+        fd = os.open(directory / LOCK_NAME, os.O_RDONLY | os.O_CREAT, 0o600)
+    except OSError:
+        logger.warning("preferences_unlocked path=%s", directory / LOCK_NAME, exc_info=True)
+        yield
+        return
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except OSError:
+            logger.warning("preferences_unlocked path=%s", directory / LOCK_NAME, exc_info=True)
+        yield
+    finally:
+        os.close(fd)
+
+
 def write_preference(key: str, value: Any) -> None:
     """Store one preference, keeping every other key, atomically and owner-only.
 
     Raises ``PreferencesNotWritableError`` for a damaged file or one a newer build wrote:
     saving over either would lose what it holds.
     """
+    _write(key, value, only_if_absent=False)
+
+
+def _write(key: str, value: Any, *, only_if_absent: bool) -> bool:
+    """The read-modify-write, under the lock. ``only_if_absent`` makes the check that
+    nothing is stored part of the same locked operation, so a seed never lands on a
+    choice another serve stored after the seed first looked. Returns whether it wrote.
+    """
+    path = preferences_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _exclusive(path.parent):
+        return _write_locked(path, key, value, only_if_absent)
+
+
+def _write_locked(path: Path, key: str, value: Any, only_if_absent: bool) -> bool:
     data = _load()
     if data is None:
         raise PreferencesNotWritableError("the preferences file could not be read")
+    if only_if_absent and key in data:
+        return False
     if int(data.get("version", PREFERENCES_VERSION)) > PREFERENCES_VERSION:
         raise PreferencesNotWritableError("the preferences file was written by a newer Bristlenose")
     merged = {**data, "version": PREFERENCES_VERSION, key: value}
-    path = preferences_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
     # mkstemp creates the file 0600; os.replace keeps a reader from seeing half a file.
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".preferences-", suffix=".tmp")
     try:
@@ -140,6 +188,7 @@ def write_preference(key: str, value: Any) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+    return True
 
 
 def resolve_anonymise(override: bool | None = None) -> bool:
@@ -182,7 +231,7 @@ def seed_anonymise_if_absent(*, project_flag: bool) -> bool:
     if data is None or _ANONYMISE in data:
         return False
     try:
-        write_preference(_ANONYMISE, True)
+        wrote = _write(_ANONYMISE, True, only_if_absent=True)
     except (PreferencesNotWritableError, OSError):
         global _unseeded_on
         _unseeded_on = True
@@ -191,6 +240,8 @@ def seed_anonymise_if_absent(*, project_flag: bool) -> bool:
             preferences_path(),
             exc_info=True,
         )
+        return False
+    if not wrote:
         return False
     logger.info(
         "preferences_seeded key=anonymise value=true reason=study_agent_flag path=%s",

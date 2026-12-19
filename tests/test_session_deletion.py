@@ -802,12 +802,41 @@ def test_finishing_a_delete_never_touches_another_interview(study, monkeypatch) 
     _moving_journal(project, [{"from": str(project / "beta.vtt"),
                                "to": str(trash_dir / "gone.vtt"), "where": "trash"}], sid=beta)
     _no_rescan(monkeypatch)
+    # Restored: this registry-less study would now be refused outright (see below).
+    from bristlenose.session_registry import SessionRegistry
+    from bristlenose.stages.s01_ingest import ingest
+
+    reg = SessionRegistry.load(project / "bristlenose-output")
+    reg.apply(ingest(project), project)
+    reg.save()
     assert sd.finish_unfinished(project) == "finished"
     assert (project / "gamma.vtt").exists()
     assert (project / "alpha.vtt").exists()
     assert not (project / sd.DELETED_DIR_NAME).exists()
     assert _session_gone(project, beta)
     assert not _session_gone(project, sid_of["gamma.vtt"])
+
+
+def test_a_delete_with_no_registry_to_record_it_is_never_finished(study) -> None:
+    """A journal in a study with no registry (written before the delete seeded one, or the
+    registry removed by hand) is kept, and nothing moves or is purged: a tombstone alone
+    would renumber every other session on the next run."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    out = project / "bristlenose-output"
+    (out / ".bristlenose" / "sessions.json").unlink()
+    shutil.move(str(project / "beta.vtt"), str(project.parent / "elsewhere.vtt"))
+    sibling = project / "beta.wav"
+    sibling.write_bytes(b"track")
+    journal = _moving_journal(
+        project, [{"from": str(project / "beta.vtt"), "to": str(trash_dir / "gone.vtt"),
+                   "where": "trash"}], files=[project / "beta.vtt", sibling], sid=beta)
+    with pytest.raises(RuntimeError):
+        sd.finish_unfinished(project)
+    assert journal.exists()
+    assert sibling.exists()
+    assert not _session_gone(project, beta)
+    assert not (out / ".bristlenose" / "sessions.json").exists()
 
 
 def test_a_crash_while_finishing_leaves_no_file_of_the_session_behind(study, monkeypatch) -> None:

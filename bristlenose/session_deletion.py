@@ -462,10 +462,65 @@ def delete(
         try:
             if db_factory is not None:
                 _refuse_if_changed_elsewhere(db_factory)
+            _seed_registry_if_absent(project_dir, output_dir, db_factory)
             return _delete_opened(project_dir, output_dir, session_id, preview, trash, db_factory)
         finally:
             if engine is not None:
                 engine.dispose()
+
+
+def _seed_registry_if_absent(
+    project_dir: Path, output_dir: Path, db_factory: Callable[[], Any] | None,
+) -> None:
+    """Write down a study's numbering before its first delete, if no registry holds it yet.
+
+    Found by review, confirmed with a real `transcribe` (19 Dec 2026): in a study analysed
+    before ``sessions.json``, the delete wrote a registry holding only its tombstone, so the
+    next run numbered the survivors after it, and one interview's transcript and curation went
+    onto another's number. The numbering a run would give is recorded now, before any file
+    moves, and only if it agrees with the database's sessions and their files; otherwise the
+    delete refuses rather than guess. Written before the journal: a crash after it leaves a
+    registry that says what the study already is, which a run would have written anyway.
+    """
+    from bristlenose.pipeline import _may_order_by_start
+    from bristlenose.session_registry import SessionRegistry, registry_path
+    from bristlenose.stages.s01_ingest import ingest
+
+    if registry_path(output_dir).exists():
+        return
+    recorded = _recorded_numbering(project_dir, db_factory) if db_factory is not None else {}
+    registry = SessionRegistry.load(output_dir)
+    sessions = registry.apply(
+        ingest(project_dir, order_by_start=_may_order_by_start(output_dir)), project_dir,
+        fetch=False,
+    )
+    found = {s.session_id: {f.path.resolve() for f in s.files} for s in sessions}
+    if not recorded or set(found) != set(recorded) or any(
+        not paths or not paths <= found[sid] for sid, paths in recorded.items()
+    ):
+        logger.warning("the study's numbering can't be established; the delete refuses")
+        raise DeletionRefusedError(REFUSE_CHANGED)
+    registry.save()
+
+
+def _recorded_numbering(
+    project_dir: Path, db_factory: Callable[[], Any],
+) -> dict[str, set[Path]]:
+    """Each session the database holds, with the files it was imported from."""
+    from bristlenose.server.models import Session as SessionRow
+    from bristlenose.server.models import SourceFile
+
+    db = db_factory()
+    try:
+        out: dict[str, set[Path]] = {}
+        for row in db.query(SessionRow).all():
+            paths = out.setdefault(row.session_id, set())
+            for f in db.query(SourceFile).filter_by(session_id=row.id):
+                p = Path(f.path)
+                paths.add((p if p.is_absolute() else project_dir / p).resolve())
+        return out
+    finally:
+        db.close()
 
 
 def _refuse_if_report_set_aside(output_dir: Path) -> None:
@@ -780,6 +835,7 @@ def _finish_claimed(
         # Some files can't go back (the Trash was emptied, a file was removed): the delete
         # is finished instead, as the researcher asked for it. Leaving it kept its journal
         # for good, and every run refused the study after it (owner, 19 Dec 2026).
+        _require_registry(output_dir)
         forward = _finish_forward(project_dir, output_dir, path, data)
         if forward is None:
             return None  # another recovery or delete wrote the journal meanwhile
@@ -787,6 +843,20 @@ def _finish_claimed(
     _finish_purge(project_dir, output_dir, sid, db_factory, expect=data)
     logger.info("finished a delete of %s that was cut off", sid)
     return "finished"
+
+
+def _require_registry(output_dir: Path) -> None:
+    """Refuse to finish a delete in a study whose numbering nobody recorded.
+
+    A tombstone alone would have the next run number every other session after it (review,
+    19 Dec 2026). A delete seeds the registry before it moves anything, so only a journal
+    from before that, or a registry removed by hand, gets here: nothing more is moved or
+    purged, the journal stays, and the study refuses, rather than renumber.
+    """
+    from bristlenose.session_registry import registry_path
+
+    if not registry_path(output_dir).exists():
+        raise RuntimeError("the study has no session registry to record the delete in")
 
 
 def _finish_purge(
@@ -798,6 +868,7 @@ def _finish_purge(
     ``expect`` is the journal this purge acts on: only that one is removed at the end, never
     one a new delete wrote meanwhile.
     """
+    _require_registry(output_dir)
     purge_outputs(output_dir, session_id)
     _delete_rows(project_dir, output_dir, session_id, db_factory)
     # A background pass (scene strips, Screens) that was reading the session's recording

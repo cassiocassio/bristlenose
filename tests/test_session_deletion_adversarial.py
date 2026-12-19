@@ -1597,10 +1597,8 @@ def test_a_delete_puts_back_a_report_a_crashed_reanalyse_set_aside(study, monkey
     assert not backup.exists()  # the report is back
     assert (out / ".bristlenose" / "bristlenose.db").is_file()
 
-    # The retry, through the shared path: the CLI's own retry is refused by the startup check,
-    # since the put-back report carries the dead run's history without its PID file (reported
-    # 19 Dec 2026, a reclaim problem of its own).
-    sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
+    r = _cli(["delete-session", str(project), beta[1:], "--yes"])
+    assert r.exit_code == 0, r.output
     assert not (project / "beta.vtt").exists()
     assert _files_holding(out, CANARY) == []
     assert output_backup.reclaim_after_crash(out) is output_backup.RestoreOutcome.NOTHING_TO_DO
@@ -1651,3 +1649,96 @@ def test_a_journal_that_names_no_files_is_kept_and_a_run_refuses(study) -> None:
     with pytest.raises(typer.Exit):
         cli._finish_cut_off_delete(project, _out(project))
     assert _journal(project).exists()
+
+
+# ── a study with no session registry (19 Dec 2026) ───────────────────────
+
+
+def test_a_delete_in_a_study_without_a_registry_never_renumbers_the_rest(study) -> None:
+    """Found by review, confirmed with a real `transcribe`: in a study analysed before
+    `sessions.json`, the delete wrote a registry holding only its tombstone, so the next run
+    numbered the survivors after it: alpha took gamma's s3 (its transcript written over
+    gamma's) and gamma became s4, the researcher's work left on the wrong interviews."""
+    import subprocess
+    import sys
+
+    from bristlenose.server.importer import import_project
+    from bristlenose.server.models import Quote, QuoteState, SourceFile
+    from bristlenose.server.models import Session as SessionRow
+
+    project, sid_of, trash_dir = study
+    alpha, beta, gamma = sid_of["alpha.vtt"], sid_of["beta.vtt"], sid_of["gamma.vtt"]
+    assert (alpha, beta, gamma) == ("s1", "s2", "s3")
+    out = _out(project)
+    engine, factory = _db(project)
+    db = factory()
+    try:
+        for sid in (alpha, gamma):
+            q = db.query(Quote).filter_by(session_id=sid).first()
+            db.add(QuoteState(quote_id=q.id, is_starred=True))
+        db.commit()
+    finally:
+        db.close()
+        engine.dispose()
+    (out / ".bristlenose" / "sessions.json").unlink()
+
+    sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
+    r = subprocess.run(
+        [sys.executable, "-m", "bristlenose", "transcribe", str(project)],
+        capture_output=True, text=True, timeout=300, encoding="utf-8",
+    )
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Ingested 2 sessions" in r.stdout, r.stdout  # the run did read the folder
+
+    def source(sid: str) -> str:
+        head = (out / "transcripts-raw" / f"{sid}.txt").read_text(encoding="utf-8")
+        return next(ln for ln in head.splitlines() if ln.startswith("# Source:"))
+
+    assert sorted(p.name for p in (out / "transcripts-raw").glob("*.txt")) == ["s1.txt", "s3.txt"]
+    assert source("s1") == "# Source: alpha.vtt"
+    assert source("s3") == "# Source: gamma.vtt"
+    registry = json.loads((out / ".bristlenose" / "sessions.json").read_text(encoding="utf-8"))
+    assert set(registry["sessions"].values()) == {"s1", "s2", "s3"}
+    assert registry["sessions"]["stem:alpha"] == "s1"
+    assert registry["sessions"]["stem:gamma"] == "s3"
+
+    engine, factory = _db(project)
+    db = factory()
+    try:
+        import_project(db, project)
+        starred = {
+            (q.session_id, q.text) for q, _ in db.query(Quote, QuoteState)
+            .filter(QuoteState.quote_id == Quote.id, QuoteState.is_starred.is_(True))
+        }
+        files = {
+            s.session_id: {Path(f.path).name for f in db.query(SourceFile).filter_by(session_id=s.id)}
+            for s in db.query(SessionRow).all()
+        }
+    finally:
+        db.close()
+        engine.dispose()
+    assert starred == {("s1", "The login page was easy enough."),
+                       ("s3", "Search was the best part.")}
+    assert files == {"s1": {"alpha.vtt"}, "s3": {"gamma.vtt"}}
+    assert _files_holding(out, CANARY) == []
+
+
+def test_a_study_whose_numbering_cant_be_established_refuses_the_delete(study) -> None:
+    """A recording older than the rest arrived after the last run: numbered afresh it would
+    take s1, which the database gives alpha. The delete refuses rather than write a guess."""
+    import os
+
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    out = _out(project)
+    (out / ".bristlenose" / "sessions.json").unlink()
+    early = project / "aardvark.vtt"
+    early.write_text((project / "alpha.vtt").read_text(encoding="utf-8").replace(
+        "The login page", "The early page"), encoding="utf-8")
+    os.utime(early, (1_600_000_000, 1_600_000_000))
+    with pytest.raises(sd.DeletionRefusedError) as e:
+        sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
+    assert e.value.code == sd.REFUSE_CHANGED
+    assert (project / "beta.vtt").exists()
+    assert not (out / ".bristlenose" / "sessions.json").exists()
+    assert not _journal(project).exists()

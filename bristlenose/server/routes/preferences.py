@@ -16,12 +16,13 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from bristlenose.preferences import (
     PreferencesNotWritableError,
     carrier_overrides_file,
+    host_revision,
     resolve_anonymise,
     set_host_anonymise,
     write_preference,
@@ -40,13 +41,24 @@ def _hosted() -> bool:
     return os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1"
 
 
+def _answer(request: Request) -> dict[str, object]:
+    """What this serve resolves now. A hosted serve also says which Mac push it holds
+    and which serve it is (the instance nonce health reports): the app opens a study
+    to agents only on that serve's word for its current push."""
+    out: dict[str, object] = {"anonymise": resolve_anonymise(), "hosted": _hosted()}
+    if _hosted():
+        out["revision"] = host_revision()
+        out["instance"] = getattr(request.app.state, "mcp_instance_id", None)
+    return out
+
+
 @router.get("/preferences")
-def get_preferences() -> dict[str, bool]:
-    return {"anonymise": resolve_anonymise(), "hosted": _hosted()}
+def get_preferences(request: Request) -> dict[str, object]:
+    return _answer(request)
 
 
 @router.put("/preferences")
-def put_preferences(body: PreferencesBody) -> dict[str, bool]:
+def put_preferences(body: PreferencesBody, request: Request) -> dict[str, object]:
     if _hosted():
         if not set_host_anonymise(body.anonymise, body.revision):
             raise HTTPException(status_code=409, detail="a newer push has already arrived")
@@ -58,4 +70,4 @@ def put_preferences(body: PreferencesBody) -> dict[str, bool]:
             write_preference("anonymise", body.anonymise)
         except PreferencesNotWritableError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
-    return {"anonymise": resolve_anonymise(), "hosted": _hosted()}
+    return _answer(request)

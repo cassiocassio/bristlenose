@@ -70,15 +70,25 @@ _host_revision: int | None = None
 def set_host_anonymise(value: bool | None, revision: int | None = None) -> bool:
     """Record the Mac app's Anonymise for this hosted serve (``None`` clears it).
 
-    Returns False, changing nothing, for a push older than the one already applied.
+    Returns False, changing nothing, for a push older than the one already applied,
+    or one numbered the same that says otherwise. The same push again (a sync re-sends
+    the current revision) is taken.
     """
     global _host_anonymise, _host_revision
-    if revision is not None and _host_revision is not None and revision <= _host_revision:
-        return False
+    if revision is not None and _host_revision is not None:
+        if revision < _host_revision:
+            return False
+        if revision == _host_revision:
+            return value == _host_anonymise
     _host_anonymise = value
     if revision is not None:
         _host_revision = revision
     return True
+
+
+def host_revision() -> int | None:
+    """The number of the Mac push this hosted serve holds, or None before any."""
+    return _host_revision
 
 
 class PreferencesNotWritableError(Exception):

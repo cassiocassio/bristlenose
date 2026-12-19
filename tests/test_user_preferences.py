@@ -268,9 +268,8 @@ class TestExportsFollowThePreference:
         client = _named_client()
         monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
         monkeypatch.setenv("BRISTLENOSE_MCP_ANONYMISE", "0")
-        assert client.put("/api/preferences", json={"anonymise": True}).json() == {
-            "anonymise": True, "hosted": True,
-        }
+        echo = client.put("/api/preferences", json={"anonymise": True}).json()
+        assert (echo["anonymise"], echo["hosted"]) == (True, True)
         assert set(_csv_names(client)) == {""}
         assert not preferences_path().exists()
 
@@ -389,6 +388,40 @@ class TestTheArtefactSaysWhatItGot:
         assert client.put(
             "/api/preferences", json={"anonymise": False, "revision": 8}
         ).json()["anonymise"] is False
+
+    # Rule G (plan after the review of 6e3f88e74): the Mac keys an ack on the serve's
+    # instance and the push's revision, so the echo must carry both, and a sync's
+    # re-push of the current revision must be taken, not refused.
+    def test_the_echo_says_which_push_this_serve_holds_and_which_serve_it_is(
+        self, monkeypatch
+    ) -> None:
+        client = _named_client()
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        instance = client.app.state.mcp_instance_id
+        put = client.put("/api/preferences", json={"anonymise": True, "revision": 7})
+        assert put.json() == {
+            "anonymise": True, "hosted": True, "revision": 7, "instance": instance,
+        }
+        got = client.get("/api/preferences").json()
+        assert (got["revision"], got["instance"]) == (7, instance)
+
+    def test_a_re_push_of_the_same_revision_is_taken(self, monkeypatch) -> None:
+        client = _named_client()
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        assert client.put(
+            "/api/preferences", json={"anonymise": True, "revision": 7}
+        ).status_code == 200
+        again = client.put("/api/preferences", json={"anonymise": True, "revision": 7})
+        assert again.status_code == 200
+        assert again.json()["revision"] == 7
+
+    def test_the_same_revision_with_another_value_is_refused(self, monkeypatch) -> None:
+        client = _named_client()
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        client.put("/api/preferences", json={"anonymise": True, "revision": 7})
+        other = client.put("/api/preferences", json={"anonymise": False, "revision": 7})
+        assert other.status_code == 409
+        assert resolve_anonymise() is True
 
 
 def _contention_probe(monkeypatch, thread_name: str):  # type: ignore[no-untyped-def]

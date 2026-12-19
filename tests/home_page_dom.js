@@ -23,10 +23,10 @@ function open(offsetMs) {
 }
 const dom = open(0), w = dom.window, d = w.document;
 if (process.argv[3] === "--real") {
-  // A page built from the real readers: it must run, draw all nine panels with a heading, and show no leaked JS values.
+  // A page built from the real readers: it must run, draw the need box and nine panels, each with a heading, and show no leaked JS values.
   ok("no script error", errors.length === 0, errors.join(" | "));
-  ok("nine panels", d.querySelectorAll("section.panel").length === 9, String(d.querySelectorAll("section.panel").length));
-  ok("each has an h2", d.querySelectorAll("section.panel > .ph > h2").length === 9);
+  ok("the need box and nine panels", d.querySelectorAll("section.panel").length === 10, String(d.querySelectorAll("section.panel").length));
+  ok("each has an h2", d.querySelectorAll("section.panel > .ph > h2").length === 10);
   const visible = d.querySelector("header.top").textContent + d.getElementById("grid").textContent;   // not the inlined script text
   ok("nothing rendered as undefined or [object Object] or NaN", !/undefined|\[object Object\]|NaN/.test(visible), (visible.match(/.{0,30}(undefined|\[object Object\]|NaN).{0,30}/) || [""])[0]);
   ok("the summary says something", d.getElementById("sum").textContent.length > 0);

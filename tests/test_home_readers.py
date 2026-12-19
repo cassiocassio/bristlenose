@@ -75,7 +75,7 @@ def test_release_link_exists_only_when_the_board_page_does(tmp_path):
     write(tmp_path / "release" / "board.json", json.dumps(board()))
     assert hl.read_release(tmp_path)["link"] is None
     write(tmp_path / "release" / "board.html", "<html>")
-    assert hl.read_release(tmp_path)["link"].startswith("file://")
+    assert hl.read_release(tmp_path)["link"] == "http://localhost:8686/d/release"   # through the home server: Safari will not follow http to file:
 
 
 # ---- tests and CI ----------------------------------------------------------------------------------
@@ -177,12 +177,13 @@ def test_ci_event_none_is_left_out_not_printed(tmp_path):
     assert "None" not in hl.read_tests(live, tmp_path / "out")["body"][0]["items"][1]["text"]
 
 
-def test_ci_cancelled_is_neither_green_nor_red_and_a_failure_is_red(tmp_path):
+def test_ci_cancelled_is_neither_green_nor_red_and_every_kind_of_failure_is_red(tmp_path):
     live = write(tmp_path / "live.txt", FINISHED + "\n", NOW)
     write(tmp_path / "o" / "ci.json", ci_runs(run("cancelled")))
     assert hl.read_tests(live, tmp_path / "o")["body"][0]["items"][1]["tone"] == ""
-    write(tmp_path / "o" / "ci.json", ci_runs(run("failure")))
-    assert hl.read_tests(live, tmp_path / "o")["body"][0]["items"][1]["tone"] == "bad"
+    for why in ("failure", "timed_out", "startup_failure"):
+        write(tmp_path / "o" / "ci.json", ci_runs(run(why)))
+        assert hl.read_tests(live, tmp_path / "o")["body"][0]["items"][1]["tone"] == "bad", why
 
 
 def test_ci_not_read_is_said_not_assumed_green(tmp_path):
@@ -249,7 +250,7 @@ def host_text(**over):
 
 
 def test_host_output_parsed_strictly():
-    assert hl.parse_host_output(host_text()) == GOOD
+    assert hl.parse_host_output(host_text()) == {**GOOD, "messages": []}
     assert hl.parse_host_output(host_text() + "evil=1\n") is None                 # unknown key
     assert hl.parse_host_output(host_text() + "hate=3\n") is None                  # duplicate
     assert hl.parse_host_output(host_text().replace("hate=1", "hate=two")) is None   # not digits
@@ -327,7 +328,7 @@ def test_expiries_rows_sorted_news_row_from_the_host_and_a_bad_date_stays_listed
 
 def test_expiries_without_a_host_read_keeps_the_news_row_as_unknown(tmp_path):
     rows = hl.read_expiries([], tmp_path)["body"][0]["rows"]
-    assert rows == [{"what": "News file (re-sign and redeploy)", "epoch": None}]
+    assert rows == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news", "lead": 14, "fix": "re-sign and redeploy"}]
 
 
 def test_visitors_is_a_link_with_no_state_and_no_data():
@@ -442,7 +443,7 @@ def test_host_shows_a_bad_pill_when_the_news_endpoint_answers_badly_and_says_so_
 def test_the_news_expiry_is_unknown_when_the_last_host_read_failed(tmp_path):
     put_host(tmp_path, error="timeout")
     p = hl.read_expiries([], tmp_path)
-    assert p["body"][0]["rows"] == [{"what": "News file (re-sign and redeploy)", "epoch": None}] and p["stateless"] is True
+    assert p["body"][0]["rows"] == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news", "lead": 14, "fix": "re-sign and redeploy"}] and p["stateless"] is True
 
 
 def test_running_home_again_is_only_offered_when_the_pull_itself_is_old(tmp_path):
@@ -516,3 +517,149 @@ def test_installs_headline_number_is_not_a_second_link_to_the_title_page(tmp_pat
     write(tmp_path / "c" / "dashboard.html", "<html>")
     p = hl.read_installs(WEBSITE, tmp_path / "c")
     assert p["link"] and all("link" not in k for k in p["body"][0]["items"])
+
+
+# ---- the need-to-know box -----------------------------------------------------------------------------------
+
+def _ok_panels():
+    return [
+        {"id": "tests", "as_of": 1000.0, "body": [{"kind": "pills", "items": [
+            {"text": "pytest: 1 passed", "tone": "ok"}, {"text": "CI on main: failure (abc1234, push)", "tone": "bad"}]}]},
+        {"id": "release", "as_of": 900.0, "facts": ["Channels not verified for 0.49.0: no verify batch is recorded for this run."],
+         "body": [{"kind": "text", "text": "0.49.0 \u00b7 completed", "link": "https://github.com/cassiocassio/bristlenose/releases/tag/v0.49.0"}]},
+        {"id": "bugs", "as_of": 800.0, "link": None, "body": [{"kind": "kpis", "items": [{"n": 15, "l": "waiting on a design decision"}]}]},
+        {"id": "expiries", "as_of": 950.0, "body": [{"kind": "expiries", "rows": [
+            {"what": "A", "epoch": 5000.0, "link": None, "lead": 30, "fix": "renew"}, {"what": "B", "epoch": None}]}]},
+        {"id": "feedback", "status": "ok", "as_of": 990.0, "facts": ["2 negative, 1 positive, all versions together"], "body": []},
+    ]
+
+
+def test_the_need_box_lists_only_what_a_person_can_act_on():
+    p = hl.read_needs(_ok_panels(), {"waiting": [{"what": "App Review: build 7297", "since": "2026-11-29"}],
+                                    "reminders": [{"date": "2026-11-30", "text": "sidebar go or no-go"}, {"date": "2099-01-01", "text": "later"}],
+                                    "not_checked": ["DreamHost mail"]}, now=1795996800)   # 30 Nov 2026
+    b = p["body"][0]
+    assert p["id"] == "need" and p["span"] == 2
+    texts = [r["text"] for r in b["stuck"]]
+    assert texts[0] == "Decision owed: sidebar go or no-go" and "later" not in " ".join(texts)     # a future reminder is not owed yet
+    assert "CI on main is red" in texts and "0.49.0: channels not verified" in texts and "15 bugs wait on a design decision" in texts
+    assert [c["what"] for c in b["clocks"]] == ["A"]                                              # a row with no date is not a clock
+    assert b["waiting"][0]["text"].startswith("App Review") and b["not_checked"] == ["DreamHost mail"]
+    assert b["quiet"] == ["Feedback: 2 negative, 1 positive, all versions together"]
+    assert p["stateless"] is True and p["as_of"] is None          # it makes no age claim: every panel it draws on shows its own
+
+
+def test_the_need_box_is_calm_and_still_says_what_it_cannot_check_when_nothing_is_wrong():
+    p = hl.read_needs([{"id": "tests", "as_of": 5.0, "body": [{"kind": "pills", "items": [{"text": "CI on main: success (a)", "tone": "ok"}]}]}],
+                      {"not_checked": ["DreamHost mail"]}, now=1.0)
+    b = p["body"][0]
+    assert b["waiting"] == [] and b["stuck"] == [] and b["not_checked"] == ["DreamHost mail"]
+
+
+def test_a_malformed_need_config_is_ignored_not_a_crash():
+    for bad in (None, "x", [], {"waiting": "x", "reminders": [{"date": "nope"}, 3], "not_checked": [1, None]}):
+        p = hl.read_needs([], bad, now=1.0)
+        assert p["body"][0]["waiting"] == [] and p["body"][0]["stuck"] == [] and p["body"][0]["not_checked"] == []
+    assert hl.read_needs([], {}, now=1.0)["status"] != "unknown"
+
+
+def test_a_hostile_link_in_the_need_config_is_dropped():
+    p = hl.read_needs([], {"waiting": [{"what": "x", "since": "2026-11-29", "link": "https://evil.example/"}]}, now=1.0)
+    assert p["body"][0]["waiting"][0]["link"] is None
+
+
+# ---- the last written feedback messages ----------------------------------------------------------------------
+
+def _msg(t="2026-11-20 10:00:00", r="dislike", k="feedback", v="0.48.0", x="the export button did nothing"):
+    return "m=" + json.dumps([t, r, k, v, x])
+
+
+def test_written_messages_are_parsed_field_by_field_and_kept_as_plain_text():
+    d = hl.parse_host_output(host_text() + "\n" + _msg() + "\n" + _msg(x="<img src=x onerror=alert(1)>\x07 hello", k="problem", r="weird"))
+    assert [m["text"] for m in d["messages"]] == ["the export button did nothing", "<img src=x onerror=alert(1)> hello"]
+    assert d["messages"][1]["kind"] == "problem" and d["messages"][1]["rating"] == "other"
+
+
+@pytest.mark.parametrize("bad", ["m=not json", "m=[1,2,3,4,5]", "m=" + json.dumps(["yesterday", "hate", "feedback", "0.1.0", "x"]),
+                                 "m=" + json.dumps(["2026-11-20 10:00:00", "hate", "feedback", "0.1.0", "   "]),
+                                 "m=" + json.dumps(["2026-11-20 10:00:00", "hate", "feedback", "0.1.0", "\u200b\ufeff"]), "m=[]"])
+def test_a_bad_message_is_skipped_and_never_costs_the_counts_or_the_news_clock(bad):
+    d = hl.parse_host_output(host_text() + "\n" + _msg() + "\n" + bad)
+    assert d is not None and [m["text"] for m in d["messages"]] == ["the export button did nothing"]
+    assert d["total"] == GOOD["total"] and d["news_expires_epoch"] == GOOD["news_expires_epoch"]
+
+
+def test_eight_messages_of_emoji_still_fit_the_cap():
+    d = hl.parse_host_output(host_text() + "\n" + "\n".join(_msg(x="\U0001F600" * 300) for _ in range(8)))
+    assert d is not None and len(d["messages"]) == 8
+
+
+def test_more_than_eight_messages_fail_the_read_and_the_text_is_capped():
+    assert hl.parse_host_output(host_text() + "\n" + "\n".join(_msg() for _ in range(9))) is None
+    d = hl.parse_host_output(host_text() + "\n" + _msg(x="y" * 500))
+    assert len(d["messages"][0]["text"]) == 300
+
+
+def test_the_feedback_panel_carries_short_and_full_text_for_each_message(tmp_path):
+    put_host(tmp_path, data={**GOOD, "messages": [
+        {"epoch": 1.0, "rating": "hate", "kind": "problem", "version": "0.48.0", "text": "z" * 200},
+        {"epoch": 2.0, "rating": "love", "kind": "feedback", "version": "", "text": "short one"}]})
+    p = hl.read_feedback(tmp_path, True, NOW)
+    items = next(b["items"] for b in p["body"] if b["kind"] == "messages")
+    assert items[0]["short"] == "z" * 90 + "\u2026" and items[0]["text"] == "z" * 200 and items[0]["problem"] is True
+    assert items[1]["short"] == "short one"
+
+
+# ---- website visitors, as a mini version of the report ------------------------------------------------------------
+
+def _report(**g):
+    data = {"general": {"unique_visitors": 30, "valid_requests": 356, "excluded_hits": 769, **g},
+            "visitors": {"data": [{"data": "20261129", "visitors": {"count": 2}}, {"data": "20261126", "visitors": {"count": 12}},
+                                  {"data": "20261127", "visitors": {"count": 2}}]},
+            "static_requests": {"data": [{"data": "/dmg/Bristlenose.dmg", "visitors": {"count": 4}},
+                                         {"data": "/dmg/Bristlenose-0.49.0.dmg?x=1", "visitors": {"count": 2}},
+                                         {"data": "/favicon.ico", "visitors": {"count": 17}}]}}
+    return "<html><script>var json_data=" + json.dumps(data) + ";\n</script>10.0.0.1 secret-agent</html>"
+
+
+def test_the_visitor_summary_keeps_only_counts_and_sorts_the_days():
+    s = hl.summarise_visitors(_report())
+    assert s == {"unique": 30, "valid": 356, "dropped": 769, "start": "2026-11-26", "end": "2026-11-29", "daily": [12, 2, 2], "dmg": 6}
+    assert "10.0.0.1" not in json.dumps(s) and "secret-agent" not in json.dumps(s)
+
+
+@pytest.mark.parametrize("bad", ["", "<html>no data</html>", "var json_data={\"general\": {}}", "var json_data=[1,2]"])
+def test_a_report_that_is_not_a_report_gives_no_summary(bad):
+    assert hl.summarise_visitors(bad) is None
+
+
+def test_the_visitors_panel_is_kpis_and_a_daily_line_with_its_own_age(tmp_path):
+    write(tmp_path / "visitors.json", json.dumps({**hl.summarise_visitors(_report()), "as_of": NOW - 600}))
+    p = hl.read_visitors(tmp_path)
+    kinds = [b["kind"] for b in p["body"]]
+    assert kinds == ["kpis", "line"] and p["as_of"] == NOW - 600 and p["stateless"] is False and p["status"] == "ok"
+    assert [k["n"] for k in p["body"][0]["items"]] == [30, 6, 769]
+    assert p["body"][1]["points"] == [12, 2, 2]
+
+
+@pytest.mark.parametrize("saved", [None, "x", {"as_of": 1}, {"as_of": NOW, "unique": True, "valid": 1, "dropped": 1, "dmg": 1, "daily": []},
+                                   {"as_of": NOW, "unique": 1, "valid": 1, "dropped": 1, "dmg": 1, "daily": ["a"]}])
+def test_without_a_good_visitors_file_the_panel_is_the_old_link(tmp_path, saved):
+    if saved is not None:
+        write(tmp_path / "visitors.json", json.dumps(saved))
+    p = hl.read_visitors(tmp_path)
+    assert p["stateless"] is True and p["body"][0]["kind"] == "text"
+
+
+def test_the_visitors_panel_opens_the_saved_report_through_the_home_server_when_there_is_one(tmp_path):
+    write(tmp_path / "visitors.json", json.dumps({**hl.summarise_visitors(_report()), "as_of": NOW - 600}))
+    assert hl.read_visitors(tmp_path)["link"] == "http://localhost:8210/_local/visitors.html"          # no saved report: the old link
+    write(tmp_path / "visitors.html", "<html>report</html>")
+    assert hl.read_visitors(tmp_path)["link"] == "http://localhost:8686/d/visitors"
+
+
+def test_a_reminder_is_due_on_its_own_date_and_not_the_evening_before():
+    day = 1796083200                                   # 1 Dec 2026 00:00 UTC
+    for now, due in ((day - 1, False), (day, True), (day + 3600, True)):
+        p = hl.read_needs([], {"reminders": [{"date": "2026-12-01", "text": "go or no-go"}]}, float(now))
+        assert bool(p["body"][0]["stuck"]) is due, now

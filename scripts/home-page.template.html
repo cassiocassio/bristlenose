@@ -12,7 +12,8 @@
   document.write: tests/test_home_page.py greps this file, home-page.js, home-freshness.js and the
   built page for those. The data is third-party-influenced (a release verdict, CI output, a rating
   typed by a stranger) and this page opens from file://.
-  The palette is scripts/board-tokens.css, shared with the release board. Chart colours are local.
+  The palette starts as scripts/board-tokens.css (shared with the release board) and scripts/home-theme-carbon.css
+  redefines it for this page only. Chart colours come from the theme.
 -->
 <style>
 __BOARD_TOKENS__
@@ -68,6 +69,31 @@ __BOARD_TOKENS__
   .why.unknown{color:var(--unknown)} .why.unknown::before{content:"?  ";content:"?  " / "";font-size:10px;vertical-align:0}
   .src{font-size:10px;color:var(--mute);padding-top:2px}
   code{font:10px var(--mono)}
+  .msgs{display:grid;gap:3px;font-size:11.5px} .msgs details{border-top:1px solid var(--rule);padding:3px 0}
+  .msgs summary{cursor:pointer;list-style-position:inside} .msgs summary:focus-visible{outline:2px solid var(--now);outline-offset:2px}
+  .msgs .mfull{white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0 2px 14px;color:var(--ink)}
+  .rt{font:10px var(--mono);padding:0 5px;border-radius:8px;border:1px solid var(--rule2);color:var(--mute)}
+  .rt-neg{color:var(--bad);border-color:var(--bad-bd);background:var(--bad-bg)} .rt-pos{color:var(--ok);border-color:var(--ok-bd);background:var(--ok-bg)}
+  /* the need-to-know box (specimens: docs/private/mockups/home-needs-attention-v2.html) */
+  .panel:first-child{border-color:var(--rule2)} .panel:first-child .cap{font-size:11px}
+  .need{display:grid;gap:10px;font-size:12.5px}
+  .nsec{display:grid;grid-template-columns:104px 1fr;gap:4px 12px;padding-top:8px;border-top:1px solid var(--rule)}
+  .nsec>h3{margin:0;font:600 10.5px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding-top:2px}
+  .nrows{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .nr{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline}
+  .nc{display:grid;grid-template-columns:minmax(0,1fr) 180px 64px;gap:12px;align-items:center}
+  .need .w{color:var(--mute)} .need .a{font:11px var(--mono);color:var(--mute);white-space:nowrap;text-align:right}
+  .need .hot .a,.nc.hot .a{color:var(--warn)} .need .mk{color:var(--warn);font-size:10px}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .nbar{position:relative;height:12px;border-bottom:1px solid var(--mute)}
+  .nbar .ld{position:absolute;left:0;bottom:0;height:8px;background:var(--warn-bd);border-right:1px solid var(--warn)}
+  .nbar .dt{position:absolute;bottom:-4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--ink)}
+  .nc.hot .nbar .dt{background:var(--warn);clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0;width:10px;height:9px;margin-left:-5px}
+  .ncap{margin:0;font-size:11px;color:var(--mute)} .ncalm{margin:0;font:600 14px var(--font)}
+  .nfoot{border-top:1px solid var(--rule);padding-top:8px;display:grid;gap:3px;font-size:11.5px;color:var(--mute)} .nfoot p{margin:0} .nfoot b{color:var(--ink-2)}
+  @media(max-width:700px){.nsec{grid-template-columns:1fr}.nc{grid-template-columns:1fr auto}.nc .nbar{grid-column:1/-1;order:3}.nr{grid-template-columns:1fr}.need .a{text-align:left}}
+/* the home page's own look (Carbon neutrals + Radix status), after every rule above so it wins ties */
+__HOME_THEME__
 </style>
 </head>
 <body>

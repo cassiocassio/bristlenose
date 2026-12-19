@@ -228,6 +228,10 @@ class FFmpegBackend:
             ]
         else:
             cmd += ["-c", "copy"]
+        # The recording's own title, artist, comment and chapters often name the
+        # participant, and a stream copy carries them into every clip. Stream tags
+        # (language, rotation) stay: they are how a player shows the clip.
+        cmd += ["-map_metadata:g", "-1", "-map_chapters", "-1"]
         cmd += ["-y", str(output)]
         try:
             result = subprocess.run(

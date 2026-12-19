@@ -133,7 +133,8 @@ def build_clip_filename(
     """Build a human-readable clip filename.
 
     Format: ``{code} {timecode} {speaker} {gist}.mp4``
-    Anonymised: ``{code} {timecode} {gist}.mp4`` (no speaker name, zero-padded code)
+    Anonymised: ``{code} {timecode}.mp4`` (zero-padded code; the manifest leaves the gist
+    empty, since the quote's words can name someone)
     """
     code = zero_pad_code(spec.participant_id, participant_count)
     timecode = format_clip_timecode(spec.raw_start, use_hours=use_hours)
@@ -143,7 +144,7 @@ def build_clip_filename(
         # Zero-pad when anonymising (even if < 10 participants)
         if anonymise and participant_count < 10:
             code = zero_pad_code(spec.participant_id, 10)
-        stem = f"{code} {timecode} {spec.quote_gist}"
+        stem = f"{code} {timecode} {spec.quote_gist}".rstrip()
     else:
         stem = f"{code} {timecode} {spec.speaker_name} {spec.quote_gist}"
 
@@ -316,7 +317,8 @@ def build_clip_manifest(
             end=padded_end,
             raw_start=q.start_timecode,
             speaker_name=speaker_name,
-            quote_gist=extract_gist(q.text),
+            # The gist is the quote's own words, which can name someone.
+            quote_gist="" if anonymise else extract_gist(q.text),
             is_audio_only=is_audio_only,
             is_starred=q.is_starred,
             is_hero=q.is_hero,

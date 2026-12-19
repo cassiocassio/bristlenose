@@ -160,7 +160,8 @@ class TestSubtitleMux:
         assert args[1:] == [
             "-ss", "10.000", "-to", "20.000", "-i", str(tmp_path / "source.mp4"),
             "-map", "0:v:0?", "-map", "0:a:0?",
-            "-c", "copy", "-y", str(tmp_path / "clip.mp4"),
+            "-c", "copy", "-map_metadata:g", "-1", "-map_chapters", "-1",
+            "-y", str(tmp_path / "clip.mp4"),
         ]
 
     def test_subtitles_are_a_second_input_muxed_as_mov_text(self, tmp_path: Path) -> None:

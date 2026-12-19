@@ -174,3 +174,31 @@ def test_portrait_text_stays_inside_the_frame(tmp_path: Path) -> None:
     frame = _grey_frame(burned, 1.0)
     lit = _bright_columns(frame)
     assert lit and lit[0] > 2 and lit[-1] < frame[0] - 3
+
+
+@pytest.mark.parametrize("with_subtitles", [False, True])
+def test_a_clip_leaves_the_recordings_own_metadata_behind(
+    tmp_path: Path, with_subtitles: bool
+) -> None:
+    """A recording's title, artist and chapters often name the participant; a stream
+    copy kept them in every clip (Codex review, 19 Dec 2026)."""
+    plain = _video_source(tmp_path / "plain.mp4")
+    source = tmp_path / "src.mp4"
+    _run(
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(plain),
+        "-metadata", "title=Interview with Zelda Quixote", "-metadata", "artist=Zelda Quixote",
+        "-metadata", "comment=Zelda Quixote", "-c", "copy", "-y", str(source),
+    )
+    tags = _run("ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json",
+                str(source))
+    assert "Zelda" in tags  # the control: ffprobe sees the source's tags
+    clip = FFmpegBackend().extract_clip(
+        source, tmp_path / "clip.mp4", 7.0, 12.0,
+        _srt(tmp_path) if with_subtitles else None, "eng",
+    )
+    assert clip is not None
+    every_tag = _run("ffprobe", "-v", "error", "-show_entries",
+                     "format_tags:stream_tags:chapter_tags", "-of", "json", str(clip))
+    assert "Zelda" not in every_tag
+    if with_subtitles:
+        assert '"language": "eng"' in every_tag

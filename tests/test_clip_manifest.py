@@ -330,6 +330,21 @@ class TestBuildClipManifest:
         )
         assert result[0].speaker_name == ""
 
+    def test_anonymise_leaves_the_quote_out_of_the_filename(self) -> None:
+        """The gist is the quote's own words, which can name someone (Codex review,
+        19 Dec 2026): an anonymised clip is named by code and time alone."""
+        q = _make_quote(text="My name is Zelda Quixote and I live here")
+        manifest = {
+            "speaker_map": {("s1", "p1"): "Sarah"},
+            "session_media": {"s1": (Path("/media/v.mp4"), False)},
+            "session_durations": {"s1": 300.0},
+        }
+        named = build_clip_manifest([q], **manifest)[0]
+        assert "zelda" in build_clip_filename(named, participant_count=5, use_hours=False)
+        spec = build_clip_manifest([q], **manifest, anonymise=True)[0]
+        name = build_clip_filename(spec, participant_count=5, use_hours=False, anonymise=True)
+        assert name == "p01 00m42.mp4"
+
     def test_padding_clamped(self) -> None:
         q = _make_quote(start_timecode=1.0, end_timecode=5.0)
         result = build_clip_manifest(

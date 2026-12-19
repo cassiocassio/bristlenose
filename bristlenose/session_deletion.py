@@ -26,6 +26,7 @@ the moving was cut off, carried through if the purge was.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -487,7 +488,9 @@ def _delete_opened(
     except Exception as exc:
         if _undo_moves(journal["moves"]):
             # Some files couldn't be put back: keep the journal, so the next start tries
-            # again and the folder isn't read as the whole session.
+            # again and the folder isn't read as the whole session. Disowned, or a run
+            # would wait for this live serve for as long as it runs (review, 19 Dec 2026).
+            _disown(output_dir, journal)
             raise DeletionFailedError(
                 f"{exc}; some files could not be moved back", stranded=True,
             ) from exc
@@ -495,7 +498,12 @@ def _delete_opened(
         raise DeletionFailedError(str(exc)) from exc
     journal["state"] = "purging"
     _write_journal(output_dir, journal)
-    _finish_purge(project_dir, output_dir, session_id, db_factory)
+    try:
+        _finish_purge(project_dir, output_dir, session_id, db_factory, expect=journal)
+    except BaseException:
+        # Left for a later start to finish, which it may: this process is done with it.
+        _disown(output_dir, journal)
+        raise
     logger.info(
         "deleted session %s: %d file(s) to the Trash, %d to the bin folder",
         session_id, len(outcome.trashed), len(outcome.binned),
@@ -537,6 +545,65 @@ def _owner() -> dict[str, Any]:
     from bristlenose.run_lifecycle import _ps_start_time
 
     return {"pid": os.getpid(), "start_time": _ps_start_time(os.getpid())}
+
+
+def _disown(output_dir: Path, journal: dict[str, Any]) -> None:
+    """Rewrite this process's journal without its owner, so another start may finish it."""
+    path = _journal_path(output_dir)
+    if _read_json(path) != journal:
+        return  # finished, or another delete's by now
+    journal.pop("pid", None)
+    journal.pop("start_time", None)
+    try:
+        _write_journal(output_dir, journal)
+    except OSError:
+        logger.warning("could not release a failed delete's journal", exc_info=True)
+
+
+def _claim_path(path: Path) -> Path:
+    return path.with_name(path.name + ".claim")
+
+
+def _claim(path: Path) -> bool:
+    """Take the one claim to finish this journal; False if another live process holds it.
+
+    Two starts finishing the same dead owner's journal both purged it, and the second's
+    unlink could take a NEW delete's journal (found by review, 19 Dec 2026). The claim is
+    an ``O_EXCL`` file naming its process; one a dead process left is set aside by an
+    atomic rename and handed back if what was renamed turns out to be a fresh claim.
+    """
+    claim = _claim_path(path)
+    for _ in range(3):
+        try:
+            fd = os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            held = _read_json(claim)
+            if isinstance(held, dict) and (held.get("pid") == os.getpid() or _owner_alive(held)):
+                return False
+            stale = claim.with_name(f"{claim.name}.stale-{os.getpid()}")
+            try:
+                os.rename(claim, stale)
+            except FileNotFoundError:
+                continue
+            if _read_json(stale) != held:
+                # Another start took a fresh claim in between: give it back.
+                with contextlib.suppress(FileExistsError):
+                    os.link(stale, claim)
+                stale.unlink(missing_ok=True)
+                return False
+            stale.unlink(missing_ok=True)
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(_owner()))
+        return True
+    return False
+
+
+def _release(path: Path) -> None:
+    claim = _claim_path(path)
+    held = _read_json(claim)
+    if isinstance(held, dict) and held.get("pid") == os.getpid():
+        claim.unlink(missing_ok=True)
 
 
 def _owner_alive(data: dict[str, Any]) -> bool:
@@ -589,6 +656,25 @@ def finish_unfinished(
             logger.warning("an unreadable delete journal; setting it aside")
             path.replace(path.with_suffix(".unreadable"))
         return None
+    if not _claim(path):
+        raise DeleteInProgressError("another process is finishing this study's delete now")
+    try:
+        # Read again under the claim: another start may have finished it, or a new delete
+        # (live, owned) written its own, since the first read.
+        data = _read_json(path)
+        if not isinstance(data, dict):
+            return None
+        if _owner_alive(data):
+            raise DeleteInProgressError("a session is being deleted from this study now")
+        return _finish_claimed(project_dir, output_dir, path, data, db_factory)
+    finally:
+        _release(path)
+
+
+def _finish_claimed(
+    project_dir: Path, output_dir: Path, path: Path, data: dict[str, Any],
+    db_factory: Callable[[], Any] | None,
+) -> str | None:
     sid = data.get("session_id")
     if not isinstance(sid, str) or not _SID.fullmatch(sid):
         path.replace(path.with_suffix(".unreadable"))
@@ -598,24 +684,37 @@ def finish_unfinished(
         if _undo_moves([m for m in moves if isinstance(m, dict)] if isinstance(moves, list) else []):
             # Leave it: a file we can't see now (a drive unplugged) may be back next time.
             return "stranded"
-        path.unlink(missing_ok=True)
+        _unlink_if(path, data)
         logger.info("a delete of %s was cut off while moving files; moved them back", sid)
         return "moved_back"
-    _finish_purge(project_dir, output_dir, sid, db_factory)
+    _finish_purge(project_dir, output_dir, sid, db_factory, expect=data)
     logger.info("finished a delete of %s that was cut off", sid)
     return "finished"
 
 
 def _finish_purge(
     project_dir: Path, output_dir: Path, session_id: str, db_factory: Callable[[], Any] | None,
+    *, expect: dict[str, Any],
 ) -> None:
-    """Everything after the files moved. Each step can run again, so a crash just repeats it."""
+    """Everything after the files moved. Each step can run again, so a crash just repeats it.
+
+    ``expect`` is the journal this purge acts on: only that one is removed at the end, never
+    one a new delete wrote meanwhile.
+    """
     purge_outputs(output_dir, session_id)
     _delete_rows(project_dir, output_dir, session_id, db_factory)
     # A background pass (scene strips, Screens) that was reading the session's recording
     # may have written its file since; it is not a busy kind, so sweep once more.
     _purge_per_session_files(output_dir, session_id)
-    _journal_path(output_dir).unlink(missing_ok=True)
+    _unlink_if(_journal_path(output_dir), expect)
+
+
+def _unlink_if(path: Path, expect: dict[str, Any]) -> None:
+    """Remove the journal only if it is still the one acted on."""
+    if _read_json(path) == expect:
+        path.unlink(missing_ok=True)
+    else:
+        logger.info("the delete journal changed while it was being finished; left in place")
 
 
 # ── Bristlenose's own files of the session ──────────────────────────────

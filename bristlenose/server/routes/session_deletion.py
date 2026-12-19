@@ -106,9 +106,14 @@ def get_deletion(project_id: int, session_id: str, request: Request) -> Deletion
         # An earlier delete in this serve stopped partway (its purge raised): finish it here,
         # rather than refuse every delete until the serve restarts.
         try:
+            # Marked, then read, as the POST does: a recovery purges and deletes rows, so it
+            # must not run under a pass that reads them (found by review, 19 Dec 2026).
             with busy.working("delete"):
-                sd.finish_unfinished(project_dir, request.app.state.db_factory)
-            request.app.state.data_version = getattr(request.app.state, "data_version", 0) + 1
+                if not [k for k in busy.active_kinds() if k != "delete"]:
+                    sd.finish_unfinished(project_dir, request.app.state.db_factory)
+                    request.app.state.data_version = (
+                        getattr(request.app.state, "data_version", 0) + 1
+                    )
         except Exception:
             logger.warning("could not finish a delete that was cut off", exc_info=True)
         finally:

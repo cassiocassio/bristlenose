@@ -759,3 +759,140 @@ def test_a_serve_start_does_not_import_over_a_live_delete(study, monkeypatch) ->
         assert app_module._import_on_startup(factory, project) is False
     finally:
         engine.dispose()
+
+
+# ── who owns a journal, and who may finish it (found by review, 19 Dec 2026) ──
+
+
+def _journal(project: Path) -> Path:
+    return project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME
+
+
+def test_a_purge_that_fails_leaves_a_journal_another_start_may_finish(study, monkeypatch) -> None:
+    import json
+
+    project, sid_of, trash_dir = study
+
+    def broken(*a, **k):
+        raise OSError("disk went away")
+
+    monkeypatch.setattr(sd, "purge_outputs", broken)
+    with pytest.raises(OSError):
+        _delete(project, sid_of["beta.vtt"], trash_dir)
+    data = json.loads(_journal(project).read_text(encoding="utf-8"))
+    assert data["state"] == "purging"
+    assert "pid" not in data and "start_time" not in data
+
+
+def test_a_delete_whose_files_cannot_go_back_leaves_its_journal_unowned(study, monkeypatch) -> None:
+    import json
+
+    project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "_move_one", lambda *a, **k: (_ for _ in ()).throw(OSError("no")))
+    monkeypatch.setattr(sd, "_undo_moves", lambda moves: ["beta.vtt"])
+    with pytest.raises(sd.DeletionFailedError):
+        _delete(project, sid_of["beta.vtt"], trash_dir)
+    data = json.loads(_journal(project).read_text(encoding="utf-8"))
+    assert "pid" not in data
+
+
+def test_the_journal_records_its_process_start_time(study, monkeypatch) -> None:
+    from bristlenose.run_lifecycle import _ps_start_time
+
+    project, sid_of, trash_dir = study
+    seen: list[dict] = []
+    real = sd._write_journal
+
+    def spy(output_dir, data):
+        seen.append(dict(data))
+        real(output_dir, data)
+
+    monkeypatch.setattr(sd, "_write_journal", spy)
+    _delete(project, sid_of["beta.vtt"], trash_dir)
+    expected = _ps_start_time(os.getpid())
+    assert expected is not None
+    assert seen and all(d.get("start_time") == expected for d in seen)
+
+
+def _dead_journal(project: Path) -> Path:
+    import json
+
+    path = _journal(project)
+    path.write_text(json.dumps({
+        "version": sd.JOURNAL_VERSION, "session_id": "s2", "state": "moving", "moves": [],
+    }), encoding="utf-8")
+    return path
+
+
+def test_a_journal_another_live_process_is_finishing_is_left_alone(study) -> None:
+    import json
+    import subprocess
+    import sys
+
+    from bristlenose.run_lifecycle import _ps_start_time
+
+    project, _, _ = study
+    journal = _dead_journal(project)
+    owner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        start = _ps_start_time(owner.pid)
+        if start is None:
+            pytest.skip("this platform can't read a process's start time")
+        claim = journal.with_name(journal.name + ".claim")
+        claim.write_text(json.dumps({"pid": owner.pid, "start_time": start}), encoding="utf-8")
+        with pytest.raises(sd.DeleteInProgressError):
+            sd.finish_unfinished(project, wait_for_owner=0.2)
+        assert journal.exists() and claim.exists()
+    finally:
+        owner.kill()
+        owner.wait()
+
+
+def test_a_claim_a_dead_process_left_is_broken_and_released(study) -> None:
+    import json
+
+    project, _, _ = study
+    journal = _dead_journal(project)
+    claim = journal.with_name(journal.name + ".claim")
+    claim.write_text(json.dumps({"pid": 999_999, "start_time": "never"}), encoding="utf-8")
+    assert sd.finish_unfinished(project, wait_for_owner=0.2) == "moved_back"
+    assert not journal.exists() and not claim.exists()
+    assert not list(journal.parent.glob(journal.name + ".claim*"))
+
+
+def test_a_recovery_never_removes_a_journal_written_while_it_worked(study, monkeypatch) -> None:
+    """The second recovery's unlink used to take whatever journal was there by then."""
+    import json
+
+    project, _, _ = study
+    path = _journal(project)
+    path.write_text(json.dumps({
+        "version": sd.JOURNAL_VERSION, "session_id": "s2", "state": "purging", "moves": [],
+    }), encoding="utf-8")
+    newer = {"version": sd.JOURNAL_VERSION, "session_id": "s3", "state": "moving", "moves": []}
+    real = sd.purge_outputs
+
+    def a_new_delete_starts(output_dir, sid):
+        real(output_dir, sid)
+        path.write_text(json.dumps(newer), encoding="utf-8")
+
+    monkeypatch.setattr(sd, "purge_outputs", a_new_delete_starts)
+    sd.finish_unfinished(project, wait_for_owner=0.2)
+    assert json.loads(path.read_text(encoding="utf-8")) == newer
+
+
+def test_the_preview_does_not_recover_while_a_pass_is_busy(study) -> None:
+    from bristlenose.server import busy
+
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        journal = _dead_journal(project)  # after the start, which would finish it
+        with busy.working("autocode"):
+            shown = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()
+        assert journal.exists()
+        # Nothing busy: the same preview finishes it, as before.
+        again = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()
+    assert not journal.exists()
+    assert again["refusal"] is None
+    assert shown["refusal"] == sd.REFUSE_UNFINISHED

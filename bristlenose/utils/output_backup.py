@@ -647,12 +647,55 @@ def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
                     logger.warning("output_backup: the failed run's call record was not kept")
                 continue
             history_ok = ok and history_ok
+        if history_ok:
+            _close_dead_local_run(failed, output_dir)
         # The run produced nothing to keep (`settle`), so once its history is
         # across its tree goes: there is no attempt to finish from.
         _drop_tree(failed, exports_to=output_dir)
 
     logger.info("output_backup: restored %s from %s", output_dir, backup)
     return RestoreOutcome.RESTORED if history_ok else RestoreOutcome.RESTORED_WITHOUT_HISTORY
+
+
+def _close_dead_local_run(failed: Path, output_dir: Path) -> None:
+    """Close a dead run of this Mac's that the put-back history now ends with.
+
+    The run's tree carries its `run.pid`, the only proof whose run it was, and
+    that tree is deleted next. Without the proof the restored history ends in a
+    `run_started` with no terminus and no marker, which the startup check
+    (`study_startup`) can only refuse as unverifiable: every later open of the
+    study was refused (row 61, 19 Dec 2026). So while the proof is still on
+    disk, a run it names as this Mac's, dead, and the history's latest gets the
+    terminus the next run would have given it (`_reconcile_stranded_run`). A
+    foreign, live or unprovable run is left as it is, and refuses as before.
+    """
+    from bristlenose.run_condition import read_condition
+    from bristlenose.run_lifecycle import _is_alive_owned, _read_pid_file, _reconcile_stranded_run
+    from bristlenose.utils.machine_identity import machine_id
+
+    try:
+        marker = _read_pid_file(failed)
+        local = machine_id()
+        if (
+            marker is None
+            or not local
+            or marker.get("machine_id") != local
+            or type(marker.get("pid")) is not int
+            or marker["pid"] <= 0
+            or not isinstance(marker.get("start_time"), str)
+            or not marker["start_time"].strip()
+            or _is_alive_owned(marker)
+        ):
+            return
+        latest = read_condition(output_dir, liveness=lambda _: False).latest
+        if latest is None or latest.run_id != marker.get("run_id"):
+            return
+        from bristlenose.events import events_path
+
+        _reconcile_stranded_run(events_path(output_dir))
+    except (OSError, UnicodeError, ValueError) as exc:
+        logger.error("output_backup: could not close the dead run in %s's history (%s); "
+                     "the study will read as unfinished", output_dir, exc)
 
 
 def _drop_tree(tree: Path, *, exports_to: Path) -> None:

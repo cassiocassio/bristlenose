@@ -30,6 +30,7 @@ from bristlenose.server.app import create_app
 
 _FIXTURE_DIR = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
 _ROOT = Path(__file__).resolve().parents[1]
+_P = "/api/projects/{project_id}"
 
 FOLLOWS_PREFERENCE = {
     ("GET", "/api/projects/{project_id}/export"),
@@ -49,12 +50,158 @@ CARRIES_NO_NAMES = {
     ("GET", "/api/projects/{project_id}/export/figjam-board.json"): "codes only",
 }
 
-# Job control, status and reveal answer about a job; they send no quote.
-_CONTROL = re.compile(r"/(status|cancel|reveal)$")
+#: The two routes that set the preference rather than answer to it.
+SETS_THE_PREFERENCE = {
+    ("GET", "/api/preferences"),
+    ("PUT", "/api/preferences"),
+    ("GET", f"{_P}/agent-settings"),
+    ("PUT", f"{_P}/agent-settings"),
+}
+
+#: Every other route, each with why it sends no participant name out of the app. The
+#: list is exhaustive on purpose: a route is recognised by being listed, never by how
+#: its path is spelt, so a new ``POST /share`` fails here until somebody decides
+#: (Codex review, 19 Dec 2026, of a register that matched "/export" in the path).
+STAYS_IN_THE_APP: dict[str, set[tuple[str, str]]] = {
+    "job control: answers about a job, sends no quote": {
+        ("POST", f"{_P}/export/clips/cancel"),
+        ("POST", f"{_P}/export/clips/reveal"),
+        ("GET", f"{_P}/export/clips/status"),
+        ("POST", f"{_P}/export/screens/cancel"),
+        ("POST", f"{_P}/export/screens/reveal"),
+        ("GET", f"{_P}/export/screens/status"),
+        ("POST", f"{_P}/export/screens/miro/cancel"),
+        ("GET", f"{_P}/export/screens/miro/status"),
+        ("POST", f"{_P}/miro/board/cancel"),
+        ("GET", f"{_P}/miro/board/status"),
+    },
+    "Miro sign-in: a token and an address, no quote": {
+        ("POST", f"{_P}/miro/connect"),
+        ("POST", f"{_P}/miro/disconnect"),
+        ("GET", f"{_P}/miro/auth-url"),
+        ("GET", f"{_P}/miro/status"),
+        ("GET", "/api/miro/callback"),
+    },
+    "the app reading or editing its own study, behind the bearer": {
+        ("PATCH", f"{_P}"),
+        ("GET", f"{_P}/autocode/jobs"),
+        ("POST", f"{_P}/autocode/proposals/{{proposal_id}}/accept"),
+        ("POST", f"{_P}/autocode/proposals/{{proposal_id}}/deny"),
+        ("POST", f"{_P}/autocode/{{framework_id}}"),
+        ("POST", f"{_P}/autocode/{{framework_id}}/accept-all"),
+        ("POST", f"{_P}/autocode/{{framework_id}}/cancel"),
+        ("POST", f"{_P}/autocode/{{framework_id}}/deny-all"),
+        ("GET", f"{_P}/autocode/{{framework_id}}/proposals"),
+        ("POST", f"{_P}/autocode/{{framework_id}}/recut"),
+        ("GET", f"{_P}/autocode/{{framework_id}}/status"),
+        ("GET", f"{_P}/codebook"),
+        ("POST", f"{_P}/codebook/groups"),
+        ("PATCH", f"{_P}/codebook/groups/{{group_id}}"),
+        ("DELETE", f"{_P}/codebook/groups/{{group_id}}"),
+        ("POST", f"{_P}/codebook/import-template"),
+        ("POST", f"{_P}/codebook/merge-tags"),
+        ("DELETE", f"{_P}/codebook/remove-framework/{{framework_id}}"),
+        ("GET", f"{_P}/codebook/remove-framework/{{framework_id}}/impact"),
+        ("POST", f"{_P}/codebook/tags"),
+        ("PATCH", f"{_P}/codebook/tags/{{tag_id}}"),
+        ("DELETE", f"{_P}/codebook/tags/{{tag_id}}"),
+        ("GET", f"{_P}/codebook/tags/{{tag_id}}/builder"),
+        ("POST", f"{_P}/codebook/tags/{{tag_id}}/builder/candidates"),
+        ("POST", f"{_P}/codebook/tags/{{tag_id}}/builder/decisions"),
+        ("PUT", f"{_P}/codebook/tags/{{tag_id}}/builder/prompt"),
+        ("POST", f"{_P}/codebook/tags/{{tag_id}}/builder/synthesize"),
+        ("GET", f"{_P}/codebook/templates"),
+        ("GET", f"{_P}/condition"),
+        ("GET", f"{_P}/dashboard"),
+        ("GET", f"{_P}/deleted-badges"),
+        ("PUT", f"{_P}/deleted-badges"),
+        ("PATCH", f"{_P}/deleted-badges"),
+        ("GET", f"{_P}/discussion"),
+        ("GET", f"{_P}/edits"),
+        ("PUT", f"{_P}/edits"),
+        ("PATCH", f"{_P}/edits"),
+        ("GET", f"{_P}/framework-states"),
+        ("PUT", f"{_P}/framework-states"),
+        ("GET", f"{_P}/hidden"),
+        ("PUT", f"{_P}/hidden"),
+        ("PATCH", f"{_P}/hidden"),
+        ("GET", f"{_P}/hidden-tag-groups"),
+        ("PUT", f"{_P}/hidden-tag-groups"),
+        ("PATCH", f"{_P}/hidden-tag-groups"),
+        ("GET", f"{_P}/info"),
+        ("GET", f"{_P}/last-run"),
+        ("GET", f"{_P}/people"),
+        ("PUT", f"{_P}/people"),
+        ("PATCH", f"{_P}/quote-breaks"),
+        ("GET", f"{_P}/quotes"),
+        ("GET", f"{_P}/quotes/{{dom_id}}/moderator-question"),
+        ("POST", f"{_P}/reassign"),
+        ("GET", f"{_P}/screens"),
+        ("PUT", f"{_P}/screens/arrangement"),
+        ("GET", f"{_P}/screens/arrangements"),
+        ("GET", f"{_P}/screens/status"),
+        ("GET", f"{_P}/screens/still"),
+        ("GET", f"{_P}/sessions"),
+        ("POST", f"{_P}/sessions/{{session_id}}/delete"),
+        ("GET", f"{_P}/sessions/{{session_id}}/deletion"),
+        ("GET", f"{_P}/sessions/{{session_id}}/reanalyse"),
+        ("PUT", f"{_P}/sessions/{{session_id}}/speakers/{{speaker_code}}"),
+        # The in-app player's captions (SERVER_ONLY in the export).
+        ("GET", f"{_P}/sessions/{{session_id}}/subtitles.vtt"),
+        ("GET", f"{_P}/sessions/{{session_id}}/turn-frames"),
+        ("GET", f"{_P}/signals/codebooks"),
+        ("GET", f"{_P}/signals/elaborations"),
+        ("GET", f"{_P}/signals/sentiment"),
+        ("GET", f"{_P}/signals/snapshot"),
+        ("GET", f"{_P}/signals/tags"),
+        ("GET", f"{_P}/starred"),
+        ("PUT", f"{_P}/starred"),
+        ("PATCH", f"{_P}/starred"),
+        ("GET", f"{_P}/tag-overview"),
+        ("PATCH", f"{_P}/tag-overview"),
+        ("GET", f"{_P}/tags"),
+        ("PUT", f"{_P}/tags"),
+        ("PATCH", f"{_P}/tags"),
+        ("GET", f"{_P}/tapestry"),
+        ("GET", f"{_P}/transcription-quality"),
+        ("GET", f"{_P}/transcripts/{{session_id}}"),
+        ("POST", f"{_P}/transcripts/{{session_id}}/join"),
+        ("DELETE", f"{_P}/transcripts/{{session_id}}/layout-edits/{{edit_id}}"),
+        ("POST", f"{_P}/transcripts/{{session_id}}/reassign"),
+        ("POST", f"{_P}/transcripts/{{session_id}}/split"),
+        ("GET", f"{_P}/video-map"),
+    },
+    "the app's own state and files: no study content": {
+        ("GET", "/api/agent-activity"),
+        ("PUT", "/api/agent-scope"),
+        ("GET", "/api/background-work"),
+        ("GET", "/api/doctor"),
+        ("GET", "/api/health"),
+        ("GET", "/api/pipeline"),
+        ("GET", "/assets/{path}"),
+        ("GET", "/static/{path}"),
+        ("GET", "/report/assets/bristlenose-logo-dark.png"),
+        ("GET", "/report/assets/bristlenose-logo.png"),
+        ("GET", "/report/assets/bristlenose-player.html"),
+        ("GET", "/report/assets/bristlenose-theme.css"),
+    },
+    "the SPA and its media, for the researcher's own browser, behind the bearer": {
+        ("GET", "/report"),
+        ("GET", "/report/{path}"),
+        ("GET", "/media/{path}"),
+    },
+    # Retired 16 Dec 2026; mounted only under --dev (docs/design-chat-lens.md).
+    "dev only: the retired chat lens's lab page": {
+        ("POST", "/api/dev/chat-lens/ask"),
+    },
+}
 
 
 def _routes() -> dict[tuple[str, str], dict]:
-    app = create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
+    return _routes_of(create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://"))
+
+
+def _routes_of(app) -> dict[tuple[str, str], dict]:  # type: ignore[no-untyped-def]
     out: dict[tuple[str, str], dict] = {}
     for path, ops in app.openapi()["paths"].items():
         for method, op in ops.items():
@@ -62,33 +209,74 @@ def _routes() -> dict[tuple[str, str], dict]:
     return out
 
 
-def _sends_quotes(path: str) -> bool:
-    if _CONTROL.search(path):
-        return False
-    return "/export" in path or "/miro/" in path or "figjam" in path
+def _classified() -> set[tuple[str, str]]:
+    stays = set().union(*STAYS_IN_THE_APP.values())
+    return FOLLOWS_PREFERENCE | set(CARRIES_NO_NAMES) | SETS_THE_PREFERENCE | stays
 
 
-def test_every_route_that_sends_quotes_is_classified() -> None:
-    found = {key for key in _routes() if _sends_quotes(key[1])}
-    # Miro's sign-in: a token and an address, no quote.
-    found -= {("POST", "/api/projects/{project_id}/miro/connect"),
-              ("POST", "/api/projects/{project_id}/miro/disconnect"),
-              ("GET", "/api/projects/{project_id}/miro/auth-url"),
-              ("GET", "/api/miro/callback")}
-    classified = FOLLOWS_PREFERENCE | set(CARRIES_NO_NAMES)
-    assert found - classified == set(), (
-        "a route that sends quotes out is in neither class: decide whether it follows "
-        "the Anonymise preference or never carries names, and list it here"
+def _unclassified(routes: dict[tuple[str, str], dict]) -> set[tuple[str, str]]:
+    return set(routes) - _classified()
+
+
+def test_every_route_is_classified() -> None:
+    assert _unclassified(_routes()) == set(), (
+        "a route is in no class: decide whether it follows the Anonymise preference, "
+        "never carries names, or stays in the app, and list it here"
     )
-    assert classified - found == set(), "a classified route no longer exists"
+
+
+def test_no_route_is_in_two_classes() -> None:
+    groups = [FOLLOWS_PREFERENCE, set(CARRIES_NO_NAMES), SETS_THE_PREFERENCE,
+              *STAYS_IN_THE_APP.values()]
+    assert sum(len(g) for g in groups) == len(_classified())
+
+
+def test_a_classified_route_still_exists() -> None:
+    # Read on the dev app too, where the dev-only routes are mounted.
+    live = set(_routes()) | set(
+        _routes_of(create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://"))
+    )
+    assert _classified() - live == set(), "a classified route no longer exists"
+
+
+def test_a_new_route_that_sends_quotes_out_is_caught() -> None:
+    """The classifier against a route it has never seen, spelt like none of the others."""
+    from fastapi import APIRouter
+
+    app = create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
+    extra = APIRouter(prefix="/api")
+
+    @extra.post("/projects/{project_id}/share")
+    def share(project_id: int) -> dict:  # pragma: no cover - never called
+        return {}
+
+    app.include_router(extra)
+    app.openapi_schema = None
+    assert _unclassified(_routes_of(app)) == {("POST", "/api/projects/{project_id}/share")}
+
+
+def _body_fields(api: dict, op: dict) -> set[str]:
+    schema = (op.get("requestBody") or {}).get("content", {}).get("application/json", {})
+    schema = schema.get("schema", {})
+    refs = [schema.get("$ref")] + [a.get("$ref") for a in schema.get("anyOf", [])]
+    fields: set[str] = set()
+    for ref in filter(None, refs):
+        fields |= set(api["components"]["schemas"][ref.rsplit("/", 1)[1]].get("properties", {}))
+    return fields
 
 
 def test_no_route_takes_an_anonymise_it_does_not_resolve() -> None:
-    """A route with an ``anonymise`` input is one that follows the preference."""
-    for key, op in _routes().items():
-        names = {p["name"] for p in op.get("parameters", [])}
+    """A route with an ``anonymise`` input, in its query or its JSON body, either
+    follows the preference or sets it."""
+    app = create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
+    api = app.openapi()
+    takers = set()
+    for key, op in _routes_of(app).items():
+        names = {p["name"] for p in op.get("parameters", [])} | _body_fields(api, op)
         if "anonymise" in names:
-            assert key in FOLLOWS_PREFERENCE, key
+            takers.add(key)
+    assert ("POST", "/api/projects/{project_id}/export/clips") in takers  # sees bodies
+    assert takers <= FOLLOWS_PREFERENCE | SETS_THE_PREFERENCE, takers - FOLLOWS_PREFERENCE
 
 
 @pytest.mark.parametrize("key", sorted(FOLLOWS_PREFERENCE))

@@ -341,7 +341,8 @@ struct ExportSaveFlowTests {
         for on in [false, true] {
             let rig = try ExportRig(); defer { rig.cleanup() }
             try await rig.export(query: "locale=en&anonymise=\(on)")
-            await rig.until { rig.saved != nil }
+            // The file exists before its bytes land: wait for what the test reads.
+            await rig.until { !(rig.saved ?? "").isEmpty }
 
             #expect(rig.panels == 1)
             #expect(rig.offered.first?.message
@@ -361,7 +362,7 @@ struct ExportSaveFlowTests {
         let rig = try ExportRig(); defer { rig.cleanup() }
         rig.serve.saysWhatItApplied = false
         try await rig.export(query: "locale=en&anonymise=true")
-        await rig.until { rig.saved != nil }
+        await rig.until { !(rig.saved ?? "").isEmpty }
         #expect(rig.panels == 1)
         #expect(rig.offered.first?.message.isEmpty ?? false,
                 "the panel vouched for a file that didn't say")

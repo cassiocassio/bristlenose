@@ -3135,9 +3135,17 @@ def delete_session(
         # The database wouldn't open, and nothing moved: the delete opens it first.
         _say(MessageKind.ERROR, str(exc))
         raise typer.Exit(2) from None
-    except sd.DeletionRefusedError:
-        _say(MessageKind.ERROR, "The session's files changed while you were asked. "
-             "Nothing was deleted.")
+    except sd.DeletionRefusedError as exc:
+        # The delete looks again under the study's lock, so a refusal here can be any of
+        # them, not only a folder that changed (found by review, 19 Dec 2026).
+        if exc.code == sd.REFUSE_CHANGED:
+            _say(MessageKind.ERROR, "The session's files changed while you were asked. "
+                 "Nothing was deleted.")
+        elif exc.code == sd.REFUSE_RUNNING:
+            _say(MessageKind.ERROR, "An analysis is running on this study. "
+                 "Delete the session once it has finished.")
+        else:
+            _say(MessageKind.ERROR, "Bristlenose can't delete the session now. Try again shortly.")
         raise typer.Exit(1) from None
     except sd.DeletionFailedError as exc:
         if exc.stranded:

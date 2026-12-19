@@ -21,6 +21,7 @@ from bristlenose import session_deletion as sd
 from tests.test_session_deletion import (
     CANARY,
     _build_study,
+    _cli,
     _client,
     _db,
     _fake_trash,
@@ -1178,6 +1179,23 @@ def test_t7_a_contended_delete_names_what_holds_the_study(study) -> None:
     finally:
         child.kill()
     assert (project / "beta.vtt").exists()
+
+
+@pytest.mark.parametrize(("code", "sentence"), [
+    (sd.REFUSE_RUNNING, "An analysis is running on this study."),
+    (sd.REFUSE_CHANGED, "The session's files changed while you were asked."),
+    (sd.REFUSE_DELETING, "Bristlenose can't delete the session now."),
+])
+def test_t8_the_cli_says_why_a_delete_refused_late(study, monkeypatch, code, sentence) -> None:
+    project, sid_of, _ = study
+
+    def refused(*a, **k):
+        raise sd.DeletionRefusedError(code)
+
+    monkeypatch.setattr(sd, "delete", refused)
+    r = _cli(["delete-session", str(project), sid_of["beta.vtt"], "--yes"])
+    assert r.exit_code == 1
+    assert sentence in " ".join(r.output.split()), r.output
 
 
 def test_t9_the_lock_file_stays_one_file_across_holds(study) -> None:

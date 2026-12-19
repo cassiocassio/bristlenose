@@ -613,6 +613,22 @@ class TestExtractionWritesSubtitles:
         assert clips_export._jobs[1]["status"] == "failed"
         assert cut == [], "a clip was cut into a folder that could not be listed"
 
+    def test_a_failed_cut_leaves_the_file_at_its_name_as_it_was(self, tmp_path: Path) -> None:
+        """A name given out as free does not prove the file there is ours (an
+        unlistable folder, a concurrent export): a failed cut deletes nothing
+        (Codex review of 32d44dcfe)."""
+        def fake_extract(self, source, output, start, end, subtitles=None, subtitle_language="und"):  # type: ignore[no-untyped-def]
+            output.write_bytes(b"sentinel")
+            return
+
+        clips_export._jobs[1] = {"status": "running", "progress": 0, "total": 1}
+        with patch.object(clips_export.FFmpegBackend, "extract_clip", fake_extract):
+            asyncio.run(clips_export._run_clip_extraction(
+                1, [_spec(tmp_path / "src.mp4")], tmp_path, 1, False, False, {},
+            ))
+        left = tmp_path / "p1 00m10 i found the dashboard.mp4"
+        assert left.read_bytes() == b"sentinel"
+
     def test_temp_srt_never_lands_in_the_clips_folder(self, tmp_path: Path) -> None:
         seen: list[Path] = []
 

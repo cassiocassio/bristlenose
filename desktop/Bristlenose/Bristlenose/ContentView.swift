@@ -1136,8 +1136,8 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .bristlenoseAnonymiseChanged)) { note in
             // The Anonymise preference changed (any writer): this window's
             // report updates its switch and line at once. Only a live report:
-            // one that loads later reads the value from its serve, which the
-            // app has already been told.
+            // one that loads later is told when it says `ready`
+            // (`BridgeHandler.handleMessage`).
             guard bridgeHandler.canDispatch,
                   let on = note.userInfo?["anonymise"] as? Bool else { return }
             bridgeHandler.menuAction("preferencesChanged", payload: ["anonymise": on])

@@ -217,6 +217,12 @@ setting rather than the file, so the line and the file could disagree.
   set. Rule G (an ack keyed on the serve's instance and the current revision,
   which lets On reopen once confirmed) is next; until it lands, a researcher with
   Anonymise on has no agent access to a shared study.
+- _Also replaced the same day (C2):_ an embedded report no longer reads Anonymise
+  from its serve, which can lag the app by one push: a focus re-read could hand back
+  an Off the serve still held after the app moved to On. The app tells each report
+  its value when the report says `ready` (the same `preferencesChanged` action a
+  change sends), and the page withholds names until then. In a browser the
+  preferences file is the authority, and only the latest-started read may apply.
 
 **Open for the owner.**
 - The exposed-serve eager restart and the restart-before-exposure (`ServeEnvStaleness`,

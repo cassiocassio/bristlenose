@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 @testable import Bristlenose
 
 /// The one Anonymise preference on the Mac (docs/design-user-preferences.md
@@ -124,6 +125,37 @@ struct AnonymisePreferenceTests {
         #expect(pushed.revisions.count == 3)
         #expect(pushed.revisions == pushed.revisions.sorted() && Set(pushed.revisions).count == 3,
                 "revisions did not rise: \(pushed.revisions)")
+    }
+
+    // MARK: - A report hears the app's value when it says ready (C2)
+
+    /// The page never reads Anonymise from its serve; the app tells it on `ready`,
+    /// through the same `preferencesChanged` action a change sends.
+    @Test(arguments: [true, false])
+    func aReportIsToldTheAppsValueWhenItSaysReady(on: Bool) async throws {
+        let suite = "AnonymiseReady.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(on, forKey: AnonymisePreference.key)
+        let bridge = BridgeHandler()
+        let webView = WKWebView()
+        bridge.webView = webView
+        webView.loadHTMLString("""
+            <script>window.__got = [];
+            window.__bristlenose = { menuAction(a, p) { window.__got.push([a, p]); } };</script>
+            """, baseURL: URL(string: "http://127.0.0.1:1/report/"))
+        for _ in 0..<500 where webView.isLoading { try? await Task.sleep(for: .milliseconds(10)) }
+        bridge.handleMessage(["type": "ready"], defaults: defaults)
+        var sent: Bool?
+        for _ in 0..<500 {
+            let got = try await webView.callAsyncJavaScript(
+                "const hit = window.__got.find(([a]) => a === 'preferencesChanged');"
+                + " return hit ? hit[1].anonymise : null;",
+                arguments: [:], in: nil, contentWorld: .page) as? Bool
+            if let got { sent = got; break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(sent == on, "ready did not tell the report the app's Anonymise")
     }
 
     // MARK: - While On, no pushed-to serve is open to agents (M1)

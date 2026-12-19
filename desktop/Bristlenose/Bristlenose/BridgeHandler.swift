@@ -1400,6 +1400,12 @@ final class BridgeHandler: ObservableObject {
             }
             syncAnalysisAnimation()
             syncLocale()
+            // The page never reads Anonymise from its serve, which can lag the
+            // app by one push (Codex review of 6e3f88e74, finding 2): it hears the
+            // app's value here, and withholds names until it does. Same flush
+            // ordering as the lens replay above: the page's action listener is in.
+            menuAction("preferencesChanged",
+                       payload: ["anonymise": AnonymisePreference.isOn(defaults)])
             lastToolbarInset = nil
             syncToolbarInset()
             syncProjectsColumnFolded()

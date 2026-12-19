@@ -5,6 +5,7 @@ import {
   applyHostAnonymise,
   getAnonymise,
   loadAnonymise,
+  watchAnonymise,
   setAnonymise,
   subscribe,
 } from "./AnonymiseStore";
@@ -116,6 +117,47 @@ describe("AnonymiseStore", () => {
     applyHostAnonymise(true);
     refuse({ ok: false, json: async () => ({ detail: "no" }) });
     await writing;
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("in the Mac app, never reads the serve, and withholds names until the app says", async () => {
+    w.__BRISTLENOSE_EMBEDDED__ = true;
+    const fetchMock = respond({ anonymise: false, hosted: true });
+    vi.stubGlobal("fetch", fetchMock);
+    const stop = watchAnonymise();
+    await loadAnonymise();
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await Promise.resolve();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getAnonymise()).toBe(true);
+    applyHostAnonymise(false);
+    expect(getAnonymise()).toBe(false);
+    stop();
+  });
+
+  it("in the Mac app, a focus after the app's On reads nothing that could undo it", async () => {
+    w.__BRISTLENOSE_EMBEDDED__ = true;
+    const fetchMock = respond({ anonymise: false, hosted: true });
+    vi.stubGlobal("fetch", fetchMock);
+    const stop = watchAnonymise();
+    applyHostAnonymise(true);
+    window.dispatchEvent(new Event("focus"));
+    await Promise.resolve();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getAnonymise()).toBe(true);
+    stop();
+  });
+
+  it("in a browser, two reads answered out of order leave the later one's value", async () => {
+    const answers: Array<(v: unknown) => void> = [];
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((r) => { answers.push(r); })));
+    const older = loadAnonymise();
+    const newer = loadAnonymise();
+    answers[1]({ ok: true, json: async () => ({ anonymise: true, hosted: false }) });
+    await newer;
+    answers[0]({ ok: true, json: async () => ({ anonymise: false, hosted: false }) });
+    await older;
     expect(getAnonymise()).toBe(true);
   });
 

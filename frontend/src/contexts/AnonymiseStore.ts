@@ -42,6 +42,11 @@ let known = false;
  * arrived while it was out, so a slow GET cannot undo a push that overtook it.
  */
 let epoch = 0;
+/**
+ * Numbers every read of the serve. Only the latest read started may apply, so two
+ * reads answered out of order can't leave the older one's value standing.
+ */
+let reads = 0;
 
 const listeners = new Set<() => void>();
 
@@ -98,19 +103,31 @@ export function anonymiseStatusLine(t: TFunction, on: boolean = getAnonymise()):
   return on ? t("export.namesRemoved") : t("export.namesIncluded");
 }
 
-/** Read the value the serve resolves now. A failed read keeps what we had. */
+/**
+ * Read the value the serve resolves now. A failed read keeps what we had.
+ *
+ * In the Mac app the app is the only authority, and the serve can lag it by one
+ * push: a read could hand back the Off the serve still held while the app had
+ * moved to On (Codex review of 6e3f88e74, finding 2). So an embedded page never
+ * reads the serve; it hears the app's value when it says `ready`, and withholds
+ * names until then.
+ */
 export async function loadAnonymise(): Promise<void> {
   const exported = getExportData();
   if (exported) {
     apply(Boolean((exported as { anonymised?: boolean }).anonymised));
     return;
   }
+  if (isEmbedded()) return;
   const asked = epoch;
+  const mine = ++reads;
   try {
     const resp = await fetch("/api/preferences", { headers: authHeaders() });
     if (!resp.ok) return;
     const body = (await resp.json()) as { anonymise?: unknown };
-    if (typeof body.anonymise === "boolean" && epoch === asked) apply(body.anonymise);
+    if (typeof body.anonymise === "boolean" && epoch === asked && mine === reads) {
+      apply(body.anonymise);
+    }
   } catch {
     // Offline or the serve is restarting: the next read or push corrects it.
   }
@@ -168,7 +185,8 @@ export async function setAnonymise(next: boolean): Promise<boolean> {
 
 /** Re-read when the page comes back into view: another study's tab may have changed it. */
 export function watchAnonymise(): () => void {
-  if (typeof document === "undefined" || getExportData()) return () => {};
+  // Embedded, the app tells the page; there is nothing to re-read (see `loadAnonymise`).
+  if (typeof document === "undefined" || getExportData() || isEmbedded()) return () => {};
   const onVisible = () => {
     if (document.visibilityState === "visible") void loadAnonymise();
   };
@@ -185,5 +203,6 @@ export function _resetAnonymiseForTests(): void {
   anonymise = false;
   known = false;
   epoch = 0;
+  reads = 0;
   listeners.clear();
 }

@@ -356,6 +356,10 @@ fails without it and a mutation that proves the test.
   owner's.
 - **A link counts as present whether or not its target is there** (`_present`, `82f1130a8`):
   every move and look back uses it, so a link recovery put back is not read as lost.
+- **Recovery bins a recorded file only while it is still that file**: each entry records its
+  identity (size, modification time, inode, whether a folder) and whether it is under the
+  study's folder, which recovery then finds it under as it is now. Something saved over a
+  recorded path is left in place; a journal whose entries lack a path or identity is kept.
 - **Recovery writes the journal only over the one it read** (`37b2ddce9`), as the removal
   already did. This narrows a race and does not exclude one: without `flock`, recovery is best
   effort (the fail-open ruling).
@@ -382,11 +386,19 @@ fails without it and a mutation that proves the test.
   - A journal written by a build before `28032258f` against a crashed Re-analyse's partial
     output is finished by recovery before the set-aside check runs. No released build wrote
     one.
-  - **Renumbering in a study with no `sessions.json`** (probed 19 Dec, not yet confirmed by a
-    full run): the delete's registry purge creates the registry holding only the deleted
-    session's tombstone, so the next run numbers the survivors after it (`s1`, `s3` become
-    `s3`, `s4`), and the first survivor takes the old number of another. Seeding the registry
-    with the current numbering before the tombstone would close it.
+  - Without `flock`, two recoveries can abandon moved files with no journal (review, 19 Dec
+    2026; best effort by the fail-open ruling). The schedule, as the review gave it: A's
+    restore fails transiently, so A takes the forward path. B restores successfully and
+    passes `_unlink_if()`'s comparison, but pauses before unlinking. A writes `forward` and
+    bins the restored file. B resumes and unlinks A's journal. A's second comparison fails, so
+    A returns without purging. The file is binned, the session remains, and no journal
+    survives.
+  - An undo still moves a file back to the path recorded at the delete, so a delete made
+    through a link to the study since removed puts it back under the old path, not the
+    study as it is now. Forward recovery finds files under the current study.
+  - ~~Renumbering in a study with no `sessions.json`~~: fixed in `670080d3d`. The delete
+    records the study's numbering before it moves anything, if it agrees with the database,
+    and refuses otherwise; a recovery with no registry keeps its journal.
 
 ## Related: the parked in-app Bin
 

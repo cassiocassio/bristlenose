@@ -151,6 +151,7 @@ HANDOFF.md
 .claude/setup-incomplete
 .claude/last-end-session.json
 .claude/last-review.json
+.claude/last-ready-for-release.json
 
 # End-session Durable-artefact audit telemetry (per-worktree, gitignored)
 .claude/audit-log.jsonl

@@ -3,7 +3,7 @@
  * layout, 27 Nov 2026), and the pop-up still decides the locale the export bakes.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ExportDialog } from "../ExportDialog";
 import i18n from "../../i18n";
 import { _resetAnonymiseForTests, applyHostAnonymise } from "../../contexts/AnonymiseStore";
@@ -61,5 +61,18 @@ describe("ExportDialog", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: i18n.t("buttons.export") }));
     expect(new URL(hrefs[0], "http://x").searchParams.get("anonymise")).toBe("false");
+  });
+
+  // A switch moved while the dialog was open (another window, Settings): the
+  // footnote follows it, and so must the request (Codex review of 6e3f88e74, finding 1).
+  it("sends the new value when the switch moves while the dialog is open", () => {
+    applyHostAnonymise(false);
+    render(<ExportDialog open onClose={vi.fn()} />);
+    act(() => applyHostAnonymise(true));
+    expect(screen.getByTestId("bn-export-anonymise-line").textContent).toBe(
+      i18n.t("export.namesRemoved"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("buttons.export") }));
+    expect(new URL(hrefs[0], "http://x").searchParams.get("anonymise")).toBe("true");
   });
 });

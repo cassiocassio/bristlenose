@@ -66,7 +66,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     a.click();
     document.body.removeChild(a);
     onClose();
-  }, [exportLocale, onClose, projectId]);
+  }, [anonymise, exportLocale, onClose, projectId]);
 
   if (isExportMode()) return null;
 

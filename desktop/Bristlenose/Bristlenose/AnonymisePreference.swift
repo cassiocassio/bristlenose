@@ -22,7 +22,6 @@ enum AnonymisePreference {
 
     /// The one app-level observer (`beginObserving`). Held for the process.
     @MainActor private static var observation: NSKeyValueObservation?
-    @MainActor private static var lastSeen: Bool?
 
     /// Call `onChange` on the main actor each time the stored value CHANGES, from
     /// any writer (the popover, Settings, the bridge). Writes of the same value
@@ -33,12 +32,22 @@ enum AnonymisePreference {
     static func beginObserving(_ defaults: UserDefaults = .standard,
                                onChange: @escaping @MainActor (Bool) -> Void) {
         guard observation == nil else { return }
-        lastSeen = isOn(defaults)
-        observation = defaults.observe(\.mcpAnonymise, options: [.new]) { _, _ in
+        observation = observe(defaults, onChange: onChange)
+    }
+
+    /// The observer `beginObserving` holds, made fresh: a test drives the app's own
+    /// change handling against its own defaults suite, which the process-wide one
+    /// (already holding `.standard` in the test host) cannot.
+    @MainActor
+    static func observe(_ defaults: UserDefaults,
+                        onChange: @escaping @MainActor (Bool) -> Void) -> NSKeyValueObservation {
+        final class Seen: @unchecked Sendable { var value: Bool; init(_ v: Bool) { value = v } }
+        let seen = Seen(isOn(defaults))
+        return defaults.observe(\.mcpAnonymise, options: [.new]) { _, _ in
             Task { @MainActor in
                 let now = isOn(defaults)
-                guard now != lastSeen else { return }
-                lastSeen = now
+                guard now != seen.value else { return }
+                seen.value = now
                 onChange(now)
             }
         }

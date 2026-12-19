@@ -208,9 +208,15 @@ setting rather than the file, so the line and the file could disagree.
   header, and a download without it gets no line.
 - Every Mac push carries a `revision` from one app-wide counter; a hosted serve
   answers an older one with 409 and keeps what it has.
-- A shared study's agent gate opens only once its serve has taken the value the app
-  holds now (`ServeFleet.hasTakenAnonymise`, keyed on the serve's port); the answer
-  starts a sync, and a late answer for an old value counts for nothing.
+- _Replaced the same day (M1, after the review of 6e3f88e74):_ an ack keyed on the
+  port and a Boolean let a late or failed answer, or a restarted serve, reopen the
+  gate while the serve still held Off. Now, while the app is On, no serve it pushes
+  to is open to agents at all (`ServeFleet.anonymiseAllowsExposure`), shut in the
+  same main-actor turn as the change (`anonymiseChanged`, the observer's whole
+  body); Off opens it without waiting. The register and the badge read the same
+  set. Rule G (an ack keyed on the serve's instance and the current revision,
+  which lets On reopen once confirmed) is next; until it lands, a researcher with
+  Anonymise on has no agent access to a shared study.
 
 **Open for the owner.**
 - The exposed-serve eager restart and the restart-before-exposure (`ServeEnvStaleness`,

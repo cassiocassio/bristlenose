@@ -126,105 +126,109 @@ struct AnonymisePreferenceTests {
                 "revisions did not rise: \(pushed.revisions)")
     }
 
-    // MARK: - The agent gate waits for the serve to take the value
+    // MARK: - While On, no pushed-to serve is open to agents (M1)
 
     private final class Gate { var calls: [Bool] = [] }
 
-    /// A shared study whose serve is pushed to (as every bundled serve is).
-    private static func gatedFleet(on: Box) -> (ServeFleet, Pushed, Gate, URL) {
-        let (fleet, pushed, dir) = Self.fleet(on: true)
-        fleet.anonymiseValue = { on.value }
+    /// A shared, shown study whose serve is pushed to (as every bundled serve is),
+    /// driven by the app's own observer on its own defaults suite.
+    private struct GateRig {
+        let fleet: ServeFleet
+        let pushed: Pushed
+        let gate: Gate
+        let defaults: UserDefaults
+        let suite: String
+        let observation: NSKeyValueObservation
+        let dir: URL
+        func set(_ on: Bool) { defaults.set(on, forKey: AnonymisePreference.key) }
+        func cleanup() {
+            observation.invalidate()
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: dir)
+        }
+    }
+
+    private static func gateRig(on: Bool) throws -> GateRig {
+        let suite = "AnonymiseGate.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.set(on, forKey: AnonymisePreference.key)
+        let (fleet, pushed, dir) = Self.fleet(on: on)
+        fleet.anonymiseValue = { AnonymisePreference.isOn(defaults) }
         fleet.awaitsAnonymiseAck = { _ in true }
         fleet.agentAccessByID = { $0 == Self.running }
+        fleet.shownProjectsForSync = { [Self.running] }
         let gate = Gate()
         fleet.applyAgentScope = { [weak fleet] manager, readable in
             if fleet?.managers[Self.running] === manager { gate.calls.append(readable) }
         }
-        return (fleet, pushed, gate, dir)
+        // As BristlenoseApp wires it: the observer's whole body is `anonymiseChanged`.
+        let observation = AnonymisePreference.observe(defaults) { [weak fleet] in
+            fleet?.anonymiseChanged($0)
+        }
+        return GateRig(fleet: fleet, pushed: pushed, gate: gate, defaults: defaults,
+                       suite: suite, observation: observation, dir: dir)
     }
 
-    private final class Box { var value: Bool; init(_ v: Bool) { value = v } }
-
-    /// Let the main-actor hop in `pushAnonymise`'s answer run.
+    /// Let the observer's main-actor hop run.
     private static func settle() async {
         for _ in 0..<20 { await Task.yield() }
         try? await Task.sleep(for: .milliseconds(20))
     }
 
-    /// A serve opens to agents only once it has said it holds the value the app
-    /// holds; until then an agent could be answered with the old one.
-    @Test func theGateOpensOnlyAfterTheServeTakesTheValue() async {
-        let on = Box(true)
-        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(gate.calls.last == false, "the gate opened before the serve took the value")
-        let pushes = pushed.calls.count
-        pushed.answers.last?(true)
+    /// Switching On shuts an open gate at once, before any serve has answered
+    /// (Codex review of 6e3f88e74, finding 3: the observer only pushed).
+    @Test func switchingOnShutsAnOpenGateBeforeAnyAnswer() async throws {
+        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == true, "precondition: open under Off")
+        let answersBefore = rig.pushed.answers.count
+        rig.set(true)
         await Self.settle()
-        // The answer syncs at once (it pushes again as every sync does), rather
-        // than waiting for the next poll. That sync reads the real window roster,
-        // so the gate is read from one with this window shown.
-        #expect(pushed.calls.count > pushes, "the serve's answer did not start a sync")
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(gate.calls.last == true, "the serve's answer did not open the gate")
+        #expect(rig.gate.calls.last == false, "the gate stayed open after switching On")
+        #expect(rig.pushed.calls.last?.1 == true, "the change did not push On")
+        #expect(rig.pushed.answers.count > answersBefore)
+        #expect(!rig.fleet.readableProjects.contains(Self.running),
+                "the register still says the study is open to agents")
     }
 
-    /// A refused or failed push leaves the gate shut.
-    @Test func aRefusedPushKeepsTheGateShut() async {
-        let on = Box(true)
-        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        fleet.syncHandshake(shown: [Self.running])
-        pushed.answers.last?(false)
+    /// No answer reopens it while On: a failure, a late On, a restart on the same
+    /// port (findings 3–5).
+    @Test func nothingReopensTheGateWhileOn() async throws {
+        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
+        rig.fleet.syncHandshake()
+        rig.set(true)
         await Self.settle()
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(!gate.calls.contains(true))
+        rig.pushed.answers.last?(false)          // the On push failed
+        await Self.settle()
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == false, "a failed push reopened the gate")
+        rig.pushed.answers.first?(true)          // a late answer to an old push
+        await Self.settle()
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == false, "a late answer reopened the gate")
+        let m = rig.fleet.managers[Self.running]!
+        m.instance.state = .running(port: 5000)  // a restarted serve on the same port
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == false, "a restart on the same port reopened the gate")
     }
 
-    /// The switch moved: the gate shuts until the serve takes the new value, and
-    /// a late answer to the old push opens nothing.
-    @Test func aChangeShutsTheGateUntilTheNewValueIsTaken() async {
-        let on = Box(true)
-        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        fleet.syncHandshake(shown: [Self.running])
-        pushed.answers.last?(true)
+    /// Off opens it again, without waiting for any answer: a serve still on On
+    /// only withholds names.
+    @Test func switchingOffOpensTheGateAgain() async throws {
+        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == false, "precondition: shut under On")
+        rig.set(false)
         await Self.settle()
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(gate.calls.last == true, "precondition: the gate is open")
-
-        on.value = false
-        let before = pushed.answers.count
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(gate.calls.last == false, "the gate stayed open on the old value")
-        // The answer to the On push, arriving late, must not count.
-        pushed.answers[before - 1](true)
-        await Self.settle()
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(gate.calls.last == false, "a late answer for the old value opened the gate")
-        pushed.answers.last?(true)
-        await Self.settle()
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(gate.calls.last == true)
+        #expect(rig.gate.calls.last == true, "switching Off did not reopen the gate")
     }
 
-    /// The new value's answer comes first and the old one's after it: the late
-    /// answer must not take the place of the current one and shut the gate.
-    @Test func aLateAnswerForTheOldValueKeepsTheNewOne() async {
-        let on = Box(true)
-        let (fleet, pushed, gate, dir) = Self.gatedFleet(on: on)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        fleet.syncHandshake(shown: [Self.running])
-        let old = pushed.answers.last
-        on.value = false
-        fleet.syncHandshake(shown: [Self.running])
-        pushed.answers.last?(true)
-        await Self.settle()
-        old?(true)
-        await Self.settle()
-        fleet.syncHandshake(shown: [Self.running])
-        #expect(gate.calls.last == true, "a late answer for the old value shut the gate")
+    /// An External Server is never pushed to, so Anonymise never shuts its gate.
+    @Test func anExternalServerIsNotHeldByAnonymise() async throws {
+        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
+        rig.fleet.awaitsAnonymiseAck = { _ in false }
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == true)
     }
 
     /// The change itself, without waiting for a sync.

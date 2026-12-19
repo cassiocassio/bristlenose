@@ -368,14 +368,12 @@ struct BristlenoseApp: App {
                         }
                     }
                     // Anonymise is pushed, never restarted for: on a change from
-                    // any writer (popover, Settings, a report's own switch), PUT
-                    // it to every running serve and tell every window's report.
+                    // any writer (popover, Settings, a report's own switch), resync
+                    // the agent gate, PUT it to every running serve and tell every
+                    // window's report (`ServeFleet.anonymiseChanged`).
                     // Once per process (`beginObserving` ignores a second call).
                     AnonymisePreference.beginObserving { on in
-                        serveFleet.pushAnonymise()
-                        NotificationCenter.default.post(
-                            name: .bristlenoseAnonymiseChanged, object: nil,
-                            userInfo: ["anonymise": on])
+                        serveFleet.anonymiseChanged(on)
                     }
                     pipelineRunner.setProjectIndex(projectIndex)
                     if pipelineRunner.subscriptionGate == nil {

@@ -516,60 +516,52 @@ final class ServeFleet: ObservableObject {
         $0.setAnonymise($1, revision: $2, done: $3)
     }
     var anonymiseValue: () -> Bool = { AnonymisePreference.isOn() }
-    /// Whether a serve's agent gate waits for it to take the value. Every serve
-    /// the app pushes to does; an external server is never pushed to.
+    /// Which projects have a window shown, for a sync with no override. A test
+    /// supplies its own rather than the app's window roster.
+    var shownProjectsForSync: () -> Set<UUID> = { WindowRoster.shared.shownProjects }
+    /// Whether a serve's agent gate waits on Anonymise: every serve the app pushes
+    /// to. An External Server is never pushed to, so it is exempt.
     var awaitsAnonymiseAck: (ServeManager) -> Bool = { $0.preferencesURL != nil }
 
     /// The number of the last push. Two PUTs can arrive out of order, so each
     /// carries a higher number than the one before and a serve refuses an older
     /// one: a late Off can't undo an On it already took (Codex review, 19 Dec 2026).
     private var anonymiseRevision = 0
-    /// What each serve, at the port it was on, last took. The agent gate opens
-    /// only on a serve that has taken the value the app holds now, so a serve
-    /// that booted while the switch moved can't answer an agent with the old one.
-    private var anonymiseTaken: [UUID: (port: Int, on: Bool)] = [:]
 
-    /// Whether this serve's agent gate may open: it has taken the value the app
-    /// holds now, at the port it is on now (a restart is a new serve).
-    func hasTakenAnonymise(_ id: UUID) -> Bool {
-        guard let manager = managers[id] else { return false }
-        guard awaitsAnonymiseAck(manager) else { return true }
-        guard let port = manager.runningPort, let taken = anonymiseTaken[id] else { return false }
-        return taken.port == port && taken.on == anonymiseValue()
+    /// Whether Anonymise lets this serve's agent gate open. While the app is On, a
+    /// serve it pushes to stays shut to agents: nothing yet proves the serve holds
+    /// On rather than an Off it took earlier, and a push can be held or fail
+    /// (Codex review of 6e3f88e74, 19 Dec 2026, findings 3–5). Off never waits: a
+    /// serve still on On only withholds names.
+    func anonymiseAllowsExposure(_ id: UUID) -> Bool {
+        guard let manager = managers[id], awaitsAnonymiseAck(manager) else { return true }
+        return !anonymiseValue()
     }
 
-    /// Push the Anonymise preference to every running serve. Called when the
-    /// preference changes (the app-level observer) and on every sync, as the
-    /// agent-scope gate is sent: a sync follows each serve reaching `.running`
-    /// (its first health read), so a serve that was down or booting when the
-    /// researcher changed it, and a failed push, are put right within one poll.
+    /// The app-level observer's whole body: the switch moved. The gate is resynced
+    /// in this same main-actor turn, so it shuts before any push is answered, and
+    /// the sync pushes the new value to every running serve.
+    func anonymiseChanged(_ on: Bool) {
+        syncHandshake()
+        NotificationCenter.default.post(
+            name: .bristlenoseAnonymiseChanged, object: nil, userInfo: ["anonymise": on])
+    }
+
+    /// Push the Anonymise preference to every running serve. Called on every sync,
+    /// as the agent-scope gate is sent: a sync follows each serve reaching
+    /// `.running` (its first health read), so a serve that was down or booting when
+    /// the researcher changed it, and a failed push, are put right within one poll.
     /// Never a restart: the serve resolves the pushed value at each export and
     /// agent call (docs/design-user-preferences.md slice 3).
     func pushAnonymise() {
         let on = anonymiseValue()
         anonymiseRevision += 1
         let revision = anonymiseRevision
-        for (id, manager) in managers {
-            guard let port = manager.runningPort else { continue }
-            applyAnonymise(manager, on, revision) { [weak self] taken in
-                Task { @MainActor in self?.recordAnonymise(id: id, port: port, on: on, taken: taken) }
-            }
+        for manager in managers.values where manager.runningPort != nil {
+            // The answer is logged by the manager; the gate does not wait on it
+            // while On (see `anonymiseAllowsExposure`).
+            applyAnonymise(manager, on, revision) { _ in }
         }
-    }
-
-    /// A serve answered a push. A serve that newly took the current value has its
-    /// gate opened by a sync now, not at the next poll; one that refused or
-    /// failed has it shut by the same sync.
-    func recordAnonymise(id: UUID, port: Int, on: Bool, taken: Bool) {
-        let before = hasTakenAnonymise(id)
-        if taken {
-            // A push for a value the app no longer holds proves nothing now.
-            guard on == anonymiseValue() else { return }
-            anonymiseTaken[id] = (port, on)
-        } else if anonymiseTaken[id]?.port == port {
-            anonymiseTaken[id] = nil
-        }
-        if hasTakenAnonymise(id) != before { syncHandshake() }
     }
 
     /// How the sidebar's name reaches a serve. A test records the calls rather
@@ -590,7 +582,7 @@ final class ServeFleet: ObservableObject {
     /// derivation is cheap and cannot drift, which a designated slot could and
     /// did (five different answers across five consecutive tool calls, 20 Aug).
     func syncHandshake(shown shownOverride: Set<UUID>? = nil) {
-        let shown = shownOverride ?? WindowRoster.shared.shownProjects
+        let shown = shownOverride ?? shownProjectsForSync()
         var candidates: [UUID: HandshakeExposure.Candidate] = [:]
         for (id, manager) in managers {
             guard let path = manager.currentProjectPath else { continue }
@@ -674,15 +666,12 @@ final class ServeFleet: ObservableObject {
         // when the sidecar is reaped 90 s later — and safe against an agent
         // holding a cached port and bearer, not only against a proxy that
         // politely re-reads the file.
-        let readable = inScope
-        // Anonymise first, then the gate: a serve opens to agents only once it
-        // has taken the value the app holds now (`hasTakenAnonymise`). Its answer
-        // arrives after this pass, and a sync follows it (`recordAnonymise`).
+        // A serve Anonymise keeps shut is left out of the readable set too, so the
+        // register and the badge say what the gate does.
+        let readable = inScope.filter { anonymiseAllowsExposure($0) }
         pushAnonymise()
         for (id, manager) in managers {
-            applyAgentScope(
-                manager,
-                readable.contains(id) && !restarting.contains(id) && hasTakenAnonymise(id))
+            applyAgentScope(manager, readable.contains(id) && !restarting.contains(id))
         }
         // Published so Settings ▸ MCP Agents can print the gate set itself
         // rather than computing a second opinion of it. "Open to agents: N"

@@ -557,6 +557,10 @@ struct SidebarFitRig {
         #expect(rig.inAgreement, "SwiftUI and AppKit disagree after an AppKit toggle")
         await rig.appKitToggle()
         await rig.appKitToggle()
+        // A hide then a show, each on the fixed settle: on a slow guest the show's
+        // animation is still running when the settle ends, so judge the toggles at
+        // rest, as s07 and s08 do (guest matrix on 476f470b3, 19 Dec 2026).
+        await rig.untilAtRest(collapsed: false)
         rig.dump("s05c toggled twice more")
         #expect(rig.appKitCollapsed == false)
         #expect(rig.inAgreement)

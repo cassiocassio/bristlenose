@@ -116,9 +116,15 @@ private final class FakeServe: @unchecked Sendable {
         if hold(url), !released {
             held.append(answer)
         } else if holdBody(url), !released {
-            connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+            // The head and the body's first bytes go at once: macOS 15's WebKit
+            // asks for a destination only once some of the body has arrived
+            // (aPressDroppedAfterThePanelLetsGoAtOnce, failing 3 of 3 in a 15.7.3
+            // guest, 19 Dec 2026), so a head alone never reaches the save panel.
+            let bytes = Array(body.utf8), split = bytes.count / 2
+            connection.send(content: Data(head.utf8) + Data(bytes[..<split]),
+                            completion: .contentProcessed { _ in })
             held.append {
-                connection.send(content: Data(body.utf8),
+                connection.send(content: Data(bytes[split...]),
                                 completion: .contentProcessed { _ in connection.cancel() })
             }
         } else {

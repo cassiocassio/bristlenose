@@ -791,7 +791,7 @@ _18 Dec 2026 (owner: "leave those web (for the moment)")._
 
 **A dialog Bristlenose raises in the Mac app is a SwiftUI sheet when it can be, and the page
 asks for it through the bridge.** The Re-analyse confirmation (`ReAnalyseConfirmSheet.swift`) is the
-sibling, and Delete Session is planned the same way (`docs/design-delete-session.md` §Surfaces):
+sibling, and Delete Session is built the same way (18 Dec 2026) (`docs/design-delete-session.md` §Surfaces):
 native sheets get SF Symbols, the system's buttons and keyboard handling for free. The report's
 right-click menu is already native (`ReportContextMenu.swift`), and so are Export Report, Send to
 Miro, Send to FigJam and Send Feedback (`MiroSheet`, `FigJamSheet`, `FeedbackSheet`, opened from

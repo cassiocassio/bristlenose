@@ -146,9 +146,13 @@ This is exactly the researcher's workflow: "I thought the main finding was frust
 
 ---
 
-## Future: delete session from UI
+## Delete session from UI: shipped on a different design
 
-> **Aspirational — not shipped as of 2026-06-21.** No `POST /api/projects/{id}/rerun` route exists in `bristlenose/server/`; the delete-and-rerun flow below is design exploration, not shipped behaviour.
+> **Superseded by `docs/design-delete-session.md` as of 18 Dec 2026.** Delete Session shipped
+> without a re-run: the session's files go to the Trash (or a "Deleted by Bristlenose" folder),
+> and its outputs and rows are purged in place, with no model call. There is no
+> `.bristlenose-ignore` file and no `/rerun` route. The exploration below is kept as the prior
+> thinking. (Was: "Aspirational — not shipped as of 2026-06-21".)
 
 ### The idea
 
@@ -178,7 +182,7 @@ This is a full pipeline re-run, which takes minutes. The UI needs to show progre
 
 ## Related: re-run pipeline from serve mode
 
-Both "delete session" and "add new recording" require re-running the pipeline from within serve mode. Today, the pipeline runs from the CLI only. A future API endpoint could trigger a background pipeline run:
+"Add new recording" requires re-running the pipeline (delete session no longer does: see above) from within serve mode. Today, the pipeline runs from the CLI only. A future API endpoint could trigger a background pipeline run:
 
 ```
 POST /api/projects/{id}/rerun

@@ -1,8 +1,20 @@
+---
+status: current
+last-trued: 2026-12-19
+trued-against: HEAD@main on 2026-12-19
+---
+
 # Delete Session
 
-**Status:** plan, 17 Dec 2026. Not built. UX gated on the mockup
-(`docs/mockups/missing-recordings-keep-sessions.html` §3) and the owner's approval.
-Parent: plan step 3a in `docs/design-schema-evolution.md`.
+**Status:** built 18 Dec 2026 (`87c404761`, "one session leaves the study, its files go to the
+trash"), on the CLI, the serve, the browser and the Mac. Cross-process exclusion and recovery
+were rebuilt on 19 Dec: §"Concurrency and recovery (19 Dec 2026)". The UX shipped is the
+mockup's (`docs/mockups/missing-recordings-keep-sessions.html` §3), owner-approved; R2 and R3
+were not built (§"Build plan"). Parent: plan step 3a in `docs/design-schema-evolution.md`.
+
+> **Trued 19 Dec 2026.** The status line said "plan, not built" after the build; the
+> concurrency rows below said "no lock in v1" after one shipped. "The operation" is the
+> pre-build plan: where it departs from what shipped, §"Build plan" is the record.
 
 ## Why
 
@@ -59,7 +71,7 @@ The rest:
 | Durable intent | the run's `removed_by_run_at` stamp | an operation journal table | **A small `session_deletions` table**, one migration | 3a retires the stamp's authority; a borrowed stamp can't be told from a run's |
 | Which files | ingest's grouping at delete time | a new ownership record in the database, backfilled | **Ingest's grouping at delete time**, set-aside and folded files included, plus a Zoom folder's companions; refuse what can't be attributed | The folder is the authority; a backfilled record is a second truth to keep in step |
 | A file that won't move at all | move the others back, stop | stay incomplete, resume | **Move the others back, stop** | A clean "nothing happened" beats a visible half state |
-| Concurrent writers | refuse during a run or AutoCode | a new cross-process lock, generation fencing | **Refuse while busy**; no new lock in v1 | Covers the paid cases; a lock across every writer is its own project |
+| Concurrent writers | refuse during a run or AutoCode | a new cross-process lock, generation fencing | **Refuse while busy**; no new lock in v1 (**reversed 19 Dec 2026**: a kernel lock shipped, §"Concurrency and recovery") | Covers the paid cases; a lock across every writer is its own project |
 | Commit's input | the session id | ids plus a generation-bound token | **Id plus the preview's inventory digest**; a mismatch refuses | Files changed since the sheet opened can't be moved by a stale yes |
 
 Taken from Codex, each checked in the code:
@@ -80,10 +92,15 @@ Taken from Codex, each checked in the code:
 - Mockup states for busy, a file sent to the bin, and the last session.
 
 Rejected from Codex: an ownership table with a backfill, a cross-process lock and
-generation counter, secure deletion and compaction (decision 13), and scrubbing exports
+generation counter (the lock shipped on 19 Dec 2026; the counter did not), secure deletion and compaction (decision 13), and scrubbing exports
 and set-aside trees in v1 (owner decisions below).
 
 ## The operation
+
+> **The pre-build plan (17 Dec 2026).** It shipped with departures: no `session_deletions`
+> table (a journal file instead), static outputs deleted rather than re-rendered, and the
+> browser dialog `DeleteSessionDialog.tsx` rather than `ConfirmDialog`. §"Build plan" and
+> §"As built" are the record; the plan stays as the reasoning.
 
 One module, `bristlenose/session_deletion.py`, called by a serve route (Mac and
 browser) and by the CLI.
@@ -112,12 +129,13 @@ browser) and by the CLI.
 
 A serve start finishes an unfinished row before it imports (and after a crashed run's
 backup is reclaimed, which happens first). A crash in step 3 leaves the row at "moving"
-with each destination recorded; the start moves them back.
+with each destination recorded; the start moves them back. (As built: the journal file, and
+when a file can't go back the delete is finished instead, §"Concurrency and recovery".)
 
 **The next Analyse** doesn't find the files. Put Back from Finder makes the recording a
 new session, which costs a run: honest under "the folder is the study".
 
-## Surfaces (pending the mockup)
+## Surfaces (as approved, 18 Dec 2026)
 
 - Sessions grid: a grey trash on hover and focus at the row's right; hidden in an export.
   - **In the Mac app it is the real SF Symbol `trash`**, by the path the lens icons already take (`78ab7a14b`, `ReportSymbolImages.swift` → `window.__BRISTLENOSE_REPORT_SYMBOLS__` → `Icon.tsx`, a mask painted in the text colour). The browser falls back to Lucide `Trash2`, as a new `delete` concept in `Icon.tsx`. Two changes to that path: its list is keyed by sidebar lens, so it takes a symbol name for a non-lens icon; and it draws at 15 pt for the transcript gutter, so the grid's size goes with the name.
@@ -131,7 +149,8 @@ new session, which costs a run: honest under "the folder is the study".
     native way while busy.
   - **The confirmation is a SwiftUI sheet**, sibling `ReAnalyseConfirmSheet.swift`: same layout,
     Delete the red default (above), its icon `Image(systemName: "trash")` at the sibling's size 26,
-    `.secondary`. The row's trash, the menu item and Project ▸ Delete Session… all open it: the
+    `.secondary`. The row's trash and the menu item open it (Project ▸ Delete Session…, R2, was
+    not built): the
     web page asks through the bridge, and never draws a confirmation of its own inside the app.
   - **The bin notice is a SwiftUI sheet** too, `Image(systemName: "folder")`, Show in Finder and OK.
   - **Only the row's trash is web**, so only it needs the symbol hand-off above.
@@ -222,7 +241,7 @@ owner.
   a failed delete shows an alert titled `deleteSessionNotDeleted` with the reason
   `deleteSessionWhy.<code>` beneath (a toast with the same title in the browser); a code with no
   sentence, or no answer at all, falls back to `deleteSessionFailed`. The codes are Python's
-  (`REFUSE_*`, the route's `files_not_moved`), and `tests/test_session_deletion_wording.py` holds
+  (`REFUSE_*`, the route's `files_not_moved` and `files_stranded`), and `tests/test_session_deletion_wording.py` holds
   the sentences to them (18 Dec 2026).
 - **The context menu learns of the row from the page**: a Sessions row carries
   `data-bn-session-row` (`{id, busy}`, app only), read into the right-click target's new `session`
@@ -241,11 +260,12 @@ owner.
   the window that deleted refetches at once (the web dialog calls `bumpRefreshKey`, the Mac sheet
   sends the `sessionDeleted` menu action).
 - **Registered**: `session-deletion-journal` and `deleted-by-bristlenose` in
-  `bristlenose/data/persisted-files.json`.
+  `bristlenose/data/persisted-files.json`, and since 19 Dec `study-lock`.
 - **Every start finishes a cut-off delete first**: a serve start, `delete-session`, and `run` and
   `transcribe` (`_finish_cut_off_delete`, for the study's own output folder only), so a run never
   reads a half-moved session's remaining files as the session. `analyze` reads transcripts only and
-  does not.
+  does not. (**Superseded 19 Dec 2026:** `analyze` holds the study's lock and finishes one too, and
+  `delete-session` recovers only when a journal is there, §"Concurrency and recovery".)
 
 **Review, 18 Dec 2026** (an independent review of the build; each fix below has a test that
 fails without it):
@@ -261,6 +281,7 @@ fails without it):
   the VACUUM, which can fail while another connection reads.
 - The journal names each file before it moves; any exception from the Trash undoes the moves;
   a file that can't be put back keeps the journal (`finish_unfinished` returns `stranded`).
+  (**Superseded 19 Dec 2026:** recovery then finishes the delete, §"Concurrency and recovery".)
 - An unreadable run state refuses the delete; a journal that is not an object is set aside; a
   start that can't finish a cut-off delete still opens the study.
 - In a running serve, a purge that raised is finished by the next preview, under the route's
@@ -280,8 +301,51 @@ fails without it):
    Needs a preview field and alternative wording (owner's call).
 3. **The CLI and a serve on the same study at once.** `delete-session` cannot see the serve's
    AutoCode or Signals work, and does not bump its data version; a cross-process lock is out of v1.
+   (**Partly fixed 19 Dec 2026:** a run and a delete now exclude each other through the study's
+   lock. Still open: a serve holds the lock only across its import, so the CLI still can't see
+   its AutoCode or Signals passes, nor bump its data version.)
 4. **The log keeps source file names** (often a participant's name) after a delete; so does a
    set-aside `.unreadable` journal.
+
+## Concurrency and recovery (19 Dec 2026)
+
+Built over one night of review rounds (`d8aeb0dcb` to `1dbed99ee`), each fix with a test that
+fails without it and a mutation that proves the test.
+
+- **One study lock, held by the kernel** (`bristlenose/utils/study_lock.py`): a `flock` on
+  `.<output-name>.lock` beside the output folder, never removed, registered as `study-lock`.
+  `run`, `transcribe` and `analyze` hold it shared for the whole process (dropped before a
+  terminal run serves its report). A delete takes it exclusive and never waits: a run holds it
+  for hours. Recovery takes it exclusive and waits up to 60 s. A serve start holds it shared
+  from its look for a journal through the end of its import. Where `flock` is missing or the
+  disk refuses it, everything runs unlocked, with a warning.
+- **Why a kernel lock and not a claim file:** a claim file (`ed0af48d8`) lived an hour. A file
+  built from existence and process ids can be found dead, stale or reused; a kernel lock is
+  released when its holder dies, whatever killed it. Don't bring back a pid or claim file.
+- **Taken, then looked**: every check runs under the lock, so nothing can fall between a look
+  and an act. A run that recovers a journal looks again after it retakes the lock (another
+  delete may have started and died while nothing was held), at most three times, then refuses.
+- **The lock is named from the output path as given, not the resolved one**: a resolved name
+  let `run --clean` on a linked output lose its own lock when the stash moved the link
+  (`8b2aa4751`, reverted in `5da3b1977`). A hold is dropped by the name it was taken under.
+  Open: `--output <real path>` against a delete through the study's link takes two locks.
+- **A delete whose files can't all go back is finished** (owner, 19 Dec 2026): when recovery
+  finds a moved file gone (the Trash emptied, a file removed), it marks the journal `forward`,
+  moves the session's remaining files to the bin folder, and purges the session, as the
+  researcher asked. A trashed file that could go back stays in the Trash; a file that won't
+  move stays in place, and the delete goes on. Before, the journal stayed for good and every
+  run refused the study. A live delete that fails this way still reports the failure; the
+  next start finishes it.
+- **Refusals** (CLI): a run during a delete, "A session is being deleted from this study. Try
+  again once it has finished."; a delete during a run, "An analysis is running on this study.
+  Delete the session once it has finished.", at once (`1dbed99ee`).
+- **Before any file moves**: a database that won't open refuses (`fd0087aa5`), and so does a
+  study another build upgraded (`f007b391b`). A paid pass that starts mid-delete waits for it,
+  and fails if the wait runs out (`busy.wait_for_deletes`, `d8aeb0dcb`).
+- **Open**: a file whose move was cut off before its destination was recorded (`to: null`) can't
+  be found; recording the planned destination before a bin-folder move would close that for the
+  bin folder, not the Trash (filed). The live failure's copy ("tries again the next time it
+  opens this study") predates finishing forward: owner's wording.
 
 ## Related: the parked in-app Bin
 
@@ -305,4 +369,5 @@ fails without it):
 ## Out of v1
 
 Undo inside Bristlenose (Finder's Put Back is the undo), several sessions at once, the
-popover, a cross-process lock, secure deletion.
+popover, a cross-process lock (shipped 19 Dec 2026, §"Concurrency and recovery"), secure
+deletion (shipped as `secure_delete` plus a vacuum, §"Review, 18 Dec 2026").

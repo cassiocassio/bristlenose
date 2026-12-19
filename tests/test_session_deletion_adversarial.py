@@ -7,6 +7,7 @@ fake Trash: nothing here touches a real study or the real Trash.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sqlite3
 import stat
@@ -624,3 +625,137 @@ def test_a_signals_snapshot_is_stored_inside_its_busy_mark(monkeypatch) -> None:
     db = SimpleNamespace(commit=lambda: seen.append(busy.active_kinds()))
     asyncio.run(signals_route.materialise_completed_signal_snapshot(db, 1, source="test"))
     assert len(seen) == 2 and all("signals" in kinds for kinds in seen)
+
+
+# ── a delete that outlasts the wait (found by review, 19 Dec 2026) ─────
+
+
+@contextlib.contextmanager
+def _a_delete_that_never_ends():
+    from bristlenose.server import busy
+
+    release = threading.Event()
+    started = threading.Event()
+
+    def deleting() -> None:
+        with busy.working("delete"):
+            started.set()
+            release.wait(10)
+
+    t = threading.Thread(target=deleting)
+    t.start()
+    started.wait(5)
+    try:
+        yield
+    finally:
+        release.set()
+        t.join()
+
+
+def test_the_wait_raises_when_a_delete_outlasts_it(monkeypatch) -> None:
+    import asyncio
+
+    from bristlenose.server import busy
+
+    monkeypatch.setattr(busy, "DELETE_WAIT_SECONDS", 0.2)
+    with _a_delete_that_never_ends(), pytest.raises(busy.DeleteStillRunningError):
+        asyncio.run(busy.wait_for_deletes())
+
+
+def _job(project: Path, status: str, applied: bool):
+    from datetime import datetime, timezone
+
+    from bristlenose.server.models import AutoCodeJob
+
+    engine, factory = _db(project)
+    db = factory()
+    db.add(AutoCodeJob(project_id=1, framework_id="garrett", status=status,
+                       completed_at=datetime.now(timezone.utc) if applied else None))
+    db.commit()
+    db.close()
+    return engine, factory
+
+
+def _status(factory) -> str:
+    from bristlenose.server.models import AutoCodeJob
+
+    db = factory()
+    try:
+        return db.query(AutoCodeJob).filter_by(project_id=1, framework_id="garrett").one().status
+    finally:
+        db.close()
+
+
+def test_a_first_apply_fails_its_job_when_a_delete_outlasts_the_wait(study, monkeypatch) -> None:
+    import asyncio
+
+    from bristlenose.server import autocode, busy, speaker_slots
+
+    project, _, _ = study
+    monkeypatch.setattr(busy, "DELETE_WAIT_SECONDS", 0.2)
+    engine, factory = _job(project, "pending", applied=False)
+    read: list[int] = []
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *a, **k: read.append(1) or [])
+    try:
+        with _a_delete_that_never_ends():
+            asyncio.run(autocode.run_autocode_job(factory, 1, "garrett", None))
+        assert _status(factory) == "failed"
+        assert not read
+    finally:
+        engine.dispose()
+
+
+def test_a_catch_up_fails_its_job_when_a_delete_outlasts_the_wait(study, monkeypatch) -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from bristlenose.server import autocode, busy
+
+    project, _, _ = study
+    monkeypatch.setattr(busy, "DELETE_WAIT_SECONDS", 0.2)
+    engine, factory = _job(project, "running", applied=True)
+    monkeypatch.setattr(autocode, "owed_quotes", lambda *a, **k: pytest.fail("read the quotes"))
+    try:
+        with _a_delete_that_never_ends():
+            n = asyncio.run(autocode.reapply_to_new_quotes(
+                factory, 1, "garrett", SimpleNamespace(llm_provider="anthropic"),
+                track_status=True,
+            ))
+        assert n == 0
+        assert _status(factory) == "failed"
+    finally:
+        engine.dispose()
+
+
+def test_signals_elaboration_raises_when_a_delete_outlasts_the_wait(monkeypatch) -> None:
+    import asyncio
+
+    from bristlenose.server import busy
+    from bristlenose.server.elaboration import generate_elaborations
+
+    monkeypatch.setattr(busy, "DELETE_WAIT_SECONDS", 0.2)
+
+    class _Db:
+        def __getattr__(self, name):
+            raise _TouchedError(name)
+
+    with _a_delete_that_never_ends(), pytest.raises(busy.DeleteStillRunningError):
+        asyncio.run(generate_elaborations([object()], "garrett", None, _Db(), 1))
+
+
+def test_a_serve_start_does_not_import_over_a_live_delete(study, monkeypatch) -> None:
+    from bristlenose.server import app as app_module
+    from bristlenose.server import importer
+
+    project, _, _ = study
+
+    def live(*a, **k):
+        raise sd.DeleteInProgressError("live")
+
+    monkeypatch.setattr(sd, "finish_unfinished", live)
+    monkeypatch.setattr(importer, "import_project", lambda *a, **k: pytest.fail("imported"))
+    engine, factory = _db(project)
+    try:
+        assert app_module._import_on_startup(factory, project) is False
+    finally:
+        engine.dispose()

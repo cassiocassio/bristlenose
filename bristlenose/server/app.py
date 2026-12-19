@@ -1384,10 +1384,16 @@ def _import_on_startup(
             return True
         # A Delete Session a crash cut off is undone or finished first, so the
         # import below sees the study as the researcher left it.
-        from bristlenose.session_deletion import finish_unfinished
+        from bristlenose.session_deletion import DeleteInProgressError, finish_unfinished
 
         try:
             finish_unfinished(project_dir, session_factory)
+        except DeleteInProgressError:
+            # Another process is deleting a session now: importing over its journal would
+            # read a half-moved session as the study (found by review, 19 Dec 2026).
+            logger.error("A session is being deleted from this study by another process: "
+                         "not imported")
+            return False
         except Exception:
             # The study still opens; the journal stays and every delete refuses until a
             # start can finish it.

@@ -59,6 +59,10 @@ def working(kind: str) -> Iterator[None]:
 DELETE_WAIT_SECONDS = 120.0
 
 
+class DeleteStillRunningError(RuntimeError):
+    """A delete was still in flight when :data:`DELETE_WAIT_SECONDS` ran out."""
+
+
 def _deleting() -> bool:
     with _lock:
         return _active.get("delete", 0) > 0
@@ -72,19 +76,27 @@ async def wait_for_deletes() -> None:
     always sees the other: the delete refuses, or the pass reads the study once the
     session has gone. Without it a pass that started during a delete's purge could read
     the deleted session's quotes and send them to the model (found 18 Dec 2026).
+
+    Raises :class:`DeleteStillRunningError` if the delete outlasts the wait: the pass must
+    not read the study then, and ends through its own failure path (found by review,
+    19 Dec 2026: the wait returned and the pass read anyway).
     """
     import asyncio
     import time
 
     deadline = time.monotonic() + DELETE_WAIT_SECONDS
-    while _deleting() and time.monotonic() < deadline:
+    while _deleting():
+        if time.monotonic() >= deadline:
+            raise DeleteStillRunningError("a session is still being deleted from this study")
         await asyncio.sleep(0.05)
 
 
-def tracked(kind: str) -> Callable[[F], F]:
+def tracked(kind: str, *, wait: bool = True) -> Callable[[F], F]:
     """Decorate a function (sync or async) so it counts as busy for as long as it runs.
 
-    An async one (every paid pass) also waits for a delete in flight before it starts.
+    An async one (every paid pass) also waits for a delete in flight before it starts,
+    unless ``wait=False``: a pass that owns a job row waits itself, inside the block that
+    marks the job failed, so a wait that runs out fails the job rather than stranding it.
     """
 
     def wrap(fn: F) -> F:
@@ -93,7 +105,8 @@ def tracked(kind: str) -> Callable[[F], F]:
             @functools.wraps(fn)
             async def async_inner(*args: Any, **kwargs: Any) -> Any:
                 with working(kind):
-                    await wait_for_deletes()
+                    if wait:
+                        await wait_for_deletes()
                     return await fn(*args, **kwargs)
 
             async_inner._busy_kind = kind  # type: ignore[attr-defined]

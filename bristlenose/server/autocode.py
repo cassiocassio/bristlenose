@@ -420,7 +420,7 @@ def first_apply_ending(project_id: int, framework_id: str) -> bool:
     return bool(_FIRST_APPLY_CODING.get((project_id, framework_id)))
 
 
-@tracked("autocode")
+@tracked("autocode", wait=False)
 async def run_autocode_job(
     db_factory: Callable[[], SASession],
     project_id: int,
@@ -478,7 +478,13 @@ async def run_autocode_job(
     #: tried more than once: the try that commits writes it last).
     settled_tags = [0]
     db: SASession | None = None
+    from bristlenose.server.busy import DeleteStillRunningError, wait_for_deletes
+
     try:
+        # Waited here, not by the decorator, so a delete that outlasts the wait fails the
+        # job below rather than leaving it pending; before the database is opened, so the
+        # pass reads nothing while the delete runs (found by review, 19 Dec 2026).
+        await wait_for_deletes()
         # Opened inside the try, so a factory that raises still lowers the count below
         # (found by review, 19 Dec 2026: a raised count read as a first apply for ever).
         db = db_factory()
@@ -887,7 +893,10 @@ async def run_autocode_job(
 
     except Exception as exc:
         if db is None:
-            raise  # the database never opened: no job row to mark, as before the move
+            if not isinstance(exc, DeleteStillRunningError):
+                raise  # the database never opened: no job row to mark, as before the move
+            # The delete outlasted the wait: open now only to mark the job failed below.
+            db = db_factory()
         if _is_db_error(exc):
             # Its text carries the statement and the row: the type and code only.
             logger.error("AutoCode job failed: the database (%s)", _db_error_name(exc))
@@ -910,10 +919,13 @@ async def run_autocode_job(
                 job.error_message, job.failure_kind = failure_text(
                     job.llm_provider or None, exc,
                 )
-            if job and job.completed_at is None:
+            if job and job.completed_at is None and not isinstance(exc, DeleteStillRunningError):
                 # Failed, or a Stop whose outcome could not be saved: settled with it, in the
                 # same transaction, as every end without a finish is (D27, extended). If this
                 # cannot be saved either, the job stays "running" and the boot sweep settles it.
+                # Not when a delete outlasted the wait: the pass never started, and settling
+                # reads the quotes the delete is removing; the next run or the boot sweep
+                # settles what an earlier pass left.
                 settle = cut_first_apply(db, job.id, stopped=True)
                 settled_tags[0] = settle.tagged if settle is not None else 0
             if job:
@@ -1627,7 +1639,7 @@ def reconcile_orphaned_jobs(db: SASession, project_id: int | None = None) -> int
     return changed
 
 
-@tracked("autocode")
+@tracked("autocode", wait=False)
 async def reapply_to_new_quotes(
     db_factory: Callable[[], SASession],
     project_id: int,
@@ -1644,7 +1656,26 @@ async def reapply_to_new_quotes(
     """
     from bristlenose.events import new_run_id
     from bristlenose.llm import telemetry
+    from bristlenose.server.busy import DeleteStillRunningError, wait_for_deletes
     from bristlenose.server.models import Project
+
+    try:
+        await wait_for_deletes()
+    except DeleteStillRunningError as exc:
+        # Nothing read and nothing sent: what is owed stays owed. A tracked job fails,
+        # as one whose pass raised does, so its chip resolves (found by review, 19 Dec).
+        logger.warning("Re-apply of %s not started: a session is still being deleted",
+                       framework_id)
+        if track_status:
+            db = db_factory()
+            try:
+                message, kind = failure_text(settings.llm_provider or None, exc)
+                _set_job_status(
+                    db, project_id, framework_id, "failed", message, failure_kind=kind,
+                )
+            finally:
+                db.close()
+        return 0
 
     db = db_factory()
     try:

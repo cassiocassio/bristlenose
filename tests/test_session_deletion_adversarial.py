@@ -1429,6 +1429,30 @@ def test_a_serve_start_holds_off_a_delete_until_its_import_is_done(study, monkey
 
 
 @needs_flock
+def test_every_alias_of_the_output_shares_one_lock(study, tmp_path) -> None:
+    """Found by review: `run --output /disk/out` and a delete through a link to it took two
+    different locks."""
+    import shutil
+
+    project, sid_of, trash_dir = study
+    real = tmp_path / "disk" / "out"
+    real.parent.mkdir()
+    shutil.move(str(_out(project)), str(real))
+    _out(project).symlink_to(real, target_is_directory=True)
+    beta = sid_of["beta.vtt"]
+    digest = sd.prepare(project, beta).digest
+    child = _Child(_HOLD, str(real), "shared")  # the run, through the real path
+    try:
+        child.expect()
+        with pytest.raises(sd.DeletionRefusedError) as e:
+            sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+        assert e.value.code == sd.REFUSE_RUNNING
+    finally:
+        child.kill()
+    assert (project / "beta.vtt").exists()
+
+
+@needs_flock
 def test_analyze_holds_the_lock_while_it_analyses(study, monkeypatch) -> None:
     from typer.testing import CliRunner
 

@@ -540,3 +540,47 @@ def test_each_paid_entry_point_reads_nothing_until_a_delete_ends(name, monkeypat
     asyncio.run(run())
     t.join()
     assert events == ["delete begins", "delete ends", "pass read the study"]
+
+
+@pytest.mark.parametrize("path", [
+    "/api/projects/1/signals/codebooks?elaborate=true",
+    "/api/projects/1/signals/elaborations",
+])
+def test_signals_routes_read_no_card_until_a_delete_ends(study, monkeypatch, path) -> None:
+    """The route, not only ``generate_elaborations``: the cards are read before it runs.
+
+    Found 18 Dec 2026: the Signals routes built the card list (the deleted session's
+    quotes included) before the pass waited, so the wait came too late.
+    """
+    import time
+
+    from bristlenose.server import busy
+    from bristlenose.server.routes import signals as signals_route
+
+    project, _, _ = study
+    events: list[str] = []
+    real_check = signals_route._check_project
+
+    def watching(db, project_id):
+        events.append("route reads the study")
+        return real_check(db, project_id)
+
+    release = threading.Event()
+
+    def deleting() -> None:
+        with busy.working("delete"):
+            events.append("delete begins")
+            release.wait(5)
+            events.append("delete ends")
+
+    with _client(project) as client:
+        monkeypatch.setattr(signals_route, "_check_project", watching)
+        t = threading.Thread(target=deleting)
+        t.start()
+        while "delete begins" not in events:
+            time.sleep(0.01)
+        threading.Timer(0.3, release.set).start()
+        r = client.get(path)
+        t.join()
+    assert r.status_code == 200, r.text
+    assert events[:3] == ["delete begins", "delete ends", "route reads the study"]

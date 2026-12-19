@@ -41,7 +41,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from bristlenose.server import quote_times, speaker_slots
+from bristlenose.server import busy, quote_times, speaker_slots
 from bristlenose.server.active_codebooks import active_project_groups
 from bristlenose.server.autocode import of_applied_jobs
 from bristlenose.server.heading_names import HeadingNames, section_anchor, theme_anchor
@@ -1042,6 +1042,15 @@ async def stream_elaborations(
     import json as _json
 
     async def _events() -> AsyncIterator[str]:
+        # Marked and waited before the cards are read, as `_build_codebook_analysis`
+        # does for `elaborate`: this route builds with `elaborate=False` and sends the
+        # cards to the model itself.
+        with busy.working("signals"):
+            await busy.wait_for_deletes()
+            async for event in _stream_events():
+                yield event
+
+    async def _stream_events() -> AsyncIterator[str]:
         db = _get_db(request)
         try:
             base = await get_codebook_analysis(
@@ -1136,13 +1145,26 @@ async def _build_codebook_analysis(
     *,
     db: Session | None = None,
     project_dir: Path | None = None,
+    _waited: bool = False,
 ) -> CodebookSignalsListResponse:
     """Compute per-codebook signal analysis for a project.
 
     Groups are partitioned by framework — each framework becomes a separate
     codebook entry. User-created groups (framework_id=None) are collected
     into a single "Custom" codebook.
+
+    With ``elaborate``, the cards are sent to the model, so the build marks itself busy
+    and waits for a Delete Session in flight BEFORE reading the study: the quotes are
+    read here, not in ``generate_elaborations``, so its own wait came too late to keep a
+    deleted session's quotes out of the prompt (found 18 Dec 2026).
     """
+    if elaborate and not _waited:
+        with busy.working("signals"):
+            await busy.wait_for_deletes()
+            return await _build_codebook_analysis(
+                project_id, request, top_n, elaborate,
+                db=db, project_dir=project_dir, _waited=True,
+            )
     owns_db = db is None
     if db is None:
         if request is None:

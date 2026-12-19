@@ -1608,13 +1608,19 @@ def test_a_delete_puts_back_a_report_a_crashed_reanalyse_set_aside(study, monkey
 
 
 @needs_flock
-def test_the_serve_delete_puts_back_a_set_aside_report_too(study) -> None:
+def test_the_serve_delete_puts_back_a_set_aside_report_too(study, monkeypatch) -> None:
+    """Through the POST route, as the Mac app deletes: the Re-analyse is cut off while the
+    serve is up, so the serve's own start never reclaimed it."""
     project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
     beta = sid_of["beta.vtt"]
-    backup = _strand_a_reanalyse(project)
-    with pytest.raises(sd.DeletionRefusedError) as e:
-        sd.delete(project, beta, sd.prepare(project, beta).digest, trash=_fake_trash(trash_dir))
-    assert e.value.code == sd.REFUSE_CHANGED
+    with _client(project) as client:
+        digest = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()["digest"]
+        backup = _strand_a_reanalyse(project)
+        r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == sd.REFUSE_CHANGED
     assert not backup.exists()
     assert (project / "beta.vtt").exists()
 

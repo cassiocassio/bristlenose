@@ -375,12 +375,17 @@ final class ServeManager: ObservableObject {
         return request
     }
 
-    /// Did the serve take the value? A 200 whose echo resolves to what was sent.
-    nonisolated static func anonymiseHonoured(status: Int, data: Data?, wanted: Bool) -> Bool {
-        let echoed = data
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            .flatMap { $0["anonymise"] as? Bool }
-        return status == 200 && echoed == wanted
+    /// Did the serve take the value? A 200 whose echo resolves to what was sent,
+    /// for the push sent, and names the serve that took it (its instance nonce).
+    nonisolated static func anonymiseAck(
+        status: Int, data: Data?, wanted: Bool, revision: Int
+    ) -> AnonymiseAck? {
+        guard status == 200,
+              let echo = data.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }),
+              echo["anonymise"] as? Bool == wanted,
+              (echo["revision"] as? NSNumber)?.intValue == revision,
+              let instance = echo["instance"] as? String, !instance.isEmpty else { return nil }
+        return AnonymiseAck(instance: instance, revision: revision)
     }
 
     /// Tell this serve the Anonymise preference (`PUT /api/preferences`). A
@@ -390,17 +395,19 @@ final class ServeManager: ObservableObject {
     /// token and on an echo that disagrees, because a serve left on "names
     /// included" after the researcher chose otherwise is the failure this call
     /// exists to prevent. It self-heals: every fleet sync re-pushes.
-    func setAnonymise(_ on: Bool, revision: Int, done: @escaping @Sendable (Bool) -> Void) {
+    func setAnonymise(_ on: Bool, revision: Int, done: @escaping @Sendable (AnonymiseAck?) -> Void) {
         guard let url = preferencesURL else { return }
         guard let token = authToken else {
             log.error("anonymise push (\(on ? "on" : "OFF", privacy: .public)) skipped — no auth token")
-            done(false)
+            done(nil)
             return
         }
         let request = Self.anonymiseRequest(url: url, token: token, on: on, revision: revision)
         URLSession.shared.dataTask(with: request) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-            let honoured = error == nil && Self.anonymiseHonoured(status: status, data: data, wanted: on)
+            let ack = error == nil
+                ? Self.anonymiseAck(status: status, data: data, wanted: on, revision: revision) : nil
+            let honoured = ack != nil
             if let error {
                 Self.scopeLog.error("preferences PUT failed: \(error.localizedDescription, privacy: .public)")
             } else if status == 409 {
@@ -410,7 +417,7 @@ final class ServeManager: ObservableObject {
                 Self.scopeLog.error(
                     "preferences PUT not honoured — status=\(status, privacy: .public) wanted anonymise=\(on, privacy: .public)")
             }
-            done(honoured)
+            done(ack)
         }.resume()
     }
 

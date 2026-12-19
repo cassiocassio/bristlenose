@@ -54,6 +54,13 @@ enum AnonymisePreference {
     }
 }
 
+/// A serve's word that it took a push: which serve (the instance nonce its
+/// `/api/health` reports, new on every start) and which push (the revision).
+struct AnonymiseAck: Equatable, Sendable {
+    let instance: String
+    let revision: Int
+}
+
 /// KVO on UserDefaults needs an `@objc dynamic` keypath named exactly as the
 /// defaults key (see `UserDefaults.appearance`), so this stays `mcpAnonymise`.
 extension UserDefaults {

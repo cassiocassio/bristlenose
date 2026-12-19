@@ -212,6 +212,7 @@ final class ServeFleet: ObservableObject {
         busySince[project] = nil
         managers[project] = nil
         observations[project] = nil
+        anonymiseAcks[project] = nil
         // The project is leaving the sidebar entirely, so its activity record
         // goes with it — unlike a reap, which keeps it (see the merge in
         // `refreshAppLevelFacts`). A removed project has no row to render it.
@@ -512,7 +513,7 @@ final class ServeFleet: ObservableObject {
     /// test records the calls and supplies the value rather than PUTting to a
     /// port or reading the app's defaults. The last argument is told, on any
     /// queue, whether the serve took the value (a 200 whose echo matches).
-    var applyAnonymise: (ServeManager, Bool, Int, @escaping @Sendable (Bool) -> Void) -> Void = {
+    var applyAnonymise: (ServeManager, Bool, Int, @escaping @Sendable (AnonymiseAck?) -> Void) -> Void = {
         $0.setAnonymise($1, revision: $2, done: $3)
     }
     var anonymiseValue: () -> Bool = { AnonymisePreference.isOn() }
@@ -523,19 +524,28 @@ final class ServeFleet: ObservableObject {
     /// to. An External Server is never pushed to, so it is exempt.
     var awaitsAnonymiseAck: (ServeManager) -> Bool = { $0.preferencesURL != nil }
 
-    /// The number of the last push. Two PUTs can arrive out of order, so each
-    /// carries a higher number than the one before and a serve refuses an older
-    /// one: a late Off can't undo an On it already took (Codex review, 19 Dec 2026).
-    private var anonymiseRevision = 0
+    /// The number of the value the app holds now. It rises only when the value
+    /// changes, so a sync re-sends the same number and a serve takes it again; two
+    /// PUTs that arrive out of order can't let a late Off undo a newer On (a serve
+    /// refuses an older number). It starts at the launch time in milliseconds, so a
+    /// serve that somehow outlived an earlier launch can't hold a higher one.
+    private(set) var anonymiseRevision = Int(Date().timeIntervalSince1970 * 1000)
+    private var anonymiseRevisionValue: Bool?
+    /// What each serve confirmed: which serve it was (its instance nonce, new on
+    /// every start) and which push it took. Written only from an answer for the
+    /// current revision and value, from the serve still running there.
+    private var anonymiseAcks: [UUID: AnonymiseAck] = [:]
 
-    /// Whether Anonymise lets this serve's agent gate open. While the app is On, a
-    /// serve it pushes to stays shut to agents: nothing yet proves the serve holds
-    /// On rather than an Off it took earlier, and a push can be held or fail
-    /// (Codex review of 6e3f88e74, 19 Dec 2026, findings 3–5). Off never waits: a
-    /// serve still on On only withholds names.
+    /// Whether Anonymise lets this serve's agent gate open (rule G, after the
+    /// Codex review of 6e3f88e74, 19 Dec 2026, findings 3–5). Off never waits: a
+    /// serve still on On only withholds names. While On, the gate opens only on
+    /// this serve's own word that it holds the current push: a late answer, a
+    /// refused or failed push, or a restarted serve on the same port is not that.
     func anonymiseAllowsExposure(_ id: UUID) -> Bool {
         guard let manager = managers[id], awaitsAnonymiseAck(manager) else { return true }
-        return !anonymiseValue()
+        guard anonymiseValue() else { return true }
+        guard let ack = anonymiseAcks[id], let instance = manager.mcpInstanceID else { return false }
+        return ack.instance == instance && ack.revision == anonymiseRevision
     }
 
     /// The app-level observer's whole body: the switch moved. The gate is resynced
@@ -555,13 +565,30 @@ final class ServeFleet: ObservableObject {
     /// agent call (docs/design-user-preferences.md slice 3).
     func pushAnonymise() {
         let on = anonymiseValue()
-        anonymiseRevision += 1
-        let revision = anonymiseRevision
-        for manager in managers.values where manager.runningPort != nil {
-            // The answer is logged by the manager; the gate does not wait on it
-            // while On (see `anonymiseAllowsExposure`).
-            applyAnonymise(manager, on, revision) { _ in }
+        if anonymiseRevisionValue != on {
+            if anonymiseRevisionValue != nil { anonymiseRevision += 1 }
+            anonymiseRevisionValue = on
         }
+        let revision = anonymiseRevision
+        for (id, manager) in managers where manager.runningPort != nil {
+            applyAnonymise(manager, on, revision) { [weak self] ack in
+                Task { @MainActor in self?.recordAnonymise(id: id, on: on, revision: revision, ack: ack) }
+            }
+        }
+    }
+
+    /// A serve answered a push. Only a confirmation of the value and revision the
+    /// app holds now, from the serve now running there, is kept; a failure, a
+    /// refusal or a stale answer writes nothing, so it can't erase a newer
+    /// confirmation either. A confirmation that opens a gate syncs at once; the
+    /// sync re-sends the same revision, whose answer changes nothing, so it ends.
+    func recordAnonymise(id: UUID, on: Bool, revision: Int, ack: AnonymiseAck?) {
+        guard let ack, on == anonymiseValue(), revision == anonymiseRevision,
+              ack.revision == revision,
+              let instance = managers[id]?.mcpInstanceID, ack.instance == instance else { return }
+        let before = anonymiseAllowsExposure(id)
+        anonymiseAcks[id] = ack
+        if anonymiseAllowsExposure(id) != before { syncHandshake() }
     }
 
     /// How the sidebar's name reaches a serve. A test records the calls rather

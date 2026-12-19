@@ -214,9 +214,19 @@ setting rather than the file, so the line and the file could disagree.
   to is open to agents at all (`ServeFleet.anonymiseAllowsExposure`), shut in the
   same main-actor turn as the change (`anonymiseChanged`, the observer's whole
   body); Off opens it without waiting. The register and the badge read the same
-  set. Rule G (an ack keyed on the serve's instance and the current revision,
-  which lets On reopen once confirmed) is next; until it lands, a researcher with
-  Anonymise on has no agent access to a shared study.
+  set.
+- _Rule G, the same day (C3 + C4):_ while On, a gate opens again only on the serve's
+  own word for the app's current push. A hosted serve's `/api/preferences` answers
+  with the revision it holds and its instance nonce (the `mcp_instance_id` health
+  reports, new on every start). The app's revision rises only when the value changes,
+  from the launch time in milliseconds, so a sync re-sends the same number and the
+  serve takes it again (the same number with the other value is a 409). The app keeps
+  one confirmation per study (`AnonymiseAck`: instance, revision), written only from
+  an answer for the current value and revision by the serve now running there; a
+  failure, a refusal or a stale answer writes nothing, a restart's new nonce makes the
+  old one moot, and discarding the study drops it. Between the switch and the
+  answer, a shared study reads "not shared" for one round trip; a serve that cannot be
+  reached keeps it shut until a sync gets through.
 - _Also replaced the same day (C2):_ an embedded report no longer reads Anonymise
   from its serve, which can lag the app by one push: a focus re-read could hand back
   an Off the serve still held after the app moved to On. The app tells each report

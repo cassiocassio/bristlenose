@@ -47,14 +47,19 @@ struct AnonymisePreferenceTests {
         #expect(json["revision"] as? Int == 7)
     }
 
-    /// The echo is read back: a 200 that resolves to the other value is not
-    /// success (a serve left on "names included" is the failure).
-    @Test func onlyAMatchingEchoCountsAsHonoured() {
-        let on = Data(#"{"anonymise": true, "hosted": true}"#.utf8)
-        #expect(ServeManager.anonymiseHonoured(status: 200, data: on, wanted: true))
-        #expect(!ServeManager.anonymiseHonoured(status: 200, data: on, wanted: false))
-        #expect(!ServeManager.anonymiseHonoured(status: 409, data: on, wanted: true))
-        #expect(!ServeManager.anonymiseHonoured(status: 200, data: nil, wanted: true))
+    /// The echo is read back: only a 200 that resolves to the value sent, for the
+    /// push sent, from a serve that names itself, is a confirmation (rule G).
+    @Test func onlyAMatchingEchoForThisPushCountsAsTaken() {
+        let on = Data(#"{"anonymise": true, "hosted": true, "revision": 7, "instance": "a1"}"#.utf8)
+        #expect(ServeManager.anonymiseAck(status: 200, data: on, wanted: true, revision: 7)
+                == AnonymiseAck(instance: "a1", revision: 7))
+        #expect(ServeManager.anonymiseAck(status: 200, data: on, wanted: false, revision: 7) == nil)
+        #expect(ServeManager.anonymiseAck(status: 200, data: on, wanted: true, revision: 8) == nil,
+                "an echo of another push was taken as this one")
+        #expect(ServeManager.anonymiseAck(status: 409, data: on, wanted: true, revision: 7) == nil)
+        #expect(ServeManager.anonymiseAck(status: 200, data: nil, wanted: true, revision: 7) == nil)
+        let nameless = Data(#"{"anonymise": true, "hosted": true, "revision": 7}"#.utf8)
+        #expect(ServeManager.anonymiseAck(status: 200, data: nameless, wanted: true, revision: 7) == nil)
     }
 
     /// An external server is a developer's own CLI serve: a PUT there would
@@ -69,7 +74,7 @@ struct AnonymisePreferenceTests {
     private final class Pushed {
         var calls: [(UUID, Bool)] = []
         var revisions: [Int] = []
-        var answers: [@Sendable (Bool) -> Void] = []
+        var answers: [@Sendable (AnonymiseAck?) -> Void] = []
     }
 
     private static let running = UUID()
@@ -95,6 +100,7 @@ struct AnonymisePreferenceTests {
         }
         let m = fleet.manager(for: running)
         m.instance.state = .running(port: 5000)
+        m.instance.mcpInstanceID = "serve-a"
         m.instance.currentProjectPath = "/studies/running"
         _ = fleet.manager(for: idle)  // no serve running
         return (fleet, pushed, dir)
@@ -114,17 +120,24 @@ struct AnonymisePreferenceTests {
         }
     }
 
-    /// Two pushes can arrive out of order, so each carries a higher number and
-    /// the serve refuses an older one (Codex review, 19 Dec 2026).
-    @Test func eachPushCarriesAHigherRevision() {
+    /// Two pushes can arrive out of order, so a change carries a higher number and
+    /// the serve refuses an older one; a sync re-sends the number the app holds,
+    /// which the serve takes again (Codex review, 19 Dec 2026; rule G).
+    @Test func aChangeCarriesAHigherRevisionAndASyncTheSameOne() {
+        var on = true
         let (fleet, pushed, dir) = Self.fleet(on: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        fleet.pushAnonymise()
-        fleet.pushAnonymise()
+        fleet.anonymiseValue = { on }
         fleet.syncHandshake(shown: [Self.running])
-        #expect(pushed.revisions.count == 3)
-        #expect(pushed.revisions == pushed.revisions.sorted() && Set(pushed.revisions).count == 3,
-                "revisions did not rise: \(pushed.revisions)")
+        fleet.syncHandshake(shown: [Self.running])
+        on = false
+        fleet.syncHandshake(shown: [Self.running])
+        on = true
+        fleet.syncHandshake(shown: [Self.running])
+        let r = pushed.revisions
+        #expect(r.count == 4)
+        #expect(r[0] == r[1], "a sync with no change sent a new number: \(r)")
+        #expect(r[1] < r[2] && r[2] < r[3], "a change did not send a higher number: \(r)")
     }
 
     // MARK: - A report hears the app's value when it says ready (C2)
@@ -223,25 +236,109 @@ struct AnonymisePreferenceTests {
                 "the register still says the study is open to agents")
     }
 
-    /// No answer reopens it while On: a failure, a late On, a restart on the same
-    /// port (findings 3–5).
-    @Test func nothingReopensTheGateWhileOn() async throws {
+    /// The confirmation the gate opens on: this serve, the current push.
+    private static func ack(_ rig: GateRig, instance: String = "serve-a") -> AnonymiseAck {
+        AnonymiseAck(instance: instance, revision: rig.fleet.anonymiseRevision)
+    }
+
+    /// The serve's own word for the current push reopens the gate, and a sync
+    /// follows at once (rule G).
+    @Test func theServesWordForTheCurrentPushOpensTheGate() async throws {
         let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
         rig.fleet.syncHandshake()
         rig.set(true)
         await Self.settle()
-        rig.pushed.answers.last?(false)          // the On push failed
+        #expect(rig.gate.calls.last == false)
+        rig.pushed.answers.last?(Self.ack(rig))
+        await Self.settle()
+        #expect(rig.gate.calls.last == true, "the serve took On and the gate stayed shut")
+        #expect(rig.fleet.readableProjects.contains(Self.running))
+    }
+
+    /// Nothing but that reopens it while On: a failure, a refusal, an answer to an
+    /// older push, an answer from another serve (findings 3–5).
+    @Test func nothingElseReopensTheGateWhileOn() async throws {
+        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
+        rig.fleet.syncHandshake()
+        let offAnswer = rig.pushed.answers.last
+        let offRevision = rig.fleet.anonymiseRevision
+        rig.set(true)
+        await Self.settle()
+        rig.pushed.answers.last?(nil)                       // failed or refused
         await Self.settle()
         rig.fleet.syncHandshake()
         #expect(rig.gate.calls.last == false, "a failed push reopened the gate")
-        rig.pushed.answers.first?(true)          // a late answer to an old push
+        offAnswer?(AnonymiseAck(instance: "serve-a", revision: offRevision))
         await Self.settle()
         rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "a late answer reopened the gate")
-        let m = rig.fleet.managers[Self.running]!
-        m.instance.state = .running(port: 5000)  // a restarted serve on the same port
+        #expect(rig.gate.calls.last == false, "an answer to an older push reopened the gate")
+        rig.pushed.answers.last?(Self.ack(rig, instance: "serve-b"))
+        await Self.settle()
         rig.fleet.syncHandshake()
-        #expect(rig.gate.calls.last == false, "a restart on the same port reopened the gate")
+        #expect(rig.gate.calls.last == false, "another serve's answer reopened the gate")
+    }
+
+    /// On, Off, On again, and the first On's answer arrives last: it is for an
+    /// older push, so the gate stays shut until the current one is confirmed
+    /// (finding 4).
+    @Test func aLateAnswerToAnEarlierOnIsNotThisOne() async throws {
+        let rig = try Self.gateRig(on: false); defer { rig.cleanup() }
+        rig.fleet.syncHandshake()
+        rig.set(true)
+        await Self.settle()
+        let firstOn = rig.pushed.answers.last
+        let firstRevision = rig.fleet.anonymiseRevision
+        rig.set(false)
+        await Self.settle()
+        rig.set(true)
+        await Self.settle()
+        firstOn?(AnonymiseAck(instance: "serve-a", revision: firstRevision))
+        await Self.settle()
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == false, "a late answer to the first On reopened the gate")
+        rig.pushed.answers.last?(Self.ack(rig))
+        await Self.settle()
+        #expect(rig.gate.calls.last == true)
+    }
+
+    /// A late failure after a good confirmation does not erase it (finding 4).
+    @Test func aLateFailureLeavesAGoodConfirmationStanding() async throws {
+        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
+        rig.fleet.syncHandshake()
+        let early = rig.pushed.answers.last
+        rig.fleet.syncHandshake()
+        rig.pushed.answers.last?(Self.ack(rig))
+        await Self.settle()
+        #expect(rig.gate.calls.last == true, "precondition: confirmed")
+        early?(nil)
+        await Self.settle()
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == true, "a late failure erased a good confirmation")
+    }
+
+    /// A serve restarted on the same port is a new serve: the old one's
+    /// confirmation is not its own (finding 5); a project discarded and recreated
+    /// starts with none.
+    @Test func aRestartedOrRecreatedServeIsNotConfirmed() async throws {
+        let rig = try Self.gateRig(on: true); defer { rig.cleanup() }
+        rig.fleet.syncHandshake()
+        rig.pushed.answers.last?(Self.ack(rig))
+        await Self.settle()
+        #expect(rig.gate.calls.last == true, "precondition: confirmed")
+        rig.fleet.managers[Self.running]!.instance.mcpInstanceID = "serve-b"
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == false, "a restarted serve inherited the old confirmation")
+        rig.pushed.answers.last?(Self.ack(rig, instance: "serve-b"))
+        await Self.settle()
+        #expect(rig.gate.calls.last == true)
+
+        rig.fleet.discard(Self.running)
+        let m = rig.fleet.manager(for: Self.running)
+        m.instance.state = .running(port: 5000)
+        m.instance.mcpInstanceID = "serve-b"
+        m.instance.currentProjectPath = "/studies/running"
+        rig.fleet.syncHandshake()
+        #expect(rig.gate.calls.last == false, "a recreated serve kept the discarded one's confirmation")
     }
 
     /// Off opens it again, without waiting for any answer: a serve still on On

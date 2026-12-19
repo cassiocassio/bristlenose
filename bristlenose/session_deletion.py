@@ -26,7 +26,6 @@ the moving was cut off, carried through if the purge was.
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import logging
@@ -427,26 +426,23 @@ def delete(
     Raises :class:`DeletionRefusedError` with nothing changed, or :class:`DeletionFailedError` with
     every moved file moved back.
     """
-    preview = prepare(project_dir, session_id, busy_kinds=busy_kinds)
-    if preview.refusal is not None:
-        raise DeletionRefusedError(preview.refusal)
-    if digest != preview.digest:
-        raise DeletionRefusedError(REFUSE_CHANGED)
+    from bristlenose.utils import study_lock
+
     output_dir = output_dir_of(project_dir)
-    journal_path = _journal_path(output_dir)
-    journal_path.parent.mkdir(parents=True, exist_ok=True)
-    # Marked, then looked: the claim is the mark a starting run also takes (``hold_for_run``),
-    # and only then is "is a run in progress?" asked again. ``prepare`` asked before the
-    # mark, so a run that started in between went unseen (found by review, 19 Dec 2026).
-    if not _claim(journal_path, kind="delete"):
-        held = _read_json(_claim_path(journal_path))
-        raise DeletionRefusedError(
-            REFUSE_RUNNING if isinstance(held, dict) and held.get("kind") == "run"
-            else REFUSE_DELETING
-        )
-    try:
-        if _run_in_progress(output_dir):
-            raise DeletionRefusedError(REFUSE_RUNNING)
+    # Taken, then looked: every check runs under the study's lock, which a starting run holds
+    # shared and a recovery exclusive, so nothing they do can fall between a look and the
+    # first move (found by review, 19 Dec 2026). Never waited for: a run holds it for hours.
+    with study_lock.exclusive(output_dir, wait=0) as taken:
+        if not taken:
+            # Which words, only: the lock has decided.
+            raise DeletionRefusedError(
+                REFUSE_DELETING if _journal_path(output_dir).exists() else REFUSE_RUNNING
+            )
+        preview = prepare(project_dir, session_id, busy_kinds=busy_kinds)
+        if preview.refusal is not None:
+            raise DeletionRefusedError(preview.refusal)
+        if digest != preview.digest:
+            raise DeletionRefusedError(REFUSE_CHANGED)
         engine = None
         if db_factory is None:
             # Found 18 Dec 2026: a damaged database was opened only after the move, so the
@@ -459,8 +455,6 @@ def delete(
         finally:
             if engine is not None:
                 engine.dispose()
-    finally:
-        _release(journal_path)
 
 
 def _refuse_if_changed_elsewhere(db_factory: Callable[[], Any]) -> None:
@@ -500,9 +494,6 @@ def _delete_opened(
 ) -> Outcome:
     journal: dict[str, Any] = {
         "version": JOURNAL_VERSION, "session_id": session_id, "state": "moving", "moves": [],
-        # Who is deleting, so a run starting meanwhile leaves the journal alone
-        # (``finish_unfinished``). Optional: a journal without it is read as before.
-        **_owner(),
     }
     _write_journal(output_dir, journal)
     outcome = Outcome(session_id)
@@ -519,9 +510,7 @@ def _delete_opened(
     except Exception as exc:
         if _undo_moves(journal["moves"]):
             # Some files couldn't be put back: keep the journal, so the next start tries
-            # again and the folder isn't read as the whole session. Disowned, or a run
-            # would wait for this live serve for as long as it runs (review, 19 Dec 2026).
-            _disown(output_dir, journal)
+            # again and the folder isn't read as the whole session.
             raise DeletionFailedError(
                 f"{exc}; some files could not be moved back", stranded=True,
             ) from exc
@@ -529,12 +518,9 @@ def _delete_opened(
         raise DeletionFailedError(str(exc)) from exc
     journal["state"] = "purging"
     _write_journal(output_dir, journal)
-    try:
-        _finish_purge(project_dir, output_dir, session_id, db_factory, expect=journal)
-    except BaseException:
-        # Left for a later start to finish, which it may: this process is done with it.
-        _disown(output_dir, journal)
-        raise
+    # A purge that raises leaves its journal for the next start, which may finish it as soon
+    # as this delete lets go of the study's lock.
+    _finish_purge(project_dir, output_dir, session_id, db_factory, expect=journal)
     logger.info(
         "deleted session %s: %d file(s) to the Trash, %d to the bin folder",
         session_id, len(outcome.trashed), len(outcome.binned),
@@ -572,118 +558,13 @@ def _undo_moves(moves: list[dict[str, Any]]) -> list[str]:
     return stranded
 
 
-def _owner() -> dict[str, Any]:
-    from bristlenose.run_lifecycle import _ps_start_time
-
-    return {"pid": os.getpid(), "start_time": _ps_start_time(os.getpid())}
-
-
-def _disown(output_dir: Path, journal: dict[str, Any]) -> None:
-    """Rewrite this process's journal without its owner, so another start may finish it."""
-    path = _journal_path(output_dir)
-    if _read_json(path) != journal:
-        return  # finished, or another delete's by now
-    journal.pop("pid", None)
-    journal.pop("start_time", None)
-    try:
-        _write_journal(output_dir, journal)
-    except OSError:
-        logger.warning("could not release a failed delete's journal", exc_info=True)
-
-
-def _claim_path(path: Path) -> Path:
-    return path.with_name(path.name + ".claim")
-
-
-def _claim(path: Path, kind: str = "recovery") -> bool:
-    """Take the one claim to finish this journal; False if another live process holds it.
-
-    Two starts finishing the same dead owner's journal both purged it, and the second's
-    unlink could take a NEW delete's journal (found by review, 19 Dec 2026). The claim is
-    an ``O_EXCL`` file naming its process; one a dead process left is set aside by an
-    atomic rename and handed back if what was renamed turns out to be a fresh claim.
-    """
-    claim = _claim_path(path)
-    for _ in range(3):
-        try:
-            fd = os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        except FileExistsError:
-            held = _read_json(claim)
-            if isinstance(held, dict) and (held.get("pid") == os.getpid() or _owner_alive(held)):
-                return False
-            stale = claim.with_name(f"{claim.name}.stale-{os.getpid()}")
-            try:
-                os.rename(claim, stale)
-            except FileNotFoundError:
-                continue
-            if _read_json(stale) != held:
-                # Another start took a fresh claim in between: give it back.
-                with contextlib.suppress(FileExistsError):
-                    os.link(stale, claim)
-                stale.unlink(missing_ok=True)
-                return False
-            stale.unlink(missing_ok=True)
-            continue
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps({**_owner(), "kind": kind}))
-        return True
-    return False
-
-
-def hold_for_run(project_dir: Path, *, wait_for_delete: float = 60.0) -> Callable[[], None]:
-    """Hold off a Delete Session while a run starts; returns the release.
-
-    A run used to check for a delete before it published "running", so a delete that
-    started in between went ahead, and under ``--clean`` the run set the output folder
-    aside while the delete purged inside it (found by review, 19 Dec 2026). The run takes
-    the delete's own claim from that check until ``run_started`` is written, so a delete
-    refuses with ``run_in_progress`` in the meantime and sees the run after it.
-
-    A delete holding the claim is waited for, up to ``wait_for_delete`` seconds, then
-    refused with :class:`DeleteInProgressError`. Another run holding it is left to
-    ``run_lifecycle``, which refuses a second run itself.
-    """
-    import time
-
-    path = _journal_path(output_dir_of(project_dir))
-    if not path.parent.is_dir():
-        return lambda: None  # no output yet: nothing could be deleting from it
-    deadline = time.monotonic() + wait_for_delete
-    while True:
-        if _claim(path, kind="run"):
-            return lambda: _release(path)
-        held = _read_json(_claim_path(path))
-        if isinstance(held, dict) and held.get("kind") == "run":
-            return lambda: None
-        if time.monotonic() >= deadline:
-            raise DeleteInProgressError("a session is being deleted from this study now")
-        time.sleep(0.1)
-
-
-def _release(path: Path) -> None:
-    claim = _claim_path(path)
-    held = _read_json(claim)
-    if isinstance(held, dict) and held.get("pid") == os.getpid():
-        claim.unlink(missing_ok=True)
-
-
-def _owner_alive(data: dict[str, Any]) -> bool:
-    """Whether another live process wrote this journal (pid and start time both match)."""
-    from bristlenose.run_lifecycle import _is_alive_owned
-
-    pid = data.get("pid")
-    if not isinstance(pid, int) or pid == os.getpid():
-        return False
-    try:
-        return _is_alive_owned({"pid": pid, "start_time": data.get("start_time")})
-    except Exception:
-        logger.warning("could not tell whether a delete's process is alive", exc_info=True)
-        return False
+def has_unfinished(output_dir: Path) -> bool:
+    """Whether a delete left its journal: cheap, and taken under no lock."""
+    return _journal_path(output_dir).exists()
 
 
 def finish_unfinished(
-    project_dir: Path, db_factory: Callable[[], Any] | None = None,
-    *, wait_for_owner: float = 60.0,
+    project_dir: Path, db_factory: Callable[[], Any] | None = None, *, wait: float = 60.0,
 ) -> str | None:
     """Finish a delete a crash cut off. Returns what was done ("moved_back", "finished") or None.
 
@@ -691,45 +572,24 @@ def finish_unfinished(
     off: carried through, so the session goes. Called by a serve start before it imports,
     and by a run before it scans.
 
-    A journal another live process is writing is not cut off: a run started on the Mac
-    while the serve deleted used to undo or repeat that delete (found 18 Dec 2026). It is
-    waited for, up to ``wait_for_owner`` seconds, and then refused with
-    :class:`DeleteInProgressError`, nothing touched.
+    Under the study's lock, exclusive: a live delete holds it, so a journal read under it is
+    one nobody is writing. A holder that outlasts ``wait`` seconds (a delete in another
+    process, or a run) raises :class:`DeleteInProgressError` with nothing touched.
     """
-    import time
+    from bristlenose.utils import study_lock
 
     output_dir = output_dir_of(project_dir)
     path = _journal_path(output_dir)
-    data = _read_json(path)
-    if isinstance(data, dict) and _owner_alive(data):
-        deadline = time.monotonic() + wait_for_owner
-        while time.monotonic() < deadline:
-            time.sleep(0.1)
-            data = _read_json(path)
-            if not (isinstance(data, dict) and _owner_alive(data)):
-                break
-        else:
+    with study_lock.exclusive(output_dir, wait) as taken:
+        if not taken:
             raise DeleteInProgressError("a session is being deleted from this study now")
-        if data is None and not path.exists():
-            return None  # the owner finished meanwhile
-    if not isinstance(data, dict):
-        if path.exists():
-            logger.warning("an unreadable delete journal; setting it aside")
-            path.replace(path.with_suffix(".unreadable"))
-        return None
-    if not _claim(path):
-        raise DeleteInProgressError("another process is finishing this study's delete now")
-    try:
-        # Read again under the claim: another start may have finished it, or a new delete
-        # (live, owned) written its own, since the first read.
         data = _read_json(path)
         if not isinstance(data, dict):
+            if path.exists():
+                logger.warning("an unreadable delete journal; setting it aside")
+                path.replace(path.with_suffix(".unreadable"))
             return None
-        if _owner_alive(data):
-            raise DeleteInProgressError("a session is being deleted from this study now")
         return _finish_claimed(project_dir, output_dir, path, data, db_factory)
-    finally:
-        _release(path)
 
 
 def _finish_claimed(

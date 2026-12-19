@@ -546,6 +546,17 @@ def london(pin_local_zone):
 
 
 @pytest.fixture(autouse=True)
+def no_study_lock_left_held():
+    """A run holds its study's lock shared until its process exits (``utils.study_lock``).
+    In pytest the process is the whole worker, so a CLI run under ``CliRunner`` would hold
+    it through every later test, and a delete there would refuse as if a run were live."""
+    yield
+    from bristlenose.utils import study_lock
+
+    study_lock.release_all()
+
+
+@pytest.fixture(autouse=True)
 def no_run_signal_handlers_left_behind():
     """A test that runs a CLI command leaves run_lifecycle's SIGINT/SIGTERM/SIGHUP
     handlers installed, as the CLI does for the life of its process. In pytest

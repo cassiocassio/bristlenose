@@ -110,10 +110,14 @@ def get_deletion(project_id: int, session_id: str, request: Request) -> Deletion
             # must not run under a pass that reads them (found by review, 19 Dec 2026).
             with busy.working("delete"):
                 if not [k for k in busy.active_kinds() if k != "delete"]:
-                    sd.finish_unfinished(project_dir, request.app.state.db_factory)
+                    # Never waited for: another process holding the lock leaves it
+                    # unfinished, and the preview says so.
+                    sd.finish_unfinished(project_dir, request.app.state.db_factory, wait=0)
                     request.app.state.data_version = (
                         getattr(request.app.state, "data_version", 0) + 1
                     )
+        except sd.DeleteInProgressError:
+            logger.info("a delete is in flight in another process; left unfinished")
         except Exception:
             logger.warning("could not finish a delete that was cut off", exc_info=True)
         finally:

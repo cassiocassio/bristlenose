@@ -1768,7 +1768,7 @@ def run(
         output_dir = input_dir / "bristlenose-output"
 
     _refuse_unsafe_study(output_dir)
-    _release_delete_hold = _finish_cut_off_delete(input_dir, output_dir)
+    _finish_cut_off_delete(input_dir, output_dir)
 
     # A hard crash runs no handler, so the previous run's report may still be
     # sitting in a stashed backup with nothing pointing at it. Recover it BEFORE
@@ -1983,10 +1983,6 @@ def run(
             )
             setup_logging(output_dir=output_dir, verbose=verbose)
             if output_stash is not None:
-                # The hold on Delete Session went aside with the folder: taken again in
-                # the new one, until "running" is published (found by review, 19 Dec 2026).
-                _release_delete_hold = _rehold_after_stash(input_dir, _release_delete_hold)
-            if output_stash is not None:
                 # Must not raise: a failure here would end the run before it
                 # starts, for a carry whose loss costs only a re-minted id or a
                 # worse start.
@@ -2033,8 +2029,6 @@ def run(
         # which is the single most likely way a run ends early — has to reach the same
         # decision. One place to get right rather than four.
         with run_lifecycle(output_dir, KindEnum.RUN, _startup_checked=True) as _run_handle:
-            # "Running" is published: a delete sees the run from here, so it is let go.
-            _release_delete_hold()
             pipeline.set_progress_sink(_run_handle.progress)
             # `--clean` reads every file even when the stash above failed and
             # the run writes over the previous output: the freeze on an
@@ -2265,7 +2259,7 @@ def transcribe(
         output_dir = input_dir / "bristlenose-output"
 
     _refuse_unsafe_study(output_dir)
-    _release_delete_hold = _finish_cut_off_delete(input_dir, output_dir)
+    _finish_cut_off_delete(input_dir, output_dir)
 
     settings_kwargs: dict[str, object] = {
         "output_dir": output_dir,
@@ -2288,7 +2282,6 @@ def transcribe(
     pipeline = Pipeline(settings, verbose=verbose)
     try:
         with run_lifecycle(output_dir, KindEnum.TRANSCRIBE_ONLY) as _run_handle:
-            _release_delete_hold()  # "running" is published: a delete sees the run now
             # A model or language asked for is a transcription asked for again:
             # the cache's fingerprint carries neither (R115).
             result = asyncio.run(pipeline.run_transcription_only(
@@ -2375,6 +2368,8 @@ def analyze(
             output_dir = transcripts_dir.parent / "bristlenose-output"
 
     _refuse_unsafe_study(output_dir)
+    # An analysis rewrites the study's output too: it holds the study's lock as a run does.
+    _finish_cut_off_delete(output_dir.parent, output_dir)
 
     if codebook is not None:
         _validate_codebook_slug(codebook)
@@ -3014,62 +3009,41 @@ def status(
     _report_stashed_output(output_dir)
 
 
-def _finish_cut_off_delete(input_dir: Path, output_dir: Path) -> Callable[[], None]:
-    """A Delete Session a crash cut off is undone or finished before a run scans the folder.
+def _finish_cut_off_delete(input_dir: Path, output_dir: Path) -> None:
+    """Hold the study's lock shared for this run, after a cut-off Delete Session is finished.
 
-    Otherwise a run would read a half-moved session's remaining files as the session. Only for
-    the study's own output folder: the journal lives there.
-
-    Returns the release of the hold a starting run keeps on Delete Session
-    (``session_deletion.hold_for_run``): call it once ``run_started`` is written. A run that
-    exits first leaves a hold no live process owns, which the next claimant sets aside.
+    Taken, then looked: the lock (``utils.study_lock``) is held from here until the process
+    ends, so a delete refuses while the run starts and runs, and the journal is looked for
+    only under it (found by review, 19 Dec 2026). A journal found is finished or undone
+    under the lock exclusive, then the shared hold is taken again; otherwise a run would
+    read a half-moved session's remaining files as the session. Recovery only for the
+    study's own output folder: the journal lives there.
     """
-    from bristlenose.session_deletion import finish_unfinished, hold_for_run, output_dir_of
+    from bristlenose import session_deletion as sd
+    from bristlenose.utils import study_lock
 
+    def refuse() -> NoReturn:
+        _say(MessageKind.ERROR, "A session is being deleted from this study. "
+             "Try again once it has finished.")
+        raise typer.Exit(1)
+
+    if not study_lock.hold_shared_for_process(output_dir, wait=60.0):
+        refuse()
     try:
-        same = output_dir.resolve() == output_dir_of(input_dir).resolve()
+        same = output_dir.resolve() == sd.output_dir_of(input_dir).resolve()
     except OSError:
-        return lambda: None
-    if not same:
-        return lambda: None
-    from bristlenose.session_deletion import DeleteInProgressError
-
+        return
+    if not same or not sd.has_unfinished(output_dir):
+        return
+    study_lock.drop_shared(output_dir)
     try:
-        finish_unfinished(input_dir)
-        release = hold_for_run(input_dir)
-    except DeleteInProgressError:
-        _say(MessageKind.ERROR, "A session is being deleted from this study. "
-             "Try again once it has finished.")
-        raise typer.Exit(1) from None
-    import atexit
-
-    atexit.register(release)
-    return release
-
-
-def _rehold_after_stash(input_dir: Path, previous: Callable[[], None]) -> Callable[[], None]:
-    """Take the run's hold on Delete Session again in the output folder a stash left new.
-
-    The previous hold's file went aside with the old folder; its release is kept too, so a
-    stash put back on failure gives its file back to nobody live.
-    """
-    import atexit
-
-    from bristlenose.session_deletion import DeleteInProgressError, hold_for_run
-
-    try:
-        fresh = hold_for_run(input_dir)
-    except DeleteInProgressError:
-        _say(MessageKind.ERROR, "A session is being deleted from this study. "
-             "Try again once it has finished.")
-        raise typer.Exit(1) from None
-    atexit.register(fresh)
-
-    def release() -> None:
-        fresh()
-        previous()
-
-    return release
+        sd.finish_unfinished(input_dir)
+    except sd.DeleteInProgressError:
+        refuse()
+    if not study_lock.hold_shared_for_process(output_dir, wait=60.0):
+        refuse()
+    # A journal still here is one no delete can be writing (we hold the lock shared): stranded
+    # files the recovery could not put back, which it tries again at the next start.
 
 
 @app.command(name="delete-session")

@@ -790,12 +790,11 @@
    "since": "0.50.0"
   },
   {
-   "id": "session-deletion-claim",
+   "id": "study-lock",
    "scope": "study",
-   "root": "output",
+   "root": "output-parent",
    "paths": [
-    ".bristlenose/session-deletion.json.claim",
-    ".bristlenose/session-deletion.json.claim.stale-*"
+    ".*.lock"
    ],
    "kind": "record",
    "written_by": [
@@ -804,9 +803,9 @@
    "read_by": [
     "python"
    ],
-   "purpose": "A transient lock naming the process (pid, start time, kind: delete, run or recovery) that holds off every other Delete Session, a run's start and a recovery of an unfinished delete. Taken with O_EXCL and deleted on release. A dead owner's claim is renamed aside as .claim.stale-<pid> by the claimant that finds it, then deleted (or linked back if it turns out to be fresh).",
+   "purpose": "The study's lock (utils.study_lock): an empty file beside the output folder, named after it (.bristlenose-output.lock), so a Re-analyse's stash never moves it. A run holds a kernel flock on it shared for as long as it runs, and a Delete Session, or the recovery of one a crash cut off, holds it exclusive. Created once, never written to and never removed; the lock is the kernel's, released when its holder exits.",
    "version": null,
-   "older_build_on_newer": "ignored by a build without the claim, which never reads it",
+   "older_build_on_newer": "ignored by a build without it, which takes no lock",
    "since": "0.50.0"
   },
   {

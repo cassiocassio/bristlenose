@@ -8,6 +8,7 @@ fake Trash: nothing here touches a real study or the real Trash.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import sqlite3
 import stat
@@ -415,72 +416,6 @@ def test_the_delete_marks_itself_before_it_reads_what_else_is_busy(study, monkey
     assert seen and all(seen)
 
 
-# ── a run that starts while the serve deletes ─────────────────────────
-
-
-def _live_journal(project: Path, pid: int, start_time: str | None) -> Path:
-    import json
-
-    path = project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME
-    path.write_text(json.dumps({
-        "version": sd.JOURNAL_VERSION, "session_id": "s2", "state": "moving",
-        "moves": [], "pid": pid, "start_time": start_time,
-    }), encoding="utf-8")
-    return path
-
-
-def test_a_run_leaves_a_live_delete_alone(study) -> None:
-    """A run's start-up clean-up must not undo or repeat a delete another process is making."""
-    import subprocess
-    import sys
-
-    from bristlenose.run_lifecycle import _ps_start_time
-
-    project, _, _ = study
-    owner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
-    try:
-        start = _ps_start_time(owner.pid)
-        if start is None:
-            pytest.skip("this platform can't read a process's start time")
-        journal = _live_journal(project, owner.pid, start)
-        with pytest.raises(sd.DeleteInProgressError):
-            sd.finish_unfinished(project, wait_for_owner=0.2)
-        assert journal.exists()
-    finally:
-        owner.kill()
-        owner.wait()
-
-
-def test_a_dead_owners_journal_is_finished(study) -> None:
-    import subprocess
-    import sys
-
-    from bristlenose.run_lifecycle import _ps_start_time
-
-    project, _, _ = study
-    owner = subprocess.Popen([sys.executable, "-c", "pass"])
-    start = _ps_start_time(owner.pid) or "gone"
-    owner.wait()
-    journal = _live_journal(project, owner.pid, start)
-    assert sd.finish_unfinished(project, wait_for_owner=0.2) == "moved_back"
-    assert not journal.exists()
-
-
-def test_the_delete_names_its_owner_in_the_journal(study, monkeypatch) -> None:
-    project, sid_of, trash_dir = study
-    beta = sid_of["beta.vtt"]
-    seen: list[dict] = []
-    real = sd._write_journal
-
-    def spy(output_dir, data):
-        seen.append(dict(data))
-        real(output_dir, data)
-
-    monkeypatch.setattr(sd, "_write_journal", spy)
-    _delete(project, beta, trash_dir)
-    assert seen and all(d.get("pid") == os.getpid() for d in seen)
-
-
 class _TouchedError(Exception):
     pass
 
@@ -783,25 +718,7 @@ def test_signals_elaboration_raises_when_a_delete_outlasts_the_wait(monkeypatch)
         asyncio.run(generate_elaborations([object()], "garrett", None, _Db(), 1))
 
 
-def test_a_serve_start_does_not_import_over_a_live_delete(study, monkeypatch) -> None:
-    from bristlenose.server import app as app_module
-    from bristlenose.server import importer
-
-    project, _, _ = study
-
-    def live(*a, **k):
-        raise sd.DeleteInProgressError("live")
-
-    monkeypatch.setattr(sd, "finish_unfinished", live)
-    monkeypatch.setattr(importer, "import_project", lambda *a, **k: pytest.fail("imported"))
-    engine, factory = _db(project)
-    try:
-        assert app_module._import_on_startup(factory, project) is False
-    finally:
-        engine.dispose()
-
-
-# ── who owns a journal, and who may finish it (found by review, 19 Dec 2026) ──
+# ── a journal left behind (found by review, 19 Dec 2026) ──
 
 
 def _journal(project: Path) -> Path:
@@ -824,7 +741,7 @@ def test_a_purge_that_fails_leaves_a_journal_another_start_may_finish(study, mon
     assert "pid" not in data and "start_time" not in data
 
 
-def test_a_delete_whose_files_cannot_go_back_leaves_its_journal_unowned(study, monkeypatch) -> None:
+def test_a_delete_whose_files_cannot_go_back_leaves_its_journal(study, monkeypatch) -> None:
     import json
 
     project, sid_of, trash_dir = study
@@ -836,24 +753,6 @@ def test_a_delete_whose_files_cannot_go_back_leaves_its_journal_unowned(study, m
     assert "pid" not in data
 
 
-def test_the_journal_records_its_process_start_time(study, monkeypatch) -> None:
-    from bristlenose.run_lifecycle import _ps_start_time
-
-    project, sid_of, trash_dir = study
-    seen: list[dict] = []
-    real = sd._write_journal
-
-    def spy(output_dir, data):
-        seen.append(dict(data))
-        real(output_dir, data)
-
-    monkeypatch.setattr(sd, "_write_journal", spy)
-    _delete(project, sid_of["beta.vtt"], trash_dir)
-    expected = _ps_start_time(os.getpid())
-    assert expected is not None
-    assert seen and all(d.get("start_time") == expected for d in seen)
-
-
 def _dead_journal(project: Path) -> Path:
     import json
 
@@ -862,42 +761,6 @@ def _dead_journal(project: Path) -> Path:
         "version": sd.JOURNAL_VERSION, "session_id": "s2", "state": "moving", "moves": [],
     }), encoding="utf-8")
     return path
-
-
-def test_a_journal_another_live_process_is_finishing_is_left_alone(study) -> None:
-    import json
-    import subprocess
-    import sys
-
-    from bristlenose.run_lifecycle import _ps_start_time
-
-    project, _, _ = study
-    journal = _dead_journal(project)
-    owner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
-    try:
-        start = _ps_start_time(owner.pid)
-        if start is None:
-            pytest.skip("this platform can't read a process's start time")
-        claim = journal.with_name(journal.name + ".claim")
-        claim.write_text(json.dumps({"pid": owner.pid, "start_time": start}), encoding="utf-8")
-        with pytest.raises(sd.DeleteInProgressError):
-            sd.finish_unfinished(project, wait_for_owner=0.2)
-        assert journal.exists() and claim.exists()
-    finally:
-        owner.kill()
-        owner.wait()
-
-
-def test_a_claim_a_dead_process_left_is_broken_and_released(study) -> None:
-    import json
-
-    project, _, _ = study
-    journal = _dead_journal(project)
-    claim = journal.with_name(journal.name + ".claim")
-    claim.write_text(json.dumps({"pid": 999_999, "start_time": "never"}), encoding="utf-8")
-    assert sd.finish_unfinished(project, wait_for_owner=0.2) == "moved_back"
-    assert not journal.exists() and not claim.exists()
-    assert not list(journal.parent.glob(journal.name + ".claim*"))
 
 
 def test_a_recovery_never_removes_a_journal_written_while_it_worked(study, monkeypatch) -> None:
@@ -917,7 +780,7 @@ def test_a_recovery_never_removes_a_journal_written_while_it_worked(study, monke
         path.write_text(json.dumps(newer), encoding="utf-8")
 
     monkeypatch.setattr(sd, "purge_outputs", a_new_delete_starts)
-    sd.finish_unfinished(project, wait_for_owner=0.2)
+    sd.finish_unfinished(project, wait=0.2)
     assert json.loads(path.read_text(encoding="utf-8")) == newer
 
 
@@ -960,175 +823,412 @@ def test_a_study_another_build_upgraded_refuses_before_any_file_moves(study, mon
     assert not _journal(project).exists()
 
 
-# ── a run and a delete that start together (found by review, 19 Dec 2026) ──
+# ── the study's lock, across real processes (found by review, 19 Dec 2026) ──
+#
+# Each child is a real second Python process. It says "ready" (or another word) on stdout at
+# the point under test and waits there for a line on stdin: a pipe barrier, never a sleep.
+
+_REPO = Path(__file__).resolve().parent.parent
+
+_PAUSE = '''
+import os, sys
+_IN = sys.stdin
+def pause(word="ready"):
+    os.write(1, (word + "\\n").encode())
+    _IN.readline()
+'''
 
 
-def _nothing_moved(project: Path, trash_dir: Path) -> None:
+class _Child:
+    def __init__(self, code: str, *args: str) -> None:
+        import subprocess
+        import sys
+
+        self.p = subprocess.Popen(
+            [sys.executable, "-c", _PAUSE + code, *args], cwd=_REPO, text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+
+    def expect(self, word: str = "ready") -> None:
+        line = self.p.stdout.readline().strip()
+        if line != word:
+            self.p.kill()
+            _, err = self.p.communicate(timeout=30)
+            raise AssertionError(f"child said {line!r}, not {word!r}:\n{err}")
+
+    def go(self) -> None:
+        self.p.stdin.write("go\n")
+        self.p.stdin.flush()
+
+    def finish(self) -> str:
+        out, err = self.p.communicate("go\n", timeout=120)
+        assert self.p.returncode == 0, err
+        return out
+
+    def kill(self) -> None:
+        self.p.kill()
+        self.p.communicate(timeout=30)
+
+
+def _out(project: Path) -> Path:
+    return project / "bristlenose-output"
+
+
+def _lock_is_free(project: Path) -> bool:
+    """Whether a delete could have the study's lock now. Only free if nobody holds it."""
+    from bristlenose.utils import study_lock
+
+    with study_lock.exclusive(_out(project), wait=0) as taken:
+        return taken
+
+
+_RUN_CLEAN = '''
+from pathlib import Path
+project = Path(sys.argv[1])  # before importing bristlenose.cli, which inserts "run" into argv
+from unittest import mock
+from typer.testing import CliRunner
+from bristlenose.cli import app
+from bristlenose.utils import output_backup
+real_stash = output_backup.stash
+def stash(output_dir, **k):
+    moved = real_stash(output_dir, **k)
+    pause("stashed")
+    return moved
+async def running(*a, **k):
+    pause("running")
+    raise RuntimeError("stopped by the test")
+stubs = [
+    ("bristlenose.cli._print_header", lambda *a, **k: None),
+    ("bristlenose.cli._build_estimator", lambda *a, **k: (None, None)),
+    ("bristlenose.config._populate_keys_from_keychain", lambda s: s),
+    ("bristlenose.cli._maybe_guide_provider_setup", lambda s: None),
+    ("bristlenose.cli._maybe_auto_doctor", lambda s, c: True),
+    ("bristlenose.preflight.api_key.preflight_api_key", lambda **kw: None),
+    ("bristlenose.cli._refuse_unsafe_study", lambda *a, **k: None),
+    ("bristlenose.cli._refuse_unsuitable_input", lambda *a, **k: None),
+    ("bristlenose.utils.output_backup.stash", stash),
+    ("bristlenose.pipeline.Pipeline.run", running),
+]
+for target, value in stubs:
+    mock.patch(target, value).start()
+r = CliRunner().invoke(app, ["run", str(project), "--clean", "--yes", "--no-serve"])
+sys.stderr.write(r.output)
+os.write(1, ("exit %s\\n" % r.exit_code).encode())
+'''
+
+
+def test_t1_a_clean_run_holds_the_lock_from_before_its_stash_until_it_ends(study) -> None:
+    """A delete in another process, while a `run --clean` sets the report aside and while it
+    runs, refuses with run_in_progress and moves nothing."""
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    digest = sd.prepare(project, beta).digest
+    child = _Child(_RUN_CLEAN, str(project))
+    try:
+        child.expect("stashed")
+        assert not _lock_is_free(project)
+        with pytest.raises(sd.DeletionRefusedError) as e:
+            sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+        assert e.value.code == sd.REFUSE_RUNNING
+        child.go()
+        child.expect("running")
+        assert not _lock_is_free(project)  # still held once "running" is published
+        child.go()
+        child.expect("exit 1")
+    finally:
+        child.kill()
     assert (project / "beta.vtt").exists()
     assert not trash_dir.exists() or not any(trash_dir.iterdir())
     assert not _journal(project).exists()
+    assert _lock_is_free(project)  # released when the run's process ended
 
 
-def test_a_delete_refuses_while_a_run_is_starting(study, monkeypatch) -> None:
-    project, sid_of, trash_dir = study
-    release = sd.hold_for_run(project)
+_DELETE_PAUSED = '''
+from pathlib import Path
+from bristlenose import session_deletion as sd
+project, sid, where = Path(sys.argv[1]), sys.argv[2], sys.argv[3].split(",")
+real_prepare, real_move = sd.prepare, sd._move_one
+def prepare(*a, **k):
+    if "prepare" in where:
+        pause()
+    return real_prepare(*a, **k)
+def move_one(*a, **k):
+    if "move" in where:
+        pause()
+    return real_move(*a, **k)
+def purge(*a, **k):
+    pause()
+sd.prepare, sd._move_one = prepare, move_one
+if "purge" in where:
+    sd.purge_outputs = purge
+digest = real_prepare(project, sid).digest
+sd.delete(project, sid, digest, trash=None)
+'''
+
+
+def _short(monkeypatch, wait: float = 0.3) -> None:
+    """The run's 60 s waits, made short: a test must not sit out a real deadline."""
+    from bristlenose.utils import study_lock
+
+    real_hold, real_finish = study_lock.hold_shared_for_process, sd.finish_unfinished
+    monkeypatch.setattr(study_lock, "hold_shared_for_process",
+                        lambda output_dir, wait_=None, **k: real_hold(output_dir, wait))
+    monkeypatch.setattr(sd, "finish_unfinished",
+                        lambda project_dir, db_factory=None, **k: real_finish(
+                            project_dir, db_factory, wait=wait))
+
+
+def test_t2_a_run_refuses_while_another_process_deletes(study, monkeypatch) -> None:
+    """The delete holds its lock from before it looks; a starting run waits, then refuses."""
+    import typer
+
+    import bristlenose.cli as cli
+
+    project, sid_of, _ = study
+    _short(monkeypatch)
+    child = _Child(_DELETE_PAUSED, str(project), sid_of["beta.vtt"], "prepare")
     try:
-        with pytest.raises(sd.DeletionRefusedError) as e:
-            _delete(project, sid_of["beta.vtt"], trash_dir)
+        child.expect()
+        assert not _journal(project).exists()  # nothing a look before the take could see
+        with pytest.raises(typer.Exit) as e:
+            cli._finish_cut_off_delete(project, _out(project))
+        assert e.value.exit_code == 1
     finally:
-        release()
-    assert str(e.value) == sd.REFUSE_RUNNING
-    _nothing_moved(project, trash_dir)
-    _delete(project, sid_of["beta.vtt"], trash_dir)  # released: the delete goes ahead
+        child.kill()
 
 
-def test_a_delete_looks_for_a_run_again_after_it_has_marked_itself(study, monkeypatch) -> None:
-    """A run that published "running" between the preview and the claim is seen."""
+def test_t2b_a_run_looks_for_a_journal_only_after_it_holds_the_lock(study, monkeypatch) -> None:
+    """A delete that dies between a run's look and its take leaves a journal: a run that
+    looked first would never see it, and read the half-moved session as the study."""
+    import bristlenose.cli as cli
+    from bristlenose.utils import study_lock
+
+    project, sid_of, _ = study
+    child = _Child(_DELETE_PAUSED, str(project), sid_of["beta.vtt"], "prepare,move")
+    child.expect()  # holds the lock; no journal yet, so a look now sees nothing
+    real_hold = study_lock.hold_shared_for_process
+    calls: list[int] = []
+
+    def hold(output_dir, wait):
+        if not calls:
+            # Between a look and the take: the delete writes its journal, then dies with
+            # it, its lock released by the kernel.
+            child.go()
+            child.expect()
+            child.kill()
+        calls.append(1)
+        return real_hold(output_dir, wait)
+
+    monkeypatch.setattr(study_lock, "hold_shared_for_process", hold)
+    assert not _journal(project).exists()
+    cli._finish_cut_off_delete(project, _out(project))
+    assert not _journal(project).exists()  # undone: nothing had moved
+    assert (project / "beta.vtt").exists()
+
+
+def test_t3_a_run_finishes_a_delete_killed_mid_purge_then_holds_the_lock(study) -> None:
+    import signal
+
+    import bristlenose.cli as cli
+
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    child = _Child(_DELETE_PAUSED, str(project), beta, "purge")
+    child.expect()
+    child.p.send_signal(signal.SIGKILL)
+    child.p.communicate(timeout=30)
+    data = json.loads(_journal(project).read_text(encoding="utf-8"))
+    assert data["state"] == "purging"
+    cli._finish_cut_off_delete(project, _out(project))
+    assert not _journal(project).exists()
+    assert beta not in sd.known_sessions(_out(project))
+    assert not _lock_is_free(project)  # the run holds it again after the recovery
+    with pytest.raises(sd.DeletionRefusedError):
+        sd.delete(project, beta, "any", trash=None)
+
+
+_RECOVER = '''
+from pathlib import Path
+from bristlenose import session_deletion as sd
+project, role = Path(sys.argv[1]), sys.argv[2]
+if role == "first":
+    real = sd.purge_outputs
+    def purge(*a, **k):
+        pause()
+        return real(*a, **k)
+    sd.purge_outputs = purge
+else:
+    pause("trying")
+print(sd.finish_unfinished(project, wait=60.0))
+'''
+
+
+def test_t4_of_two_recoveries_at_once_exactly_one_finishes_the_delete(study, monkeypatch) -> None:
     project, sid_of, trash_dir = study
-    # The helper's preview and the delete's own prepare see no run; the look after the
-    # claim does.
-    answers = iter([False, False])
-    monkeypatch.setattr(sd, "_run_in_progress", lambda output_dir: next(answers, True))
-    with pytest.raises(sd.DeletionRefusedError) as e:
-        _delete(project, sid_of["beta.vtt"], trash_dir)
-    assert str(e.value) == sd.REFUSE_RUNNING
-    _nothing_moved(project, trash_dir)
-    claim = _journal(project).with_name(sd.JOURNAL_NAME + ".claim")
-    assert not claim.exists()
-
-
-def _held_by(project: Path, kind: str):
-    import json
-    import subprocess
-    import sys
-
-    from bristlenose.run_lifecycle import _ps_start_time
-
-    owner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
-    start = _ps_start_time(owner.pid)
-    if start is None:
-        owner.kill()
-        owner.wait()
-        pytest.skip("this platform can't read a process's start time")
-    claim = _journal(project).with_name(sd.JOURNAL_NAME + ".claim")
-    claim.write_text(json.dumps({"pid": owner.pid, "start_time": start, "kind": kind}),
-                     encoding="utf-8")
-    return owner, claim
-
-
-def test_a_run_refuses_while_another_process_deletes(study) -> None:
-    project, _, _ = study
-    owner, claim = _held_by(project, "delete")
+    beta = sid_of["beta.vtt"]
+    monkeypatch.setattr(sd, "purge_outputs", lambda *a, **k: (_ for _ in ()).throw(OSError("x")))
+    with pytest.raises(OSError):
+        _delete(project, beta, trash_dir)
+    monkeypatch.undo()
+    assert json.loads(_journal(project).read_text(encoding="utf-8"))["state"] == "purging"
+    first = _Child(_RECOVER, str(project), "first")
+    second = _Child(_RECOVER, str(project), "second")
     try:
-        with pytest.raises(sd.DeleteInProgressError):
-            sd.hold_for_run(project, wait_for_delete=0.2)
-        assert claim.exists()
+        first.expect()        # holds the lock, mid-purge
+        second.expect("trying")
+        second.go()           # reads and waits for the lock
+        results = {first.finish().strip(), second.finish().strip()}
     finally:
-        owner.kill()
-        owner.wait()
+        first.kill()
+        second.kill()
+    assert results == {"finished", "None"}
+    assert not _journal(project).exists()
+    assert beta not in sd.known_sessions(_out(project))
 
 
-def test_a_second_run_is_left_to_the_run_lifecycle(study) -> None:
-    project, _, _ = study
-    owner, claim = _held_by(project, "run")
-    try:
-        sd.hold_for_run(project, wait_for_delete=0.2)()  # neither refused nor waited
-        assert claim.exists()
-    finally:
-        owner.kill()
-        owner.wait()
+_HOLD = '''
+from pathlib import Path
+from bristlenose.utils import study_lock
+out, how = Path(sys.argv[1]), sys.argv[2]
+if how == "exclusive":
+    with study_lock.exclusive(out, wait=0) as taken:
+        assert taken
+        pause()
+else:
+    assert study_lock.hold_shared_for_process(out, wait=0)
+    pause()
+'''
 
 
-def test_a_clean_run_holds_off_a_delete_until_it_is_running(study, monkeypatch) -> None:
-    """The caller: `run --clean` holds the claim across the stash, lets it go once running."""
-    from typer.testing import CliRunner
+def test_t5_the_preview_recovers_nothing_while_another_process_holds_the_lock(study) -> None:
+    import time
 
-    from bristlenose.cli import app
-    from bristlenose.utils import output_backup
-    from tests.test_cli_output_backup_wiring import _Result, _seed_report
-
-    project, sid_of, trash_dir = study
-    for target, value in [
-        ("bristlenose.cli._print_header", lambda *a, **k: None),
-        ("bristlenose.cli._build_estimator", lambda *a, **k: (None, None)),
-        ("bristlenose.config._populate_keys_from_keychain", lambda s: s),
-        ("bristlenose.cli._maybe_guide_provider_setup", lambda s: None),
-        ("bristlenose.cli._maybe_auto_doctor", lambda s, c: True),
-        ("bristlenose.preflight.api_key.preflight_api_key", lambda **kw: None),
-        ("bristlenose.cli._refuse_unsafe_study", lambda *a, **k: None),
-        ("bristlenose.cli._refuse_unsuitable_input", lambda *a, **k: None),
-    ]:
-        monkeypatch.setattr(target, value)
-    claim = _journal(project).with_name(sd.JOURNAL_NAME + ".claim")
-    seen: dict[str, object] = {}
-    real_stash = output_backup.stash
-
-    def stash(output_dir, **k):
-        # The window the review named: a delete now must refuse, with nothing moved.
-        seen["held at the stash"] = claim.exists()
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        child = _Child(_HOLD, str(_out(project)), "exclusive")
         try:
-            _delete(project, sid_of["beta.vtt"], trash_dir)
-        except sd.DeletionRefusedError as exc:
-            seen["delete"] = str(exc)
-        seen["beta stayed"] = (project / "beta.vtt").exists()
-        return real_stash(output_dir, **k)
-
-    def estimator(*a, **k):
-        # After the stash, before "running": the hold is back, in the new output folder.
-        seen["held after the stash"] = claim.exists()
-        return (None, None)
-
-    monkeypatch.setattr("bristlenose.cli._build_estimator", estimator)
-
-    async def pipeline_run(_self, _in, out, *a, **k):
-        seen["released once running"] = not claim.exists()
-        _seed_report(Path(out), "new")
-        return _Result()
-
-    monkeypatch.setattr(output_backup, "stash", stash)
-    monkeypatch.setattr("bristlenose.pipeline.Pipeline.run", pipeline_run)
-    CliRunner().invoke(app, ["run", str(project), "--clean", "--yes", "--no-serve"])
-    assert seen.get("held at the stash") is True, seen
-    assert seen.get("delete") == sd.REFUSE_RUNNING
-    assert seen.get("beta stayed") is True
-    assert seen.get("held after the stash") is True
-    assert seen.get("released once running") is True
+            child.expect()
+            journal = _dead_journal(project)  # after the start: it would finish it
+            started = time.monotonic()
+            shown = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()
+            took = time.monotonic() - started
+        finally:
+            child.kill()
+    assert shown["refusal"] == sd.REFUSE_UNFINISHED
+    assert journal.exists()
+    assert took < 10, took  # never waited for the lock
 
 
-def test_every_claim_file_name_is_registered(study, monkeypatch) -> None:
-    """The register's literal sweep can't see a name built at runtime: take one and look.
+def test_t6_a_serve_start_beside_a_running_analysis_does_not_wait(study) -> None:
+    import time
 
-    ``session-deletion.json.claim`` and its ``.stale-<pid>`` form are built from the
-    journal's name, so they went unregistered with a green register test (19 Dec 2026).
-    """
-    import json
-    import subprocess
+    from bristlenose.server import app as app_module
+
+    project, _, _ = study
+    child = _Child(_HOLD, str(_out(project)), "shared")
+    try:
+        child.expect()
+        engine, factory = _db(project)
+        try:
+            started = time.monotonic()
+            assert app_module._import_on_startup(factory, project) is True
+            took = time.monotonic() - started
+        finally:
+            engine.dispose()
+    finally:
+        child.kill()
+    assert took < 10, took
+
+
+def test_t6b_a_serve_start_does_not_import_over_a_live_delete(study, monkeypatch) -> None:
+    from bristlenose.server import app as app_module
+    from bristlenose.server import importer
+
+    project, _, _ = study
+    _short(monkeypatch)
+    monkeypatch.setattr(importer, "import_project", lambda *a, **k: pytest.fail("imported"))
+    child = _Child(_HOLD, str(_out(project)), "exclusive")
+    try:
+        child.expect()
+        _dead_journal(project)
+        engine, factory = _db(project)
+        try:
+            assert app_module._import_on_startup(factory, project) is False
+        finally:
+            engine.dispose()
+    finally:
+        child.kill()
+
+
+def test_t7_a_contended_delete_names_what_holds_the_study(study) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    digest = sd.prepare(project, beta).digest
+    child = _Child(_HOLD, str(_out(project)), "exclusive")
+    try:
+        child.expect()
+        with pytest.raises(sd.DeletionRefusedError) as e:
+            sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+        assert e.value.code == sd.REFUSE_RUNNING
+        _dead_journal(project)
+        with pytest.raises(sd.DeletionRefusedError) as e:
+            sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+        assert e.value.code == sd.REFUSE_DELETING
+    finally:
+        child.kill()
+    assert (project / "beta.vtt").exists()
+
+
+def test_t9_the_lock_file_stays_one_file_across_holds(study) -> None:
+    from bristlenose.utils import study_lock
+
+    project, _, _ = study
+    path = study_lock.lock_path(_out(project))
+    with study_lock.exclusive(_out(project), wait=0) as taken:
+        assert taken
+    inode = path.stat().st_ino
+    assert study_lock.hold_shared_for_process(_out(project), wait=0)
+    study_lock.drop_shared(_out(project))
+    with study_lock.exclusive(_out(project), wait=0):
+        pass
+    assert path.stat().st_ino == inode
+    assert path.stat().st_size == 0
+
+
+@pytest.mark.parametrize("why", ["no fcntl", "ENOTSUP"])
+def test_t10_a_folder_that_cannot_be_locked_deletes_unlocked_with_a_warning(
+        study, monkeypatch, caplog, why) -> None:
+    """Fail-open on purpose, as the settle lock does; failing closed is the owner's call."""
+    import errno
+    import logging
     import sys
 
+    from bristlenose.utils import study_lock
+
+    project, sid_of, trash_dir = study
+    if why == "no fcntl":
+        monkeypatch.setitem(sys.modules, "fcntl", None)
+    else:
+        import fcntl
+
+        def unsupported(fd, op):
+            raise OSError(errno.ENOTSUP, "Operation not supported")
+
+        monkeypatch.setattr(fcntl, "flock", unsupported)
+    monkeypatch.setattr(study_lock, "_warned", set())
+    with caplog.at_level(logging.WARNING, logger="bristlenose.utils.study_lock"):
+        _delete(project, sid_of["beta.vtt"], trash_dir)
+    assert not (project / "beta.vtt").exists()
+    assert any("no study lock on" in r.getMessage() for r in caplog.records)
+
+
+def test_the_lock_file_is_registered(study) -> None:
+    from bristlenose.utils import study_lock
     from tests.test_persisted_files_register import _owner
 
     project, _, _ = study
-    out = project / "bristlenose-output"
-    made: list[Path] = []
-    real_rename = sd.os.rename
-
-    def rename(src, dst):
-        made.append(Path(dst))
-        return real_rename(src, dst)
-
-    monkeypatch.setattr(sd.os, "rename", rename)
-    release = sd.hold_for_run(project)
-    claim = _journal(project).with_name(sd.JOURNAL_NAME + ".claim")
-    made.append(claim)
-    assert claim.exists()
-    release()
-    gone = subprocess.Popen([sys.executable, "-c", "pass"])
-    gone.wait()
-    claim.write_text(json.dumps({"pid": gone.pid, "start_time": "x", "kind": "run"}),
-                     encoding="utf-8")
-    sd.hold_for_run(project)()  # a dead owner's claim is set aside, under its stale name
-    stale = [p for p in made if ".stale-" in p.name]
-    assert stale, made
-    for p in made:
-        rel = p.relative_to(out).as_posix()
-        assert _owner(rel, "output") == "session-deletion-claim", rel
+    with study_lock.exclusive(_out(project), wait=0):
+        pass
+    rel = study_lock.lock_path(_out(project)).relative_to(project).as_posix()
+    assert _owner(rel, "output-parent") == "study-lock", rel

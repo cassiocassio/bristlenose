@@ -1508,3 +1508,25 @@ def test_a_serve_start_that_recovers_a_journal_imports_under_the_lock(study, mon
     assert not _journal(project).exists()
     assert seen == {"free during": False}
     assert _lock_is_free(project)
+
+
+@needs_flock
+def test_the_cli_refuses_a_delete_during_a_run_at_once_and_says_why(study) -> None:
+    """Found in the orchestrator's walk, 19 Dec 2026: with no journal to finish, the CLI
+    still waited 60 s for the study's lock behind a run, then said another session was
+    being deleted."""
+    import time
+
+    project, sid_of, _ = study
+    child = _Child(_HOLD, str(_out(project)), "shared")  # a run, waiting at its question
+    try:
+        child.expect()
+        started = time.monotonic()
+        r = _cli(["delete-session", str(project), sid_of["beta.vtt"], "--yes"])
+        took = time.monotonic() - started
+    finally:
+        child.kill()
+    assert r.exit_code == 1, r.output
+    assert "An analysis is running on this study." in " ".join(r.output.split()), r.output
+    assert took < 5, took
+    assert (project / "beta.vtt").exists()

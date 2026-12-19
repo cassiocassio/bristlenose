@@ -3090,9 +3090,14 @@ def delete_session(
         raise typer.Exit(1)
     sid = session if session.startswith("s") else f"s{session}"
     _refuse_unsafe_study(output_dir)
-    # A delete a crash cut off is finished (or undone) before another starts.
+    # A delete a crash cut off is finished (or undone) before another starts. Only when there
+    # is one: the recovery waits for the study's lock, which a run holds for as long as it
+    # runs, so a delete during a run sat a minute and then gave the wrong reason (found
+    # 19 Dec 2026). Looked at unlocked, which is safe: the delete itself looks again under
+    # the lock, and refuses run_in_progress there.
     try:
-        sd.finish_unfinished(project_dir)
+        if sd.has_unfinished(output_dir):
+            sd.finish_unfinished(project_dir)
     except sd.DeleteInProgressError:
         _say(MessageKind.ERROR, "Another session is being deleted from this study. "
              "Try again once it has finished.")

@@ -200,6 +200,11 @@ final class GetInfoPresenter: NSObject, NSPopoverDelegate, NSWindowDelegate {
                     ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     fill.animator().alphaValue = 1
                 }, completionHandler: settle)
+                // A backstop: under a full test suite's load the completion handler
+                // was seen not to run at all (red twice, 20 Dec 2026, green alone),
+                // which leaves the blur sampling the desktop for good. `settle` is
+                // idempotent, so whichever comes second does nothing new.
+                DispatchQueue.main.asyncAfter(deadline: .now() + GetInfoView.tearOffFade + 0.3, execute: settle)
             }
         }
         w.title = i18n.t("desktop.getInfo.windowTitle", ["name": model.project.name])

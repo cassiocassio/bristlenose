@@ -441,6 +441,53 @@ Run `scripts/bump-version.py` (`bristlenose/__init__.py` is the single source of
 
 ## Changelog
 
+**0.50.0** — _20 Dec 2026_
+
+You can delete one session from a study, and older studies are updated safely, on a copy if you choose. Quotes keep more of what participants said, a quote's time and clip follow the words said, Anonymise covers every export, and a running report opens only from the link Bristlenose gives it.
+
+**New**
+
+- **Delete Session.** One session leaves the study: its transcript and quotes go, the files it was made from move to the Trash, and the other sessions keep their numbers. It can't start during an analysis, and when it refuses it says why.
+- **Work on a Copy.** Before an older study is updated, you can have Bristlenose copy it and update the copy, leaving the original as it was. A full disk offers another place, and a copy cut short by a quit or crash is cleaned up at the next launch.
+- **Get Info** for a project, in the Project menu: where it is, what its last run used, and how long each stage took.
+- **FigJam export,** beside Miro.
+- **What's new after you add an interview is marked.** New sections and themes carry a highlighter, and a dot in Contents shows where each one is until you dismiss it.
+
+**Improved**
+
+- **Older studies open with all their work,** after a copy is kept beside them. A study that can't be updated is left exactly as it was, with a sentence saying why, and one made by a newer version is refused untouched.
+- **Quotes keep more of what participants said.** Under Claude Sonnet 5.5, long answers lost about half their words; they now keep nearly all of them.
+- **A quote's time, clip and length follow its first and last words,** not the stored times of its paragraph.
+- **Anonymise is one setting for all your studies,** and covers every export: the report, spreadsheets, copied quotes and clips, which no longer carry the quote's words or the recording's own metadata. Connected agents always get participant codes in this version.
+- **The bracketed lead-in above a quote is in your interface language.** The quotes themselves are never translated.
+- **ChatGPT's default is GPT-6.1 Terra,** which keeps participants' exact words and costs less per study. Analyses take longer.
+- **Gemini's default is Gemini 4 Hydrogen.** It found more quotes, all word for word, about three times faster.
+- **The cost estimate before a run allows for how long the interviews are.** It read up to 2.7 times high on short interviews and about 0.6 times on long ones. Every cost figure in the terminal now says it is an estimate.
+- **An interview that comes back with far fewer quotes than the rest is named at the end of the run,** and one with no quotes says how to retry it.
+- **When a ChatGPT key reaches its own spend limit,** Bristlenose says so and points at the key, not at the account's credit.
+- **Agents can see who was in each session** and how many quotes each person has, count people as well as quotes, and find quotes by length.
+- **The Mac app is a smaller download** and no longer asks macOS to let it compile code at run time.
+- **The Mac app has its own icon,** and the report's header carries the fish with the study's name as its title.
+- **The Mac app feels more like a Mac app:** the report no longer bounces as one sheet when you scroll past its ends; the Quotes search field no longer grabs the cursor, and its star fills when on; View ▸ All Quotes only leaves Starred, and View ▸ Clear All Filters clears everything; Break Long Quoted Paragraphs moved to the Display popover; Connect an Agent moved to the Project menu; and About Bristlenose shows only what you can't find elsewhere.
+- **The panel keys work on German, French, Scandinavian and other keyboards** that type brackets with Option or AltGr.
+- **Settings shows whether notifications are on as macOS has them,** with System Settings one click away, rather than a switch that could disagree.
+- **The App Store version always transcribes with Whisper's best model.**
+
+**Fixed**
+
+- **The newest Claude models stopped every analysis at its first step.** Sonnet 5.5, Opus 5.5 and Fable 5.2 now run.
+- **A running report and its recordings opened for anyone on the computer who found the address.** They now need the link Bristlenose gives, including when another account uses the same Mac.
+- **Renaming a project in the sidebar didn't rename it in the report.** The report, its exports and connected agents now use the new name.
+- **Reports named in Japanese, Russian, Hebrew, Danish and other scripts got a mangled or empty file name.**
+- **The cost estimate before a Gemini analysis was far too low.** Gemini's thinking is billed as output and the estimate left it out.
+- **A long interview whose recording put much of the participant's speech under the moderator could be lost** when quote extraction ran out of time. The participant's half is now kept.
+- **Quotes from the start of an interview were filed under no topic or the next one.**
+- **A discussion guide chosen during an analysis was ignored.** The study runs again when that analysis ends.
+- **Moderators made by mistake piled up** in the transcript's speaker list.
+- **Clicking a second quote while the player opened played the first,** and after the report reloaded a timecode click could do nothing.
+- **The minimap's highlighted box could cover the whole strip** after switching from Starred back to All.
+- **An import could fail on a quote dropped with a tag-builder decision.**
+
 **0.49.0** — _30 Nov 2026_
 
 The Mac app checks once a day for news from bristlenose.app, with analytics you can turn on. Local models are matched to your Mac's memory and work on current Ollama, Gemini reads your discussion guide again, the subscription sheet is steadier, and the bundled FFmpeg is now an LGPL build.

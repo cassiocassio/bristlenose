@@ -51,7 +51,12 @@ def _run(scan, monkeypatch, capsys, *args: str) -> tuple[int, str]:
 
 def test_a_branch_stamped_study_fails_the_scan_wherever_it_is(
         scan, tmp_path, monkeypatch, capsys) -> None:
-    _known, head = known_revisions()
+    from bristlenose.server import released_revisions
+
+    known, head = known_revisions()
+    # The head unreleased, as it is between releases: read for real, this failed the
+    # moment 0.50.0 tagged its migrations (20 Dec 2026), until the next one landed.
+    monkeypatch.setattr(released_revisions, "RELEASED", frozenset(known - {head}))
     trial = tmp_path / "trial-runs"
     _study(trial, "released-study", "029")
     _study(trial, "main-only-study", head)

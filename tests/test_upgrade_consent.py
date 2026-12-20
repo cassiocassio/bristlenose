@@ -26,11 +26,19 @@ NEWEST_RELEASED = sc.newest_tagged()
 
 @pytest.fixture
 def mac(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
-    """Set the Mac's channel the way Swift does for its sidecar."""
-    from bristlenose.server.db import UPGRADE_CONSENT_ENV
+    """Set the Mac's channel the way Swift does for its sidecar.
+
+    Also make the chain's head unreleased, as it is between releases. Reading the real
+    list instead made every test here fail the moment a release tagged its migrations
+    (0.50.0, 20 Dec 2026), until the next migration landed.
+    """
+    from bristlenose.server import released_revisions
+    from bristlenose.server.db import UPGRADE_CONSENT_ENV, known_revisions
     from bristlenose.utils.install_channel import DESKTOP_CHANNEL_ENV
 
     monkeypatch.delenv(UPGRADE_CONSENT_ENV, raising=False)
+    revisions, head = known_revisions()
+    monkeypatch.setattr(released_revisions, "RELEASED", frozenset(revisions - {head}))
 
     def set_channel(channel: str) -> None:
         monkeypatch.setenv(DESKTOP_CHANNEL_ENV, channel)

@@ -295,8 +295,12 @@ struct GetInfoWindowTabResizeTests {
         #expect(!window.isOpaque)
         // The glass goes in the fade's completion handler, which a full suite's busy main
         // thread runs late (it failed twice there with a fixed fade + 0.6 s, passing alone):
-        // wait for it, up to a deadline that still fails if it never goes.
-        let deadline = Date().addingTimeInterval(GetInfoView.tearOffFade + 10)
+        // wait for it, up to a deadline that still fails if it never goes. Ten seconds
+        // was not enough: a full run queues the main actor for tens of seconds (tests
+        // there take 35-80 s), so one 0.1 s sleep came back past the deadline and the
+        // loop checked once, before the queued completion ran (red 4 of 4 in the full
+        // suite on 20 Dec 2026, green alone). Sixty is inside the suites' 3-minute limit.
+        let deadline = Date().addingTimeInterval(GetInfoView.tearOffFade + 60)
         while Self.effectViews(in: window.contentView) != 0, Date() < deadline {
             try await Task.sleep(nanoseconds: 100_000_000)
         }

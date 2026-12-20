@@ -112,8 +112,11 @@ def _snapshot(repo: Path) -> dict[str, bytes]:
 
 
 def _run(repo: Path, action: str, *extra: str) -> tuple[int, str, str]:
+    # Both ends of the pipe in UTF-8: CI's Windows test step sets PYTHONIOENCODING=utf-8, so
+    # the child writes "…" as UTF-8 while text=True alone decodes the pipe as cp1252.
     out = subprocess.run([sys.executable, str(SCRIPT), action, "--repo", str(repo), *extra],
-                         capture_output=True, text=True, timeout=120, check=False)
+                         capture_output=True, text=True, encoding="utf-8", timeout=120,
+                         check=False, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     return out.returncode, out.stdout, out.stderr
 
 

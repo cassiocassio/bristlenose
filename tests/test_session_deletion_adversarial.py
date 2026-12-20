@@ -13,6 +13,7 @@ import json
 import os
 import sqlite3
 import stat
+import sys
 import threading
 from pathlib import Path
 
@@ -174,6 +175,8 @@ def test_a_read_only_file_still_moves(study) -> None:
     assert (trash_dir / "beta.vtt").exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0,
+                    reason="a folder's mode bits don't stop writes on Windows, or for root")
 def test_a_read_only_folder_moves_nothing_and_deletes_nothing(study, tmp_path) -> None:
     project, sid_of, trash_dir = study
     beta = sid_of["beta.vtt"]

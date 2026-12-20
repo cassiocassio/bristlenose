@@ -273,10 +273,15 @@ class TestExportsFollowThePreference:
         assert set(_csv_names(client)) == {""}
         assert not preferences_path().exists()
 
-    def test_the_html_report_embeds_what_it_was_exported_with(self) -> None:
+    def test_the_html_report_embeds_what_it_was_exported_with(self, tmp_path, monkeypatch) -> None:
         from starlette.requests import Request
 
         from bristlenose.server.routes import export as export_mod
+
+        # CI's pytest job has no built frontend: stand in for the single-file build.
+        (tmp_path / "app.js").write_text("// stub", encoding="utf-8")
+        (tmp_path / "app.css").write_text("/* stub */", encoding="utf-8")
+        monkeypatch.setattr(export_mod, "_EXPORT_STATIC_DIR", tmp_path)
 
         app = _named_client().app
         captured: dict = {}

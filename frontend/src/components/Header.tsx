@@ -5,12 +5,20 @@
  * Fetches project info from `/api/projects/{id}/info` for its counts; the
  * name comes from ProjectNameStore, so a rename shows here at once.
  * Reuses existing CSS classes from atoms/logo.css.
+ *
+ * The mark is the website's fish, inlined into the bundle as data URLs so the
+ * live report, the HTML export and the Mac app all draw it with no route. No
+ * logotype beside it (owner, 20 Dec 2026): the study's name is the title, and
+ * "Made with Bristlenose" stays in the footer. The name is a <bdi>, so a name
+ * in any script is laid out on its own. Mockup: docs/mockups/report-header-fish.html.
  */
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiGet } from "../utils/api";
-import { getExportData, isExportMode } from "../utils/exportData";
+import { isExportMode } from "../utils/exportData";
+import fishLight from "../assets/brand-fish-light.svg?inline";
+import fishDark from "../assets/brand-fish-dark.svg?inline";
 import { useProjectId } from "../hooks/useProjectId";
 import { useNavBarMode } from "../contexts/TocShowing";
 import { useProjectName } from "../contexts/ProjectNameStore";
@@ -52,32 +60,20 @@ export function Header(tools: NavToolsProps = {}) {
       .catch(() => {});
   }, [projectId]);
 
-  const exportLogos = isExportMode() ? getExportData()?.logos : undefined;
-  const lightSrc = exportLogos?.light ?? "/report/assets/bristlenose-logo.png";
-  const darkSrc = exportLogos?.dark ?? "/report/assets/bristlenose-logo-dark.png";
-
   return (
     <>
       <div className="report-header">
         <div className="header-left">
           <a href={isExportMode() ? "#/report/" : "/report/"} className="report-logo-link">
-            <picture>
-              <source
-                srcSet={darkSrc}
-                media="(prefers-color-scheme: dark)"
-              />
-              <img
-                className="report-logo"
-                src={lightSrc}
-                alt={t("header.logoAlt")}
-              />
-            </picture>
+            <img
+              className="report-fish report-fish-light"
+              src={fishLight}
+              alt={t("header.logoAlt")}
+            />
+            <img className="report-fish report-fish-dark" src={fishDark} alt="" />
           </a>
           <span className="header-title">
-            <span className="header-logotype">Bristlenose</span>{" "}
-            <span className="header-project">
-              {projectName ?? ""}
-            </span>
+            <bdi className="header-project">{projectName ?? ""}</bdi>
           </span>
         </div>
         <div className="header-right">

@@ -20,6 +20,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Header } from "./Header";
 import { NavBarModeContext } from "../contexts/TocShowing";
+import { resetProjectNameStore } from "../contexts/ProjectNameStore";
 
 vi.mock("../utils/api", () => ({ apiGet: vi.fn() }));
 vi.mock("../hooks/useProjectId", () => ({ useProjectId: () => 1 }));
@@ -112,5 +113,42 @@ describe("Header — the tab bar's icon tabs, when the fit moves them up", () =>
     );
     expect(container.querySelector(".header-right .bn-tab-tools")).toBeNull();
     await waitFor(() => expect(mockApiGet).toHaveBeenCalled());
+  });
+});
+
+/**
+ * The mark (owner, 20 Dec 2026): the website's fish, no logotype. The study's
+ * name is the title, so "Bristlenose" must not run into it, and the name is
+ * isolated so a name in any script is laid out on its own. Both fish are inline
+ * data, so an export opened from file:// draws them with no server.
+ */
+describe("Header — the fish, and no logotype", () => {
+  beforeEach(() => {
+    mockApiGet.mockReset();
+    mockApiGet.mockResolvedValue(info({ project_name: "مقابلات المستخدمين" }));
+    resetProjectNameStore();
+  });
+
+  it("draws the light and dark fish as inline SVG, one named", async () => {
+    const { container } = render(<Header />);
+    await waitFor(() => expect(mockApiGet).toHaveBeenCalled());
+    const light = container.querySelector<HTMLImageElement>(".report-fish-light");
+    const dark = container.querySelector<HTMLImageElement>(".report-fish-dark");
+    expect(light?.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    expect(dark?.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    expect(light?.getAttribute("alt")).toBe("Bristlenose logo");
+    // The dark twin is decoration, so a screen reader names the logo once.
+    expect(dark?.getAttribute("alt")).toBe("");
+    expect(container.querySelector(".report-logo")).toBeNull();
+  });
+
+  it("titles the report with the study's name alone, isolated", async () => {
+    const { container } = render(<Header />);
+    const title = container.querySelector(".header-title");
+    await waitFor(() => expect(title?.textContent).toBe("مقابلات المستخدمين"));
+    expect(title?.querySelector("bdi.header-project")?.textContent).toBe(
+      "مقابلات المستخدمين",
+    );
+    expect(container.querySelector(".header-logotype")).toBeNull();
   });
 });

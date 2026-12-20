@@ -43,6 +43,25 @@
     :root:not([data-theme="light"]) .report-logo { mix-blend-mode: lighten; }
 }
 
+/* The React header's mark: the website's fish, light and dark (owner, 20 Dec 2026).
+   Two images, one shown per scheme, following the in-app appearance setting
+   (data-theme) as well as the system. The photo rules above stay for the sealed
+   static render. */
+.report-fish {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    display: block;
+}
+.report-fish-dark { display: none; }
+[data-theme="dark"] .report-fish-light { display: none; }
+[data-theme="dark"] .report-fish-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .report-fish-light { display: none; }
+    :root:not([data-theme="light"]) .report-fish-dark { display: block; }
+}
+.header-left:has(.report-fish) { align-items: center; }
+
 .report-logo:hover {
     opacity: 1;
 }
@@ -98,6 +117,7 @@
 }
 
 @media print {
+    .report-fish { width: 44px; height: 44px; }
     .report-logo {
         width: 60px;
         opacity: 1;

@@ -135,7 +135,7 @@ procurement; under-listing would be a compliance risk.
 | `attrs` | 26.1.0 | MIT | <https://www.attrs.org/en/stable/changelog.html> |
 | `av` | 18.1.1 | BSD-3-Clause | <https://pyav.basswood.io> |
 | `blis` | 1.3.4 | BSD License | <https://github.com/explosion/cython-blis> |
-| `budoux` | 0.10.4 | Apache-2.0 | — |
+| `budoux` | 0.11.0 | Apache-2.0 | — |
 | `catalogue` | 2.0.10 | MIT License | <https://github.com/explosion/catalogue> |
 | `certifi` | 2026.11.20 | Mozilla Public License 2.0 (MPL 2.0) | <https://github.com/certifi/python-certifi> |
 | `cffi` | 2.1.1 | MIT-0 | <https://cffi.readthedocs.io/en/latest/whatsnew.html> |
@@ -148,38 +148,38 @@ procurement; under-listing would be a compliance risk.
 | `distro` | 1.9.0 | Apache Software License | <https://github.com/python-distro/distro> |
 | `docstring_parser` | 0.18.0 | MIT License | <https://github.com/rr-/docstring_parser> |
 | `et_xmlfile` | 2.0.0 | MIT License | <https://foss.heptapod.net/openpyxl/et_xmlfile> |
-| `fastapi` | 0.165.0 | MIT | <https://github.com/fastapi/fastapi> |
-| `filelock` | 4.3.2 | MIT | <https://github.com/tox-dev/filelock> |
+| `fastapi` | 0.168.3 | MIT | <https://github.com/fastapi/fastapi> |
+| `filelock` | 4.7.0 | MIT | <https://github.com/tox-dev/filelock> |
 | `flatbuffers` | 25.12.19 | Apache Software License | <https://google.github.io/flatbuffers/> |
 | `fsspec` | 2026.9.0 | BSD-3-Clause | <https://github.com/fsspec/filesystem_spec> |
-| `google-auth` | 2.63.1 | Apache Software License | <https://github.com/googleapis/google-cloud-python/tree/main/packages/google-auth> |
-| `google-genai` | 3.6.1 | Apache-2.0 | <https://github.com/googleapis/python-genai> |
+| `google-auth` | 2.63.7 | Apache Software License | <https://github.com/googleapis/google-cloud-python/tree/main/packages/google-auth> |
+| `google-genai` | 3.12.0 | Apache-2.0 | <https://github.com/googleapis/python-genai> |
 | `greenlet` | 3.5.6 | MIT AND PSF-2.0 | <https://greenlet.readthedocs.io> |
 | `h11` | 0.16.0 | MIT License | <https://github.com/python-hyper/h11> |
-| `hf-xet` | 1.8.0 | Apache-2.0 | <https://github.com/huggingface/xet-core> |
+| `hf-xet` | 1.8.2 | Apache-2.0 | <https://github.com/huggingface/xet-core> |
 | `httpcore` | 1.0.9 | BSD-3-Clause | <https://www.encode.io/httpcore/> |
-| `httpcore2` | 2.17.0 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
+| `httpcore2` | 2.18.1 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
 | `httptools` | 0.9.0 | MIT | <https://github.com/MagicStack/httptools> |
 | `httpx` | 0.29.0 | BSD-3-Clause | <https://github.com/encode/httpx> |
-| `httpx2` | 2.17.0 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
+| `httpx2` | 2.18.1 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
 | `huggingface_hub` | 1.33.0 | Apache Software License | <https://github.com/huggingface/huggingface_hub> |
-| `idna` | 3.20 | BSD-3-Clause | <https://github.com/kjd/idna> |
+| `idna` | 3.22 | BSD-3-Clause | <https://github.com/kjd/idna> |
 | `inflect` | 7.6.0 | MIT | <https://github.com/jaraco/inflect> |
 | `jaraco.functools` | 4.6.0 | MIT | <https://github.com/jaraco/jaraco.functools> |
 | `Jinja2` | 3.1.6 | BSD License | <https://github.com/pallets/jinja/> |
-| `jiter` | 0.19.0 | MIT | <https://github.com/pydantic/jiter/> |
+| `jiter` | 0.21.0 | MIT | <https://pydantic.dev/docs/jiter/> |
 | `jsonschema` | 4.26.0 | MIT | <https://github.com/python-jsonschema/jsonschema> |
 | `jsonschema-specifications` | 2025.9.1 | MIT | <https://github.com/python-jsonschema/jsonschema-specifications> |
-| `kaldi_native_fbank` | 1.23.3 | Apache-2.0 | <https://github.com/csukuangfj/kaldi-native-fbank> |
+| `kaldi_native_fbank` | 1.24.0 | Apache-2.0 | <https://github.com/csukuangfj/kaldi-native-fbank> |
 | `lxml` | 6.2.1 | BSD-3-Clause | <https://lxml.de/> |
 | `Mako` | 1.4.3 | MIT | <https://www.makotemplates.org/> |
-| `markdown-it-py` | 4.3.0 | MIT License | <https://github.com/executablebooks/markdown-it-py> |
+| `markdown-it-py` | 4.4.0 | MIT License | <https://github.com/executablebooks/markdown-it-py> |
 | `MarkupSafe` | 3.0.4 | BSD-3-Clause | <https://github.com/pallets/markupsafe/> |
-| `mcp` | 2.3.0 | MIT License | <https://modelcontextprotocol.io> |
-| `mcp-types` | 2.3.0 | MIT License | <https://modelcontextprotocol.io> |
+| `mcp` | 2.4.0 | MIT License | <https://modelcontextprotocol.io> |
+| `mcp-types` | 2.4.0 | MIT License | <https://modelcontextprotocol.io> |
 | `mdurl` | 0.1.2 | MIT License | <https://github.com/executablebooks/mdurl> |
-| `mlx` | 0.32.5 | MIT | <https://github.com/ml-explore/mlx> |
-| `mlx-metal` | 0.32.5 | MIT | <https://github.com/ml-explore/mlx> |
+| `mlx` | 0.33.0 | MIT | <https://github.com/ml-explore/mlx> |
+| `mlx-metal` | 0.33.0 | MIT | <https://github.com/ml-explore/mlx> |
 | `mlx-whisper` | 0.4.3 | MIT | <https://github.com/ml-explore/mlx-examples> |
 | `more-itertools` | 11.2.1 | MIT | <https://github.com/more-itertools/more-itertools> |
 | `mpmath` | 1.3.0 | BSD License | <http://mpmath.org/> |
@@ -187,18 +187,18 @@ procurement; under-listing would be a compliance risk.
 | `networkx` | 3.7 | BSD-3-Clause | <https://networkx.org/> |
 | `numpy` | 2.4.6 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | <https://numpy.org> |
 | `onnxruntime` | 1.32.0 | MIT License | <https://onnxruntime.ai> |
-| `openai` | 3.61.0 | Apache-2.0 | <https://github.com/openai/openai-python> |
+| `openai` | 3.74.1 | Apache-2.0 | <https://github.com/openai/openai-python> |
 | `openpyxl` | 3.1.5 | MIT License | <https://openpyxl.readthedocs.io> |
-| `opentelemetry-api` | 1.45.3 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api> |
+| `opentelemetry-api` | 1.46.2 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api> |
 | `packaging` | 26.4 | Apache-2.0 OR BSD-2-Clause | <https://github.com/pypa/packaging> |
-| `phonenumbers` | 9.0.44 | Apache-2.0 | <https://github.com/daviddrysdale/python-phonenumbers> |
+| `phonenumbers` | 9.0.45 | Apache-2.0 | <https://github.com/daviddrysdale/python-phonenumbers> |
 | `preshed` | 3.0.13 | MIT License | <https://github.com/explosion/preshed> |
-| `protobuf` | 7.36.2 | 3-Clause BSD License | <https://developers.google.com/protocol-buffers/> |
+| `protobuf` | 7.37.1 | BSD-3-Clause | <https://developers.google.com/protocol-buffers/> |
 | `pyasn1` | 0.6.5 | BSD-2-Clause | <https://github.com/pyasn1/pyasn1> |
 | `pyasn1_modules` | 0.4.2 | BSD License | <https://github.com/pyasn1/pyasn1-modules> |
 | `pycparser` | 3.12 | BSD-3-Clause | <https://github.com/eliben/pycparser> |
 | `pydantic` | 2.14.4 | MIT | <https://github.com/pydantic/pydantic> |
-| `pydantic-settings` | 2.16.3 | MIT | <https://github.com/pydantic/pydantic-settings> |
+| `pydantic-settings` | 2.16.4 | MIT | <https://github.com/pydantic/pydantic-settings> |
 | `pydantic_core` | 2.50.5 | MIT | <https://github.com/pydantic> |
 | `Pygments` | 2.21.0 | BSD-2-Clause | <https://pygments.org> |
 | `PyJWT` | 2.15.1 | MIT | <https://github.com/jpadilla/pyjwt> |
@@ -209,43 +209,43 @@ procurement; under-listing would be a compliance risk.
 | `pyobjc-framework-Vision` | 13.1 | MIT | <https://github.com/ronaldoussoren/pyobjc> |
 | `python-docx` | 1.2.0 | MIT License | <https://github.com/python-openxml/python-docx> |
 | `python-dotenv` | 1.2.4 | BSD-3-Clause | <https://github.com/theskumar/python-dotenv> |
-| `python-multipart` | 0.0.34 | Apache-2.0 | <https://github.com/Kludex/python-multipart> |
-| `PyYAML` | 6.0.4 | MIT License | <https://pyyaml.org/> |
+| `python-multipart` | 0.0.37 | Apache-2.0 | <https://github.com/Kludex/python-multipart> |
+| `PyYAML` | 6.0.5 | MIT License | <https://pyyaml.org/> |
 | `referencing` | 0.37.0 | MIT | <https://github.com/python-jsonschema/referencing> |
-| `regex` | 2026.11.30 | Apache-2.0 AND CNRI-Python | <https://github.com/mrabarnett/mrab-regex> |
+| `regex` | 2026.12.19 | Apache-2.0 AND CNRI-Python | <https://github.com/mrabarnett/mrab-regex> |
 | `requests` | 2.34.2 | Apache Software License | <https://github.com/psf/requests> |
 | `requests-file` | 3.0.1 | Apache Software License | <https://codeberg.org/dashea/requests-file> |
 | `rich` | 15.0.0 | MIT License | <https://github.com/Textualize/rich> |
 | `rpds-py` | 2026.9.1 | MIT | <https://github.com/crate-py/rpds> |
 | `shellingham` | 1.5.4 | ISC License (ISCL) | <https://github.com/sarugaku/shellingham> |
-| `smart_open` | 10.0.1 | MIT | <https://github.com/piskvorky/smart_open> |
+| `smart_open` | 10.0.5 | MIT | <https://github.com/piskvorky/smart_open> |
 | `sniffio` | 1.3.1 | Apache Software License; MIT License | <https://github.com/python-trio/sniffio> |
 | `spacy-legacy` | 3.0.12 | MIT License | <https://spacy.io> |
 | `spacy-loggers` | 1.0.5 | MIT | <https://github.com/explosion/spacy-loggers> |
-| `sqladmin` | 0.32.0 | BSD-3-Clause | <https://github.com/smithyhq/sqladmin> |
-| `SQLAlchemy` | 2.1.9 | MIT | <https://www.sqlalchemy.org> |
+| `sqladmin` | 0.34.0 | BSD-3-Clause | <https://github.com/smithyhq/sqladmin> |
+| `SQLAlchemy` | 2.1.10 | MIT | <https://www.sqlalchemy.org> |
 | `srsly` | 2.5.6 | MIT License | <https://github.com/explosion/srsly> |
-| `sse-starlette` | 3.7.1 | BSD-3-Clause | <https://github.com/sysid/sse-starlette> |
-| `starlette` | 1.10.0 | BSD-3-Clause | <https://github.com/Kludex/starlette> |
+| `sse-starlette` | 3.8.0 | BSD-3-Clause | <https://github.com/sysid/sse-starlette> |
+| `starlette` | 1.11.2 | BSD-3-Clause | <https://github.com/Kludex/starlette> |
 | `sympy` | 1.14.0 | BSD License | <https://sympy.org> |
 | `tenacity` | 9.1.4 | Apache Software License | <https://github.com/jd/tenacity> |
 | `thinc` | 8.3.14 | MIT License | <https://github.com/explosion/thinc> |
 | `tiktoken` | 0.14.0 | MIT | <https://github.com/openai/tiktoken> |
 | `tldextract` | 5.4.0 | BSD-3-Clause | <https://github.com/john-kurkowski/tldextract> |
 | `tokenizers` | 0.23.3 | Apache Software License | <https://github.com/huggingface/tokenizers> |
-| `tqdm` | 4.70.1 | MPL-2.0 AND MIT | <https://tqdm.github.io> |
+| `tqdm` | 4.70.2 | MPL-2.0 AND MIT | <https://tqdm.github.io> |
 | `truststore` | 0.10.5 | MIT | <https://github.com/sethmlarson/truststore> |
-| `typeguard` | 4.6.1 | MIT | <https://typeguard.readthedocs.io/en/latest/> |
-| `typer` | 0.29.3 | MIT | <https://github.com/fastapi/typer> |
+| `typeguard` | 4.7.0 | MIT | <https://typeguard.readthedocs.io/en/latest/> |
+| `typer` | 0.29.5 | MIT | <https://github.com/fastapi/typer> |
 | `typing_extensions` | 4.16.0 | PSF-2.0 | <https://github.com/python/typing_extensions> |
-| `urllib3` | 2.8.0 | MIT | <https://github.com/urllib3/urllib3/blob/main/CHANGES.rst> |
-| `uvicorn` | 0.55.0 | BSD-3-Clause | <https://uvicorn.dev/> |
-| `uvloop` | 0.23.0 | Apache Software License; MIT License | — |
+| `urllib3` | 2.8.1 | MIT | <https://github.com/urllib3/urllib3/blob/main/CHANGES.rst> |
+| `uvicorn` | 0.58.0 | BSD-3-Clause | <https://uvicorn.dev/> |
+| `uvloop` | 0.24.0 | Apache Software License; MIT License | — |
 | `wasabi` | 1.1.3 | MIT | <https://github.com/explosion/wasabi> |
 | `watchfiles` | 1.3.0 | MIT License | <https://github.com/samuelcolvin/watchfiles> |
-| `weasel` | 1.0.1 | MIT License | <https://github.com/explosion/weasel/> |
+| `weasel` | 1.1.0 | MIT License | <https://github.com/explosion/weasel/> |
 | `websockets` | 16.1.1 | BSD-3-Clause | <https://github.com/python-websockets/websockets> |
-| `webvtt-py` | 0.8.0 | MIT | <https://github.com/glut23/webvtt-py> |
+| `webvtt-py` | 0.9.0 | MIT | <https://github.com/glut23/webvtt-py> |
 | `wrapt` | 2.5.2 | BSD-2-Clause | <https://github.com/GrahamDumpleton/wrapt> |
 | `WTForms` | 3.2.2 | BSD License | <https://wtforms.readthedocs.io> |
 <!-- END AUTO: python-wheels -->

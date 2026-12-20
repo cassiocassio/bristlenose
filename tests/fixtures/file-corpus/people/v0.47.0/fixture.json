@@ -2,7 +2,8 @@
  "built_by": "scripts/build-file-corpus.py v1",
  "how": "the tag's own bristlenose/ tree; its people writer on a synthetic study (see the script's docstring)",
  "tags": [
-  "v0.47.0"
+  "v0.47.0",
+  "v0.50.0"
  ],
  "python": "3.12.13",
  "digest": "ebdfbd088d7c0f83b7a7bc9a4196eb4dc263156a84dda5cdd132038d80c20b57",

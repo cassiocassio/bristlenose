@@ -11,6 +11,7 @@ import contextlib
 import importlib.util
 import json
 import os
+import shutil
 import sqlite3
 import stat
 import sys
@@ -1666,6 +1667,9 @@ def test_a_journal_that_names_no_files_is_kept_and_a_run_refuses(study) -> None:
 # ── a study with no session registry (19 Dec 2026) ───────────────────────
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+                    reason="runs a real `bristlenose transcribe`, whose preflight needs FFmpeg "
+                           "(the macOS CI cells install none)")
 def test_a_study_without_a_registry_is_numbered_by_a_run_before_a_delete(
         study, monkeypatch) -> None:
     """Found by review, confirmed with a real `transcribe`: in a study last analysed before

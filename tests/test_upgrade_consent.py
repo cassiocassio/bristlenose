@@ -21,7 +21,7 @@ import typer
 from tests import study_corpus as sc
 
 ROOT = Path(__file__).resolve().parent.parent
-NEWEST_RELEASED = sc.fixtures()[-1]
+NEWEST_RELEASED = sc.newest_tagged()
 
 
 @pytest.fixture

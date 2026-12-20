@@ -41,6 +41,14 @@ def fixtures() -> list[Path]:
                   key=key)
 
 
+def newest_tagged() -> Path:
+    """The newest TAGGED release's study. An uploaded build's fixture (R14,
+    ``upload-<date>-<sha>``) sorts after every tag and is made at head, with a
+    ``study_format`` record naming its writer: a test that means "a study the last
+    release made" must not take it (found when 0.50.0 froze its migrations)."""
+    return [p for p in fixtures() if not p.name.split("+")[-1].startswith("upload-")][-1]
+
+
 def fixture_meta(fixture: Path) -> dict:
     return json.loads((fixture / "fixture.json").read_text(encoding="utf-8"))
 

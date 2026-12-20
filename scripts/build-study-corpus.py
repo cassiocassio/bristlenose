@@ -160,6 +160,12 @@ def seed(db: Path) -> dict[str, int]:
         con.execute("pragma foreign_keys=ON")
         tables = _tables(con)
         for t in _fk_order(con, tables):
+            # A table the build filled itself is left as the build wrote it: since
+            # migration 031 the study writes its own `study_format` row (id 1) when
+            # the database is made, a seeded id 1 collides with it, and seeded
+            # version strings would lie to the newer-study refusal that reads it.
+            if con.execute(f'select count(*) from "{t}"').fetchone()[0]:
+                continue
             cols = list(con.execute(f'pragma table_info("{t}")'))
             fks = {r[3]: (r[2], r[4]) for r in con.execute(f'pragma foreign_key_list("{t}")')}
             for i in range(ROWS):

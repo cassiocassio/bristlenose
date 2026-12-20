@@ -203,6 +203,20 @@
    "blob": "1a2e3a87dd5a44736160cf449d602bd109a5379b",
    "revision": "029",
    "down_revision": "028"
+  },
+  "030_session_removed_by_run.py": {
+   "first_released": "upload:07811d919ad79066283ff8a04beb899820a5f9bc",
+   "latest_release": "upload:07811d919ad79066283ff8a04beb899820a5f9bc",
+   "blob": "4872235d3ac64117a0f0020bb76ec9638cb95dec",
+   "revision": "3ad923b8d287",
+   "down_revision": "029"
+  },
+  "031_study_format_record.py": {
+   "first_released": "upload:07811d919ad79066283ff8a04beb899820a5f9bc",
+   "latest_release": "upload:07811d919ad79066283ff8a04beb899820a5f9bc",
+   "blob": "27935c5aedee99f2b2e84437313c9dbd32477c98",
+   "revision": "4ea9999212a0",
+   "down_revision": "3ad923b8d287"
   }
  }
 }

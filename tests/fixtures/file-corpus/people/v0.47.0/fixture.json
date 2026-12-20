@@ -6,5 +6,10 @@
  ],
  "python": "3.12.13",
  "digest": "ebdfbd088d7c0f83b7a7bc9a4196eb4dc263156a84dda5cdd132038d80c20b57",
- "result": {}
+ "result": {},
+ "uploads": [
+  {
+   "commit": "07811d919ad79066283ff8a04beb899820a5f9bc"
+  }
+ ]
 }

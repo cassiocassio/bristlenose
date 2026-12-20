@@ -42,6 +42,14 @@ dependencies = [
     # untested major (it is expected to be safe: no WebSocket route, uvicorn
     # picks its sans-I/O impl). Lift after one green CI run on main without it.
     "websockets<17",
+    # Three majors began resolving on the 0.50.0 release night (20 Dec 2026),
+    # each pulled by something every install has: flatbuffers 26 by
+    # faster-whisper's onnxruntime, thinc 10 by presidio's spaCy. Nobody has
+    # run either here; 0.50.0's verdicts ran on 25.12.19 and 8.3.14. Capped so
+    # the release did not take untested majors. Lift each after a CI run and a
+    # real transcription (flatbuffers) or PII redaction (thinc) without it.
+    "flatbuffers<26",
+    "thinc<9",
     "webvtt-py>=0.5",
     "python-docx>=1.1",
     "presidio-analyzer>=2.2.362",
@@ -165,6 +173,8 @@ dev = [
     "pre-commit>=4.0",
     "httpx>=0.27",
     "mcp>=2.0",
+    # mcp's SSE transport; 4.x began resolving on 20 Dec 2026, untested (see the mcp extra).
+    "sse-starlette<4",
     "mlx>=0.16; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "pyobjc-framework-Vision>=10; sys_platform == 'darwin'",
@@ -207,6 +217,11 @@ serve = []
 # Held register: docs/dependency-premortem-log.md.
 mcp = [
     "mcp>=2.0",
+    # sse-starlette is mcp's SSE transport. 4.0 began resolving on the 0.50.0
+    # release night (20 Dec 2026); 0.50.0's verdicts ran on 3.7.1. Capped so
+    # the release did not take an untested major. Lift after
+    # test_mcp_server.py and a Claude Desktop connection pass on 4.x.
+    "sse-starlette<4",
 ]
 
 # Voice pass for speaker identification (stage 5b): tells two speakers apart

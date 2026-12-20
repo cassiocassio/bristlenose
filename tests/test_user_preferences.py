@@ -368,11 +368,17 @@ class TestTheArtefactSaysWhatItGot:
         assert resp.headers["x-bristlenose-anonymised"] == "true"
 
     @pytest.mark.parametrize("on", [True, False])
-    def test_the_html_report_says_what_it_applied(self, on: bool) -> None:
+    def test_the_html_report_says_what_it_applied(
+        self, on: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from starlette.requests import Request
 
         from bristlenose.server.routes import export as export_mod
 
+        # CI's pytest job builds no frontend: a stub single-file export build.
+        (tmp_path / "app.js").write_text("/* app */", encoding="utf-8")
+        (tmp_path / "app.css").write_text("/* css */", encoding="utf-8")
+        monkeypatch.setattr(export_mod, "_EXPORT_STATIC_DIR", tmp_path)
         write_preference("anonymise", not on)
         req = Request({"type": "http", "app": _named_client().app, "headers": [],
                        "method": "GET", "path": "/", "query_string": b""})

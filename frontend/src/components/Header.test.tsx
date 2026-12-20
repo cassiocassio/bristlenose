@@ -119,8 +119,9 @@ describe("Header — the tab bar's icon tabs, when the fit moves them up", () =>
 /**
  * The mark (owner, 20 Dec 2026): the website's fish, no logotype. The study's
  * name is the title, so "Bristlenose" must not run into it, and the name is
- * isolated so a name in any script is laid out on its own. Both fish are inline
- * data, so an export opened from file:// draws them with no server.
+ * isolated so a name in any script is laid out on its own. The live report
+ * fetches the fish as files (first-paint budget); the single-file export build
+ * inlines them, so an export opened from file:// draws them with no server.
  */
 describe("Header — the fish, and no logotype", () => {
   beforeEach(() => {
@@ -129,13 +130,13 @@ describe("Header — the fish, and no logotype", () => {
     resetProjectNameStore();
   });
 
-  it("draws the light and dark fish as inline SVG, one named", async () => {
+  it("draws the light and dark fish, one named", async () => {
     const { container } = render(<Header />);
     await waitFor(() => expect(mockApiGet).toHaveBeenCalled());
     const light = container.querySelector<HTMLImageElement>(".report-fish-light");
     const dark = container.querySelector<HTMLImageElement>(".report-fish-dark");
-    expect(light?.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
-    expect(dark?.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    expect(light?.getAttribute("src")).toMatch(/brand-fish-light\.svg$/);
+    expect(dark?.getAttribute("src")).toMatch(/brand-fish-dark\.svg$/);
     expect(light?.getAttribute("alt")).toBe("Bristlenose logo");
     // The dark twin is decoration, so a screen reader names the logo once.
     expect(dark?.getAttribute("alt")).toBe("");

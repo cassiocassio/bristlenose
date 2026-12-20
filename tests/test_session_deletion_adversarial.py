@@ -1603,6 +1603,13 @@ def test_a_delete_puts_back_a_report_a_crashed_reanalyse_set_aside(study, monkey
     assert (out / ".bristlenose" / "bristlenose.db").is_file()
 
     r = _cli(["delete-session", str(project), beta[1:], "--yes"])
+    if sys.platform != "darwin":
+        # Only macOS takes ESRCH as proof the run is gone (output_backup._pid_exists):
+        # elsewhere the put-back run stays open and the study refuses, as in 0.49.0.
+        assert r.exit_code == 75, r.output
+        assert "could not be verified" in " ".join(r.output.split()), r.output
+        assert (project / "beta.vtt").exists()
+        return
     assert r.exit_code == 0, r.output
     assert not (project / "beta.vtt").exists()
     assert _files_holding(out, CANARY) == []

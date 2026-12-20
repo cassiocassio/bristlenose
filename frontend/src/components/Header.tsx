@@ -17,8 +17,11 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiGet } from "../utils/api";
 import { isExportMode } from "../utils/exportData";
-import fishLight from "../assets/brand-fish-light.svg?inline";
-import fishDark from "../assets/brand-fish-dark.svg?inline";
+// Plain imports, not ?inline: the live report fetches each fish as a file (two
+// inlined fish cost the first paint 15.7 kB gzipped, over the bundle budget),
+// and the single-file export build inlines every asset (assetsInlineLimit).
+import fishLight from "../assets/brand-fish-light.svg";
+import fishDark from "../assets/brand-fish-dark.svg";
 import { useProjectId } from "../hooks/useProjectId";
 import { useNavBarMode } from "../contexts/TocShowing";
 import { useProjectName } from "../contexts/ProjectNameStore";

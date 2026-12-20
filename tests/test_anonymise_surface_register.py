@@ -31,6 +31,20 @@ from bristlenose.server.app import create_app
 
 _FIXTURE_DIR = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
 _ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def _a_built_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The bundle's routes (``/static``, ``/assets``, the logo and player pages) are
+    mounted only when a built frontend is there, and CI's pytest job builds none:
+    without this the register read five fewer routes on CI than on a Mac with a
+    build, and "a classified route no longer exists" failed there and only there."""
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text(
+        (_ROOT / "frontend" / "index.html").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    monkeypatch.setattr("bristlenose.server.app._STATIC_DIR", static)
 _P = "/api/projects/{project_id}"
 
 FOLLOWS_PREFERENCE = {

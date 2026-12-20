@@ -1040,3 +1040,25 @@ def test_a_two_file_delete_cut_off_mid_move_is_finished_from_its_own_record(stud
     first, second = (sf.rel for sf in preview.files)
     assert (trash_dir / first).exists()
     assert (project / sd.DELETED_DIR_NAME / second).exists()
+
+
+def test_a_rewritten_file_holds_the_bytes_its_hash_was_taken_from(tmp_path, monkeypatch) -> None:
+    """Text mode on Windows writes each \\n as \\r\\n; the delete records the hash of the text.
+
+    Found by CI on windows-latest (19 Dec 2026): the manifest's content_hash for a rewritten
+    intermediate named bytes the file did not hold, so the next run saw a changed cache.
+    Windows' default newline translation is simulated here, so the Mac and Linux runs pin it.
+    """
+    real_fdopen = os.fdopen
+
+    def windows_fdopen(fd, mode="r", *args, newline=None, **kwargs):  # type: ignore[no-untyped-def]
+        if "b" not in mode and newline is None:
+            newline = "\r\n"
+        return real_fdopen(fd, mode, *args, newline=newline, **kwargs)
+
+    monkeypatch.setattr(sd.os, "fdopen", windows_fdopen)
+    target = tmp_path / "extracted_quotes.json"
+    text = json.dumps({"quotes": [1, 2]}, indent=2) + "\n"
+    sd._atomic_write_text(target, text)
+    assert target.read_bytes() == text.encode("utf-8")
+    assert hash_bytes(target.read_bytes()) == hash_bytes(text.encode("utf-8"))

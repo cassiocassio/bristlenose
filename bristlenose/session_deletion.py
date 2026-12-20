@@ -418,7 +418,9 @@ def _write_journal(output_dir: Path, data: dict[str, Any]) -> None:
 def _atomic_write_text(path: Path, text: str) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        # newline="": write the text's own bytes. Text mode on Windows writes each \n as
+        # \r\n, and the caller records the hash of text.encode() as the file's hash.
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())

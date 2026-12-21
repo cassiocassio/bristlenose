@@ -3,217 +3,217 @@
  "migrations": {
   "001_baseline.py": {
    "first_released": "v0.14.4",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "73857a7ec8f1712fa828fc5c9aaad469112e4750",
    "revision": "001",
    "down_revision": null
   },
   "002_tag_prompts.py": {
    "first_released": "v0.16.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "1dafb34b029a3c1fc0cf5710908743c13cac398b",
    "revision": "002",
    "down_revision": "001"
   },
   "003_curation_freeze.py": {
    "first_released": "v0.20.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "d12071a4fb7fa99fd86eb079f550151a6445953b",
    "revision": "003",
    "down_revision": "002"
   },
   "004_curation_section_identity.py": {
    "first_released": "v0.20.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "e3f430025de8f08edb6b5f1fa1c73e789b1341f1",
    "revision": "004",
    "down_revision": "003"
   },
   "005_curation_new_flag.py": {
    "first_released": "v0.20.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "bf00b4c0bbcdcbf0b73a100854abf0a420da5466",
    "revision": "005",
    "down_revision": "004"
   },
   "006_autocode_apply_params.py": {
    "first_released": "v0.22.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "c4ef51ec987647c1308d2747db906eb27762b005",
    "revision": "006",
    "down_revision": "005"
   },
   "007_project_framework_state.py": {
    "first_released": "v0.22.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "9bc796767e6c55d76b373573eaa3097795856dee",
    "revision": "007",
    "down_revision": "006"
   },
   "008_project_mcp_anonymise.py": {
    "first_released": "v0.23.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "6439cbe20d83d0202bdc655f12b6511abb4f2aaa",
    "revision": "008",
    "down_revision": "007"
   },
   "009_autocode_failure_kind.py": {
    "first_released": "v0.29.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "2df4a4df15db28c2d30153320df9c6905473f14b",
    "revision": "009",
    "down_revision": "008"
   },
   "010_project_pii_redacted.py": {
    "first_released": "v0.30.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "86937cfcae4320cf2e428d3f0921ecde1650cab4",
    "revision": "010",
    "down_revision": "009"
   },
   "011_session_language.py": {
    "first_released": "v0.32.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "de6840fdb1353a8d2ea9134f38b2831698f37c53",
    "revision": "011",
    "down_revision": "010"
   },
   "012_session_speaker_name_confirmed.py": {
    "first_released": "v0.33.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "a88b16349bafddb189aca15fb87c0f40db9d5943",
    "revision": "012",
    "down_revision": "011"
   },
   "013_moderator_identities.py": {
    "first_released": "v0.35.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "4729cbdb9e516abb25caf78711305bf73450ecb7",
    "revision": "013",
    "down_revision": "012"
   },
   "014_held_participant.py": {
    "first_released": "v0.35.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "d22f98b1fd71cba7459e74f6dd0bf1d1a3e0df9f",
    "revision": "014",
    "down_revision": "013"
   },
   "015_transcript_layout_edits.py": {
    "first_released": "v0.35.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "887c45c077aec95a2871ca38c32e8515bcc961ee",
    "revision": "015",
    "down_revision": "014"
   },
   "016_paragraph_speaker.py": {
    "first_released": "v0.35.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "316e8c60d62665e4b88e10ba5ab1cb4a609241dc",
    "revision": "016",
    "down_revision": "015"
   },
   "017_segment_inaudible.py": {
    "first_released": "v0.38.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "fc171dac7ee167d391a683da282aac78de9ec5dc",
    "revision": "017",
    "down_revision": "016"
   },
   "018_screen_arrangements.py": {
    "first_released": "v0.38.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "8c0c2cc25932033da679932114d5c5ceecf32286",
    "revision": "018",
    "down_revision": "017"
   },
   "019_project_study_id.py": {
    "first_released": "v0.38.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "24b8ac5c012128d05ede36b533bfb061d0ee8206",
    "revision": "019",
    "down_revision": "018"
   },
   "020_autocode_catch_up_counts.py": {
    "first_released": "v0.43.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "48f1884f596f29bbfa0faf78d7f52106483f7968",
    "revision": "020",
    "down_revision": "019"
   },
   "021_quote_ordinal.py": {
    "first_released": "v0.43.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "38f35930626020ba79bc3c6cda409a4482f19726",
    "revision": "021",
    "down_revision": "020"
   },
   "022_autocode_session_stamps.py": {
    "first_released": "v0.43.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "d241bfc61c53bdef9e5334357387a95bda030f2c",
    "revision": "022",
    "down_revision": "021"
   },
   "023_signal_snapshots.py": {
    "first_released": "v0.44.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "09a5e6557357f86ee0ce2df15116b8ce3bf2352f",
    "revision": "023",
    "down_revision": "022"
   },
   "024_elaboration_evidence_assertions.py": {
    "first_released": "v0.44.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "a5c4a2ce5d73e7d009c3f832815807a917ec1697",
    "revision": "024",
    "down_revision": "023"
   },
   "025_autocode_sent_quotes.py": {
    "first_released": "v0.44.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "ae9b1847b050c45d809086e1e151456273772753",
    "revision": "025",
    "down_revision": "024"
   },
   "026_quote_breaks.py": {
    "first_released": "v0.48.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "ce9bea2cfa037f477ba5b22c0d6eef75294e3fed",
    "revision": "026",
    "down_revision": "025"
   },
   "027_proposed_tag_decided_by.py": {
    "first_released": "v0.48.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "1b3a9e6da155592381f0df0348f2c5ad89fd1e90",
    "revision": "027",
    "down_revision": "026"
   },
   "028_autocode_live_accept_line.py": {
    "first_released": "v0.48.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "9ca8bd4d73e593411b88dc0e0d366050906d643d",
    "revision": "028",
    "down_revision": "027"
   },
   "029_tag_overview_state.py": {
    "first_released": "v0.48.0",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "1a2e3a87dd5a44736160cf449d602bd109a5379b",
    "revision": "029",
    "down_revision": "028"
   },
   "030_session_removed_by_run.py": {
    "first_released": "upload:07811d919ad79066283ff8a04beb899820a5f9bc",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "4872235d3ac64117a0f0020bb76ec9638cb95dec",
    "revision": "3ad923b8d287",
    "down_revision": "029"
   },
   "031_study_format_record.py": {
    "first_released": "upload:07811d919ad79066283ff8a04beb899820a5f9bc",
-   "latest_release": "v0.50.0",
+   "latest_release": "v0.50.1",
    "blob": "27935c5aedee99f2b2e84437313c9dbd32477c98",
    "revision": "4ea9999212a0",
    "down_revision": "3ad923b8d287"

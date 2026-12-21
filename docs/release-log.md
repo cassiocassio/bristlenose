@@ -67,6 +67,41 @@ or the averages will slowly describe how fast the maintainer answers questions.
 
 ---
 
+## 0.50.1 — 21 Dec 2026 · Tier 1 (patch — 0.50.0 reaches PyPI; the `.dmg` no longer asks to work on a copy for a 0.49.0 study)
+
+**What shipped.** 0.50.0's changes to the command line (its PyPI publish never ran), and `released_revisions.py` with migrations 030 and 031, so the `.dmg` upgrades a 0.49.0 study without the "work on a copy?" question. Tag `v0.50.1` on `f475331e2`, pushed 03:24 GMT, on the owner's word ("you can go tonight"). Run by a Claude session; the owner was asleep from ~01:30. TestFlight 0.50.1 (7864), delivery `f79551d8-5e09-433f-b7ba-75ed81028d25`.
+
+**Builds and gates — every stop.**
+1. Before the run, the readiness check: `main mac-build` red at `62a9ed88` (`GetInfoPolishTests`, "no window", 6 of the last 10 runs since 16 Dec). First fix (`9b1f3828c`, poll for the window) was wrong: the window opened and then closed. Real cause (`973d27055`): `windowWidth()` gave the model no `projectProvider`, so its once-a-second refresh decided the study had left the sidebar and closed the window; a developer Mac read the width at 0.4 s, before the timer, the 3-core runner after it. Reproduced locally (no provider + 1.5 s wait: fails in 1.92 s, the runner's 1.9 s). Mac Build green at `973d27055`, its first since `be8e90322`.
+2. `frontend-lint-type-test` red at `9b1f3828c`: `KeylineLab.test.tsx` timed out at 5 s, green at `973d27055` and in the strict run. **Second occurrence** (0.49.0 item 4): this is now a missing gate, not a one-off.
+3. `publish the dmg` ✗ ×4, then ✓. The file uploaded and swapped every time; the redirect's `rsync` failed "Connection timed out during banner exchange", and between attempts port 22 refused us altogether for ~20 min. The host limits SSH connections per burst: `upload-dmg.sh` opens about ten in a run, and the redirect is the one that trips it. Fifth attempt went through an `ssh` wrapper on `PATH` adding `ControlMaster`/`ControlPersist` (scratchpad only, nothing committed): 21 s.
+
+**Run times (measured, GMT, 21 Dec).** driver started 01:33 · preflight 168 s · build-all 725 s (Swift suite 5m03s, green) · build-dmg 528 s · strict CI gate 1547 s (dispatched 01:36, green) · TestFlight 320 s · dmg 21 s on the fifth attempt (four failures 02:29–03:03, ~55 min of it waiting out the host block) · tag 5 s at 03:24 · snap edge dispatched. Pipeline time without the dmg retries: ~56 min.
+
+**Tricky things.**
+- **A test that measures a window can measure a closed one.** `NSApp.windows` still lists a window the presenter has closed, so on a fast Mac the test passed against a window nobody could see. The tell: a fix that adds a wait changes nothing, and the failure time stays the same (1.9 s).
+- **Retrying a host that rate-limits SSH makes it worse.** Three quick retries turned one failed redirect into a 20-minute refusal. Wait, then share one connection.
+
+**Owed.** `upload-dmg.sh` should multiplex its SSH calls itself (`ControlMaster` in `SSH_OPTS`, a short `ControlPath`). Fix the `KeylineLab` timeout (second occurrence).
+
+## 0.50.0 — 20 Dec 2026 · Tier 1, all but PyPI (minor — Delete Session; older studies upgraded safely, on a copy if you choose; quotes keep more of what was said)
+
+**What shipped.** Tag `v0.50.0` on `62a9ed881`, pushed 22:52 GMT. TestFlight 0.50.0 (7849), delivery `5b7433d9-7b12-4287-bb95-f73040b3e0c3`; the `.dmg` published; Snap edge 0.50.0 from 22:52 until 0.50.1 replaced it (rev 41, 03:41 on 21 Dec). **PyPI never got it**: the tag's `release.yml` run (50691155192, 22:52–23:32) failed `test_every_release_tag_has_an_archived_study` and `test_every_release_that_changed_a_writer_has_a_fixture`. Superseded by 0.50.1 rather than moving the tag, because the shipped Mac builds came from `62a9ed881`. AppleScript support was held on `after-pypi/0.50.0-applescript`.
+
+**Builds and gates — every stop.**
+1. build-all ✗ "migrations not frozen" (R14): `build-study-corpus.py --ref HEAD` then crashed (UNIQUE on `study_format.id`: migration 031 writes its own row and the seeder inserted a second). Seeder fixed; 23 consent and upgrade tests then picked the new upload fixture by directory order; Windows constraints digest stale. All in `f2b85781f`.
+2. Strict CI ✗ on `test (3.13, macos-latest)`: a test needing ffmpeg (`234d8c374`, skip without it).
+3. Swift suite ✗ ×4 on the get info glass test, main-actor contention past a 10 s deadline (`62a9ed881`, 60 s). A backstop hypothesis was tried and reverted.
+4. The tag run ✗, above. Diagnosed by Claude, reviewed by Fable, diagnosed blind by Codex, cut by the Ockham agent: a tag-push checkout holds one commit and its own tag, and the two tests needed the tag's label in the corpus, which only a commit after the tag can hold. Fix: `442bac581`, `8b187fdb9`, `ab50093b8`, `3aa755e89` (the label checked by the close-out; CI tags HEAD with the declared version before pytest; a real-schema seeder test). Reviewed by a Claude code-review agent and a blind Codex review, no blockers.
+
+**Run times (measured, GMT, 20 Dec).** preflight 19:08–19:18 (three runs) · six build-all attempts 19:19–21:35 · build-dmg ×2 · strict CI ×5 · TestFlight 324 s · dmg 109 s · tag 22:52.
+
+**Tricky things.**
+- **"Strict CI green on the same commit" is not the tag run's verdict.** Git refs are inputs too: the tag run is the only one that sees its tag, and it comes after every irreversible Mac act.
+- **A freeze step that only a release runs is untested until a release runs it.** The seeder had never met a schema whose build writes its own rows.
+
+**Owed.** The owner's ruling on what "released" means for the `.dmg` consent question (a frozen upload, or a published release). Tests for `archive_upload` end to end and for a store- or CLI-written study meeting an unreleased migration (100days §11).
+
 ## 0.49.0 — 29 Nov 2026 · Tier 1 (minor — local models matched to the Mac's memory and working on current Ollama; Gemini reads the discussion guide again; the App Store submission build)
 
 **What shipped.** 230 commits since 0.48.0. Tag `v0.49.0` on `22f586f0f`, pushed 23:54 GMT. Run overnight by a Claude session on the owner's instruction ("Yes, run it all"), straight after the Mac App Store submission (29 Nov, ~22:20, 0.49.0 (7297), Waiting for Review). Run as `release.sh run 0.49.0 --bump minor --skip build-all --skip testflight`: the store build 7297 was built, gated and uploaded by hand earlier that evening and is the one under review, so neither step had anything to add. The CHANGELOG carries the date 30 Nov, the day PyPI publishes.

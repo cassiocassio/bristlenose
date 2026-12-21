@@ -12,6 +12,8 @@ All notable changes to Bristlenose are documented here. See also the [README](RE
 
 **0.50.0** — _20 Dec 2026_
 
+_Reached TestFlight, the direct-download `.dmg` and Snap edge only — never published to PyPI or Homebrew. Superseded by 0.50.1, which carries these changes there; use that one._
+
 You can delete one session from a study, and older studies are updated safely, on a copy if you choose. Quotes keep more of what participants said, a quote's time and clip follow the words said, Anonymise covers every export, and a running report opens only from the link Bristlenose gives it.
 
 **New**

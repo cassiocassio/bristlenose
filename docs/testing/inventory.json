@@ -8,11 +8,11 @@
         "runner": "pytest",
         "source": "tests/",
         "suite": "pytest",
-        "tests": 12719
+        "tests": 13156
       },
       {
         "basis": "test files",
-        "files": 253,
+        "files": 258,
         "kind": "frontend unit",
         "runner": "vitest",
         "source": "frontend/src/**/*.test.*",
@@ -30,12 +30,12 @@
       },
       {
         "basis": "declared \u2014 a floor; parameterised cases expand at runtime",
-        "files": 309,
+        "files": 314,
         "kind": "swift unit",
         "runner": "xcodebuild",
         "source": "desktop/Bristlenose/BristlenoseTests/",
         "suite": "BristlenoseTests",
-        "tests": 3802
+        "tests": 3849
       },
       {
         "basis": "spec files",
@@ -448,6 +448,7 @@
         "name": "CI",
         "piped_steps": [
           "Assert the wheel carries the built frontend",
+          "Check out as the release's tag run does",
           "Install the CLI into the venv the gates expect"
         ],
         "triggers": [

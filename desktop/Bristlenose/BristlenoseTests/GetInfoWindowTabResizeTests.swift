@@ -334,7 +334,14 @@ struct GetInfoWindowTabResizeTests {
         let p = project(tag)
         GetInfoPresenter.shared.show(project: p, anchor: .zero, of: NSView(), i18n: i18n) { _ in }
         defer { GetInfoPresenter.shared.close(projectID: p.id) }
-        try await Task.sleep(nanoseconds: 400_000_000)
+        // Wait for the window rather than sleeping a fixed 0.4 s: on GitHub's
+        // macOS runners it was not up yet in 6 of 10 runs (16-20 Dec 2026).
+        // The deadline still fails a window that never opens.
+        let deadline = Date().addingTimeInterval(30)
+        while NSApp.windows.first(where: { $0.title.contains(p.name) }) == nil, Date() < deadline {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        try await Task.sleep(nanoseconds: 400_000_000)  // the width settles after it opens
         return try #require(NSApp.windows.first { $0.title.contains(p.name) }, "\(tag): no window").frame.width
     }
 

@@ -9,10 +9,10 @@
 
 | suite | kind | size | what the number counts | source |
 |---|---|---|---|---|
-| `pytest` | python unit/integration | 12719 | collected (expands parametrize — authoritative) | `tests/` |
-| `vitest` | frontend unit | 253 files | test files | `frontend/src/**/*.test.*` |
+| `pytest` | python unit/integration | 13156 | collected (expands parametrize — authoritative) | `tests/` |
+| `vitest` | frontend unit | 258 files | test files | `frontend/src/**/*.test.*` |
 | `figjam-plugin` | figjam plugin unit | 3 files | test files | `figjam-plugin/src/**/*.test.*` |
-| `BristlenoseTests` | swift unit | 3802 in 309 files | declared — a floor; parameterised cases expand at runtime | `desktop/Bristlenose/BristlenoseTests/` |
+| `BristlenoseTests` | swift unit | 3849 in 314 files | declared — a floor; parameterised cases expand at runtime | `desktop/Bristlenose/BristlenoseTests/` |
 | `playwright` | browser e2e | 14 files | spec files | `e2e/tests/ (button-labels.spec.ts, console.spec.ts, export-file-url.spec.ts, lens-datum.spec.ts, lenses-load-clean.spec.ts, links.spec.ts, network.spec.ts, no-horizontal-overflow.spec.ts, perf-gate.spec.ts, perf-stress.spec.ts, quote-paragraphs.spec.ts, report-gate.spec.ts, search.spec.ts, windows-scaling.spec.ts)` |
 
 **Ingest formats: 27** (audio 10, docx 1, subtitle_srt 1, subtitle_vtt 1, video 14) — from `models.ALL_EXTENSIONS`. Do not restate this number in prose; link here. It was simultaneously 16 and 27 in two docs on 2 Sep 2026, one of which named the other as its single source.
@@ -24,6 +24,7 @@
 - **Triggers:** push [main]; pull_request [main]; workflow_call; workflow_dispatch; schedule (23 9 * * *)
 - **Default shell:** GitHub default (`bash -e`, **no pipefail**). Piped steps below report the LAST stage's exit status, not the command's — check each is not load-bearing. (This is what hid 16 compile errors behind a green Mac Build, 20 May – 2 Sep 2026.)
   - piped: _Assert the wheel carries the built frontend_
+  - piped: _Check out as the release's tag run does_
   - piped: _Install the CLI into the venv the gates expect_
   - `gates` · on `ubuntu-latest` · **conditional: ${{ matrix.soft == true }}**
   - `supply-chain` · on `ubuntu-latest`

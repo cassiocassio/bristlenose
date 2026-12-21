@@ -339,3 +339,42 @@ def test_an_upload_then_its_tag_and_main_never_writes_on_check_or_refusal(tmp_pa
     monkeypatch.setattr(sys, "argv", ["build-study-corpus.py"])
     assert corpus.main() == 1  # refused: v1.2.0 edits a shipped migration
     assert corpus.REGISTER.read_bytes() == saved
+
+
+def test_the_corpus_seeder_fills_the_schema_this_tree_makes(tmp_path) -> None:
+    """``seed`` on a database made by this tree's own init_db, with nothing mocked.
+
+    The freeze (``build-study-corpus.py --ref HEAD``) is the first thing to run it on a
+    new schema, mid-release: 0.50.0's crashed there, because migration 031 writes its own
+    ``study_format`` row and the seeder inserted a second id 1 (20 Dec 2026). The
+    freeze's unit test stubs ``archive_upload``, so this is the one place it runs for real.
+    """
+    import sqlite3  # noqa: PLC0415
+
+    import bristlenose.server.db as bn_db  # noqa: PLC0415
+
+    corpus = _load_corpus_script()
+    path = tmp_path / "bristlenose.db"
+    engine = bn_db.get_engine(f"sqlite:///{path}")
+    bn_db.init_db(engine)
+    engine.dispose()
+
+    def made_by_init(con: sqlite3.Connection) -> dict[str, list]:
+        return {t: con.execute(f'select * from "{t}"').fetchall() for t in corpus._tables(con)
+                if con.execute(f'select count(*) from "{t}"').fetchone()[0]}
+
+    con = sqlite3.connect(path)
+    before = made_by_init(con)
+    con.close()
+
+    counts = corpus.seed(path)
+
+    con = sqlite3.connect(path)
+    try:
+        for table, rows in before.items():
+            assert con.execute(f'select * from "{table}"').fetchall() == rows, (
+                f"seed changed {table}, which init_db filled")
+    finally:
+        con.close()
+    empty = [t for t, n in counts.items() if t not in before and n != corpus.ROWS]
+    assert not empty, f"seed left {empty} without {corpus.ROWS} rows"

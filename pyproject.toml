@@ -49,7 +49,7 @@ dependencies = [
     # the release did not take untested majors. Lift each after a CI run and a
     # real transcription (flatbuffers) or PII redaction (thinc) without it.
     "flatbuffers<26",
-    "thinc<9",
+    "thinc<11",
     # webvtt-py parses every .vtt transcript. 1.0 began resolving on the 0.50.0
     # release night (20 Dec 2026); the verdicts ran on 0.8.0. Capped so the
     # release did not take an untested major. Lift after the subtitle-parsing

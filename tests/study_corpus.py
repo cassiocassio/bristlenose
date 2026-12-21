@@ -41,12 +41,29 @@ def fixtures() -> list[Path]:
                   key=key)
 
 
-def newest_tagged() -> Path:
-    """The newest TAGGED release's study. An uploaded build's fixture (R14,
-    ``upload-<date>-<sha>``) sorts after every tag and is made at head, with a
-    ``study_format`` record naming its writer: a test that means "a study the last
-    release made" must not take it (found when 0.50.0 froze its migrations)."""
-    return [p for p in fixtures() if not p.name.split("+")[-1].startswith("upload-")][-1]
+def newest_old_study() -> Path:
+    """The newest archived study that this build must upgrade and that names no writer.
+
+    Chosen by what the consent and newer-study tests need, never by directory order: an
+    uploaded build's fixture (R14) sorts after every tag and is made at head, and one
+    made since migration 031 carries a ``study_format`` record, which changes the
+    refusal wording and can exempt the upgrade question (both found when 0.50.0 froze
+    its migrations, 20 Dec 2026).
+    """
+    head = head_revision()
+
+    def names_a_writer(fixture: Path) -> bool:
+        con = sqlite3.connect(f"file:{fixture / 'bristlenose.db'}?mode=ro", uri=True)
+        try:
+            return con.execute("select 1 from sqlite_master where type='table' "
+                               "and name='study_format'").fetchone() is not None
+        finally:
+            con.close()
+
+    old = [p for p in fixtures()
+           if fixture_meta(p).get("alembic_revision") != head and not names_a_writer(p)]
+    assert old, "no archived study older than head without a writer record"
+    return old[-1]
 
 
 def fixture_meta(fixture: Path) -> dict:

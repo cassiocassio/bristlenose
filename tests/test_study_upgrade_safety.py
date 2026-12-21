@@ -672,7 +672,7 @@ def test_a_newer_study_is_refused_as_newer_even_with_events_this_build_cant_read
 
     project = tmp_path / "study"
     project.mkdir()
-    db = sc.place(sc.newest_tagged(), project)
+    db = sc.place(sc.newest_old_study(), project)
     with sqlite3.connect(db) as conn:
         conn.execute("UPDATE alembic_version SET version_num = 'f00dfeedbeef'")
     events = project_output_dir(project) / ".bristlenose" / "pipeline-events.jsonl"
@@ -692,7 +692,7 @@ def test_the_cli_admission_refuses_a_newer_study_as_newer(
 
     project = tmp_path / "study"
     project.mkdir()
-    db = sc.place(sc.newest_tagged(), project)
+    db = sc.place(sc.newest_old_study(), project)
     with sqlite3.connect(db) as conn:
         conn.execute("UPDATE alembic_version SET version_num = 'f00dfeedbeef'")
     out_dir = project_output_dir(project)

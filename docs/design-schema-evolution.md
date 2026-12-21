@@ -86,7 +86,7 @@ Once a migration has been released (see "Words used here"), its file is frozen. 
 
 *Why:* a study already upgraded by the old text will never run the new text. Editing history splits users into two schemas that share a revision id.
 *History:* 9 commits edited migration files after they landed on `main`. Only 004's edits (`7aaa7f375`, `fe02a7d29`, typing tidy-ups) came after a release; five others (011, 021, 022, 025, 029) changed on `main` before their first tag, after trial studies could have run the old text. On 11 Dec 2026 all 29 files matched the copy in v0.49.0 exactly.
-*Enforced by:* `tests/fixtures/released-migrations.json` records, for every migration a build shipped (a release tag, or an upload frozen with `--ref`, R14), its git blob id, its revision ids and the first and latest build that shipped it. `scripts/build-study-corpus.py` appends to it and never changes an entry; `test_a_released_migration_never_changes` (`tests/test_schema_rules.py`) recomputes each file's blob id from its bytes and fails on any edit or deletion, and `test_the_register_lists_every_migration_a_tag_shipped` fails when a newer tag shipped a migration the register lacks. Mutation-proven.
+*Enforced by:* `tests/fixtures/released-migrations.json` records, for every migration a build shipped (a release tag, or an upload frozen with `--ref`, R14), its git blob id, its revision ids and the first and latest build that shipped it. `scripts/build-study-corpus.py` appends to it and never changes an entry; `test_a_released_migration_never_changes` (`tests/test_schema_rules.py`) recomputes each file's blob id from its bytes and fails on any edit or deletion. Mutation-proven. That a newer tag's migrations are all in the register is checked after the tag by `build-study-corpus.py --check` in the release close-out, not by a test (see below).
 
 ### R3. Changes are additive; removal goes through expand and contract
 
@@ -284,7 +284,7 @@ Commands:
 .venv/bin/python scripts/build-file-corpus.py --check-tree   # exit 1 if this tree writes a file format no fixture archives
 ```
 
-**After every release tag, run the builder and commit `tests/fixtures/study-corpus/` and `tests/fixtures/released-migrations.json`** before anything else lands. `test_every_release_tag_has_an_archived_study` fails until you do (it skips in CI, whose shallow checkout has no tags; the maintainer's full run before every commit has them). Fixtures are committed and never regenerated in normal work: an old release may not be rebuildable later.
+**After every release tag, run the builder and commit `tests/fixtures/study-corpus/` and `tests/fixtures/released-migrations.json`.** The close-out's "corpus labelled" row (`scripts/check-release-closeout.sh`) fails until you do. Until 20 Dec 2026 a test (`test_every_release_tag_has_an_archived_study`) checked this and skipped where it saw no tags; but the tag's own release run sees exactly its tag, on a commit that cannot contain the label, and it failed 0.50.0's publish. What must hold *at* the tag (migrations frozen, head and file formats archived) is checked from the tree by `check-migrations-frozen.py` and `build-file-corpus.py --check-ref`, which need no tags or history. Fixtures are committed and never regenerated in normal work: an old release may not be rebuildable later.
 
 ### What the tests demand: the quality bar
 

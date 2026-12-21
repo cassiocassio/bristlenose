@@ -73,6 +73,20 @@ else
     bad "website changelog" "live changelog does not name $V — the deploy has not run since the entry existed"
 fi
 
+# 5. The corpus names the tag (the label only a commit after the tag can hold). Its own
+#    release run cannot check this, so it is checked here, on a full clone, never as a test
+#    (0.50.0's tag run failed on tests that did, 20 Dec 2026). Both --check runs write nothing.
+if [ -x .venv/bin/python ] && git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+    if .venv/bin/python scripts/build-study-corpus.py --check >/dev/null 2>&1 \
+            && .venv/bin/python scripts/build-file-corpus.py --check >/dev/null 2>&1; then
+        ok "corpus labelled" "study and file corpora name v$V"
+    else
+        bad "corpus labelled" "run scripts/build-study-corpus.py and scripts/build-file-corpus.py, commit tests/fixtures/ and bristlenose/server/released_revisions.py"
+    fi
+else
+    warn "corpus labelled" "no tag v$V here or no .venv — unchecked"
+fi
+
 echo
 if [ "$BAD" -eq 0 ]; then echo "  complete"; else echo "  NOT COMPLETE — the release is published but the close-out is owed"; fi
 exit "$BAD"

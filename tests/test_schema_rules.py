@@ -117,49 +117,30 @@ def test_every_grandfathered_id_is_released() -> None:
     assert released_ids >= GRANDFATHERED_IDS
 
 
-def _local_tags() -> list[str]:
-    try:
-        out = subprocess.run(["git", "-C", str(ROOT), "tag", "--list", "v*"],
-                             capture_output=True, text=True, timeout=30, check=True).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
-    return [t for t in out.split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+# A release's tag is labelled in the corpus after the tag, by the close-out
+# (`scripts/check-release-closeout.sh`, its "corpus labelled" row runs
+# `build-study-corpus.py --check` and `build-file-corpus.py --check` on a full clone).
+# Never a test: the tag's own release run checks out a commit that cannot contain its own
+# label, and three tag-keyed tests here and in test_file_corpus.py failed 0.50.0's run
+# that way (20 Dec 2026). What must hold AT the tag (every migration frozen, the head and
+# the file formats archived) is checked from the tree by `check-migrations-frozen.py` and
+# `build-file-corpus.py --check-ref`, which `build-all.sh` and release.sh's tag step run.
+
+#: Test files that may read git tags, each skipping a tag it cannot see, never failing.
+_MAY_READ_TAGS = {
+    "test_file_corpus.py",  # session_keys_v037 against v0.33.0 to v0.37.0; a digest twin covers CI
+    "test_schema_rules.py",  # this guard's own pattern
+}
 
 
-def test_every_release_tag_has_an_archived_study() -> None:
-    """After a release is tagged, its study format is archived before anything else.
-
-    CI's checkout has no tags, so this runs where tags exist: the maintainer's machine,
-    which runs the full suite before every commit. The fix is one command.
-    """
-    tags = _local_tags()
-    if not tags:
-        pytest.skip("no release tags in this checkout (CI's shallow clone)")
-    corpus = ROOT / "tests" / "fixtures" / "study-corpus"
-    covered = {t for f in corpus.glob("*/fixture.json")
-               for t in json.loads(f.read_text(encoding="utf-8"))["tags"]}
-
-    def key(t: str) -> tuple[int, ...]:
-        return tuple(int(x) for x in t[1:].split("."))
-
-    missing = [t for t in tags if key(t) >= (0, 9, 4) and t not in covered]
-    assert not missing, (
-        f"No archived study for {missing}. Run `.venv/bin/python scripts/build-study-corpus.py` "
-        "and commit tests/fixtures/study-corpus/ and tests/fixtures/released-migrations.json")
-
-
-def test_the_register_lists_every_migration_a_tag_shipped() -> None:
-    tags = _local_tags()
-    if not tags:
-        pytest.skip("no release tags in this checkout (CI's shallow clone)")
-    newest = max(tags, key=lambda t: tuple(int(x) for x in t[1:].split(".")))
-    shipped = {line.split("\t", 1)[1].rsplit("/", 1)[-1] for line in subprocess.run(
-        ["git", "-C", str(ROOT), "ls-tree", newest, "bristlenose/server/alembic/versions/"],
-        capture_output=True, text=True, check=True).stdout.splitlines()}
-    shipped = {n for n in shipped if n.endswith(".py") and n != "__init__.py"}
-    assert shipped <= set(_register()), (
-        f"{newest} shipped {sorted(shipped - set(_register()))} but the register does not "
-        "list them. Run scripts/build-study-corpus.py")
+def test_no_test_gates_on_git_tags() -> None:
+    """A tag-push run sees exactly one tag and no history; a test keyed on tags fails there."""
+    pattern = re.compile(r'"tag",\s*"(--list|-l)"|\bgit tag\b|"describe",\s*"--tags"')
+    readers = {p.name for p in (ROOT / "tests").rglob("test_*.py")
+               if pattern.search(p.read_text(encoding="utf-8"))}
+    assert readers <= _MAY_READ_TAGS, (
+        f"{sorted(readers - _MAY_READ_TAGS)} read git tags. A check that a release is "
+        "labelled belongs in the close-out, not the suite the tag's own run executes")
 
 
 # --- R14: the register only grows, and every build that left is archived ------------------

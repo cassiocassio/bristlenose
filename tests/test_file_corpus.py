@@ -252,29 +252,6 @@ def _local_tags() -> list[str]:
     return out.split()
 
 
-def test_every_release_that_changed_a_writer_has_a_fixture(
-        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """After a release is tagged, a changed writer's file is archived before anything else.
-
-    CI's checkout has no tags, so this runs where tags exist: the maintainer's machine.
-    """
-    if not _local_tags():
-        pytest.skip("no release tags in this checkout (CI's shallow clone)")
-    import importlib.util
-    import sys
-
-    spec = importlib.util.spec_from_file_location(
-        "bn_build_file_corpus", ROOT / "scripts" / "build-file-corpus.py")
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    monkeypatch.setattr(sys, "argv", ["build-file-corpus.py", "--check"])
-    code = mod.main()
-    assert code == 0, (capsys.readouterr().out
-                       + "Run `.venv/bin/python scripts/build-file-corpus.py` and commit "
-                       "tests/fixtures/file-corpus/")
-
-
 #: The frozen module's bytes. The test below compares it with each release, but needs the
 #: tags, which CI's shallow checkout lacks; this hash fails anywhere if the file changes.
 _FROZEN_RULES_DIGEST = "662087543d6dfd88e9623859faa9360c85350f6e6434409be7054aec45bf8258"

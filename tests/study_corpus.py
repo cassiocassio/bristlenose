@@ -42,7 +42,7 @@ def fixtures() -> list[Path]:
 
 
 def newest_old_study() -> Path:
-    """The newest archived study that this build must upgrade and that names no writer.
+    """The newest archived study below head whose schema has no ``study_format`` table.
 
     Chosen by what the consent and newer-study tests need, never by directory order: an
     uploaded build's fixture (R14) sorts after every tag and is made at head, and one

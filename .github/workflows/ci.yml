@@ -216,6 +216,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
+      - name: Check out as the release's tag run does
+        # A tag push's run checks out one commit holding exactly its own tag;
+        # a main push's has none. 0.50.0's publish failed on tests that passed
+        # with no tags and failed with one (20 Dec 2026). Tagging HEAD with
+        # the declared version here (local only, never pushed) makes every run
+        # see the tag run's checkout, whatever path a test takes to the tags.
+        shell: bash
+        run: |
+          v="v$(python -c 'import bristlenose; print(bristlenose.__version__)')"
+          git tag --points-at HEAD | grep -qx "$v" || git tag "$v" HEAD
+          git tag --list
+
       - name: Run tests
         # Coverage was paid by all 8 cells and read from 1 — the upload step
         # below has always been conditional; the cost never was. Scoped to the

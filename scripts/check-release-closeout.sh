@@ -75,16 +75,28 @@ fi
 
 # 5. The corpus names the tag (the label only a commit after the tag can hold). Its own
 #    release run cannot check this, so it is checked here, on a full clone, never as a test
-#    (0.50.0's tag run failed on tests that did, 20 Dec 2026). Both --check runs write nothing.
-if [ -x .venv/bin/python ] && git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
-    if .venv/bin/python scripts/build-study-corpus.py --check >/dev/null 2>&1 \
-            && .venv/bin/python scripts/build-file-corpus.py --check >/dev/null 2>&1; then
-        ok "corpus labelled" "study and file corpora name v$V"
-    else
-        bad "corpus labelled" "run scripts/build-study-corpus.py and scripts/build-file-corpus.py, commit tests/fixtures/ and bristlenose/server/released_revisions.py"
-    fi
+#    (0.50.0's tag run failed on tests that did, 20 Dec 2026). Both --check runs write
+#    nothing. Fails closed: no tag, no .venv or an uncommitted archive is not complete.
+ARCHIVE="tests/fixtures/study-corpus tests/fixtures/file-corpus tests/fixtures/released-migrations.json bristlenose/server/released_revisions.py"
+if [ ! -x .venv/bin/python ]; then
+    bad "corpus labelled" "no .venv/bin/python here — cannot run the builders"
+elif ! git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+    bad "corpus labelled" "no tag v$V in this clone — run it in the full clone the release was tagged from"
 else
-    warn "corpus labelled" "no tag v$V here or no .venv — unchecked"
+    CORPUS_OUT=$( { .venv/bin/python scripts/build-study-corpus.py --check \
+                    && .venv/bin/python scripts/build-file-corpus.py --check; } 2>&1 )
+    CORPUS_RC=$?
+    # shellcheck disable=SC2086  # ARCHIVE is a list of paths
+    DIRTY=$(git status --porcelain -- $ARCHIVE)
+    if [ "$CORPUS_RC" -ne 0 ]; then
+        bad "corpus labelled" "run scripts/build-study-corpus.py and scripts/build-file-corpus.py, then commit $ARCHIVE"
+        printf '%s\n' "$CORPUS_OUT" | tail -8 | sed 's/^/      /'
+    elif [ -n "$DIRTY" ]; then
+        bad "corpus labelled" "the archive is written but not committed:"
+        printf '%s\n' "$DIRTY" | sed 's/^/      /'
+    else
+        ok "corpus labelled" "study and file corpora name v$V, committed"
+    fi
 fi
 
 echo

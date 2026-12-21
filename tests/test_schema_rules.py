@@ -7,8 +7,10 @@ a person or an AI session that has not read it is stopped by a red test instead:
 - R5  a migration never imports Bristlenose code (app models change; it must not);
 - R6  there is one head; a new migration takes a random hex id, never the next number,
       because two branches each adding "030" collide (the 8 Dec 2026 refusal);
-- the corpus covers every release tag this checkout has (once a release is tagged,
-  ``scripts/build-study-corpus.py`` must archive it before the next commit).
+- the corpus seeder fills the schema this tree makes.
+
+That every release tag is labelled in the corpus is checked after the tag by the release
+close-out (``scripts/check-release-closeout.sh``), never here: see the note below.
 """
 
 from __future__ import annotations
@@ -121,27 +123,12 @@ def test_every_grandfathered_id_is_released() -> None:
 # (`scripts/check-release-closeout.sh`, its "corpus labelled" row runs
 # `build-study-corpus.py --check` and `build-file-corpus.py --check` on a full clone).
 # Never a test: the tag's own release run checks out a commit that cannot contain its own
-# label, and three tag-keyed tests here and in test_file_corpus.py failed 0.50.0's run
+# label, and two tag-keyed tests (here and in test_file_corpus.py) failed 0.50.0's run
 # that way (20 Dec 2026). What must hold AT the tag (every migration frozen, the head and
 # the file formats archived) is checked from the tree by `check-migrations-frozen.py` and
 # `build-file-corpus.py --check-ref`, which `build-all.sh` and release.sh's tag step run.
-
-#: Test files that may read git tags, each skipping a tag it cannot see, never failing.
-_MAY_READ_TAGS = {
-    "test_file_corpus.py",  # session_keys_v037 against v0.33.0 to v0.37.0; a digest twin covers CI
-    "test_schema_rules.py",  # this guard's own pattern
-}
-
-
-def test_no_test_gates_on_git_tags() -> None:
-    """A tag-push run sees exactly one tag and no history; a test keyed on tags fails there."""
-    pattern = re.compile(r'"tag",\s*"(--list|-l)"|\bgit tag\b|"describe",\s*"--tags"')
-    readers = {p.name for p in (ROOT / "tests").rglob("test_*.py")
-               if pattern.search(p.read_text(encoding="utf-8"))}
-    assert readers <= _MAY_READ_TAGS, (
-        f"{sorted(readers - _MAY_READ_TAGS)} read git tags. A check that a release is "
-        "labelled belongs in the close-out, not the suite the tag's own run executes")
-
+# CI's test job tags HEAD with the declared version before pytest, so a test that reads
+# tags meets the tag run's checkout on every push, not first on the release.
 
 # --- R14: the register only grows, and every build that left is archived ------------------
 
@@ -360,21 +347,29 @@ def test_the_corpus_seeder_fills_the_schema_this_tree_makes(tmp_path) -> None:
     engine.dispose()
 
     def made_by_init(con: sqlite3.Connection) -> dict[str, list]:
-        return {t: con.execute(f'select * from "{t}"').fetchall() for t in corpus._tables(con)
+        # alembic_version is the study's revision stamp: seed() must leave it as written.
+        names = [*corpus._tables(con), "alembic_version"]
+        return {t: con.execute(f'select * from "{t}"').fetchall() for t in names
                 if con.execute(f'select count(*) from "{t}"').fetchone()[0]}
 
     con = sqlite3.connect(path)
     before = made_by_init(con)
     con.close()
 
-    counts = corpus.seed(path)
+    corpus.seed(path)
 
+    # Counted here, not from seed()'s own return or its table list, so a table the
+    # seeder skips cannot pass unnoticed.
     con = sqlite3.connect(path)
     try:
+        tables = [r[0] for r in con.execute(
+            "select name from sqlite_master where type='table' and name not like 'sqlite_%'")]
         for table, rows in before.items():
             assert con.execute(f'select * from "{table}"').fetchall() == rows, (
                 f"seed changed {table}, which init_db filled")
+        short = [t for t in tables if t not in before and con.execute(
+            f'select count(*) from "{t}"').fetchone()[0] != corpus.ROWS]
     finally:
         con.close()
-    empty = [t for t, n in counts.items() if t not in before and n != corpus.ROWS]
-    assert not empty, f"seed left {empty} without {corpus.ROWS} rows"
+    assert "alembic_version" in before and "study_format" in before
+    assert tables and not short, f"seed left {short} without {corpus.ROWS} rows"

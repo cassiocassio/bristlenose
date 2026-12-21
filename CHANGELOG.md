@@ -2,6 +2,14 @@
 
 All notable changes to Bristlenose are documented here. See also the [README](README.md) for the latest releases.
 
+**0.50.1** — _21 Dec 2026_
+
+0.50.0's upload to PyPI didn't run, so this release brings everything in 0.50.0 to the command line. It carries one fix for the Mac download.
+
+**Fixed**
+
+- **The Mac download asked before updating a study from 0.49.0 or earlier.** It offered to work on a copy, a question meant only for formats no release has shipped. It now updates the study directly, as the App Store build does.
+
 **0.50.0** — _20 Dec 2026_
 
 You can delete one session from a study, and older studies are updated safely, on a copy if you choose. Quotes keep more of what participants said, a quote's time and clip follow the words said, Anonymise covers every export, and a running report opens only from the link Bristlenose gives it.

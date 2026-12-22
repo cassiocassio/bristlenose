@@ -93,7 +93,13 @@ struct ScreenshotScene: Codable, Equatable {
         case toolbar(target: String, expectsPopover: Bool)
         /// Runs `webSteps` in the report page.
         case web
+        /// Presses the real Export toolbar button, then the real row that opens the named sheet
+        /// (`sheet:miro`), and waits for the sheet to attach to the window.
+        case sheet(String)
     }
+
+    /// Sheets the scene can open, and the text the Export popover row that opens each one carries.
+    static let sheetRows: [String: String] = ["miro": "Miro"]
 
     static let settingsPanes: Set<String> =
         ["general", "appearance", "llm", "transcription", "accounts", "mcpAgents"]
@@ -108,6 +114,8 @@ struct ScreenshotScene: Codable, Equatable {
             return .player
         case ("web", 1):
             return .web
+        case ("sheet", 2) where Self.sheetRows[parts[1]] != nil:
+            return .sheet(parts[1])
         case ("popover", _), ("toolbar", _):
             let target = open.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
                 .dropFirst().first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -246,6 +254,15 @@ struct ScreenshotScene: Codable, Equatable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                 Task { @MainActor in
                     await Self.pressToolbarControl(target: target, expectsPopover: expectsPopover)
+                    Self.settled = true
+                    completion?()
+                }
+            }
+            return
+        case .sheet(let name):
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                Task { @MainActor in
+                    await Self.openSheet(named: name)
                     Self.settled = true
                     completion?()
                 }
@@ -647,6 +664,90 @@ struct ScreenshotScene: Codable, Equatable {
         return report
     }
 
+    // MARK: Sheets opened from the Export popover
+
+    /// What the last sheet open found, for the ready files.
+    @MainActor static var sheetReport: [String: Any]?
+
+    /// Whether an accessibility description names the popover row for `needle` (a substring of its
+    /// title, case-insensitive). Pure, so it is unit-tested.
+    static func rowMatches(needle: String, label: String?, title: String?) -> Bool {
+        [label, title].compactMap { $0?.lowercased() }.contains { $0.contains(needle.lowercased()) }
+    }
+
+    /// The first pressable element under `root` whose label or title holds `needle`.
+    @MainActor
+    static func findRow(under root: Any?, needle: String) -> NSObject? {
+        var visited = 0
+        func visit(_ node: Any, depth: Int) -> NSObject? {
+            guard depth < 40, visited < 5_000, let obj = node as? NSObject else { return nil }
+            visited += 1
+            if let acc = obj as? NSAccessibilityProtocol {
+                if let role = acc.accessibilityRole(), pressableRoles.contains(role),
+                   rowMatches(needle: needle, label: acc.accessibilityLabel(), title: acc.accessibilityTitle()) {
+                    return obj
+                }
+                for child in acc.accessibilityChildren() ?? [] { if let h = visit(child, depth: depth + 1) { return h } }
+            }
+            if let view = obj as? NSView { for sub in view.subviews { if let h = visit(sub, depth: depth + 1) { return h } } }
+            return nil
+        }
+        return root.flatMap { visit($0, depth: 0) }
+    }
+
+    /// Presses Export, then the row for `name`, then waits up to 8 s for a sheet on the main window.
+    /// Records the outcome in `sheetReport`; a missing row or sheet is reported, never faked.
+    @MainActor
+    static func openSheet(named name: String) async {
+        var report: [String: Any] = ["name": name]
+        sheetReport = report
+        await pressToolbarControl(target: "export", expectsPopover: true)
+        let needle = sheetRows[name] ?? name
+        var row: NSObject?
+        for _ in 0..<6 {
+            if let pop = popoverWindows().first { row = findRow(under: pop.contentView, needle: needle) }
+            if row != nil { break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        report["rowFound"] = row != nil
+        if let row { report["rowPressed"] = (row as? NSAccessibilityProtocol)?.accessibilityPerformPress() ?? false }
+        sheetReport = report
+        for _ in 0..<16 {
+            if mainWindow()?.attachedSheet != nil { break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        // Let the sheet finish sliding in and the first load settle.
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        NSLog("screenshot scene: sheet \(String(describing: sheetReportNow()))")
+    }
+
+    @MainActor
+    static func mainWindow() -> NSWindow? {
+        NSApp.windows.first(where: {
+            $0.isVisible && $0.canBecomeMain && !popoverWindows().contains($0) && $0.sheetParent == nil
+        })
+    }
+
+    /// The sheet as it stands now, read live: a capture is refused if it is not showing and key.
+    @MainActor
+    static func sheetReportNow() -> [String: Any]? {
+        guard var report = sheetReport else { return nil }
+        guard let main = mainWindow(), let sheet = main.attachedSheet else {
+            report["showing"] = false
+            return report
+        }
+        let f = sheet.frame, m = main.frame
+        let h = NSScreen.screens.first?.frame.height ?? 0
+        report["showing"] = true
+        report["isKey"] = sheet.isKeyWindow && NSApp.isActive
+        report["frameInWindow"] = [f.minX - m.minX, m.maxY - f.maxY, f.width, f.height]
+        report["sheetFrameGlobal"] = [f.minX, h - f.maxY, f.width, f.height]
+        report["mainFrameGlobal"] = [m.minX, h - m.maxY, m.width, m.height]
+        report["insideMain"] = m.contains(f)
+        report["texts"] = visibleTexts(under: sheet.contentView)
+        return report
+    }
+
     /// Moves the pointer just below-left of `window`, on the same screen, so no hover state
     /// survives into the shot. Scene-only; the capture owns the machine while it runs.
     @MainActor
@@ -704,7 +805,8 @@ struct ScreenshotScene: Codable, Equatable {
         guard let path = ProcessInfo.processInfo.environment[Self.environmentKey] else { return }
         let dir = URL(fileURLWithPath: path).deletingLastPathComponent()
         let popovers = Self.popoverWindows()
-        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.width > 200 && !popovers.contains($0) }
+        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.width > 200 && !popovers.contains($0)
+            && $0.sheetParent == nil }
         if let size = openSize, let w = others.first {
             var f = w.frame
             f.size = NSSize(width: size.width, height: size.height)
@@ -735,6 +837,7 @@ struct ScreenshotScene: Codable, Equatable {
         }
         if let report = Self.playerReportNow() { payload["player"] = report }
         if let report = Self.toolbarReportNow() { payload["toolbar"] = report }
+        if let report = Self.sheetReportNow() { payload["sheet"] = report }
         if let web = Self.webReport { payload["web"] = web }
         // Written after a beat so the key change has drawn before a script reads the file.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
@@ -758,6 +861,7 @@ struct ScreenshotScene: Codable, Equatable {
         ]
         if let report = Self.playerReportNow() { payload["player"] = report }
         if let report = Self.toolbarReportNow() { payload["toolbar"] = report }
+        if let report = Self.sheetReportNow() { payload["sheet"] = report }
         if let web = Self.webReport { payload["web"] = web }
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
             try? data.write(to: url, options: .atomic)

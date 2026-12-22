@@ -152,6 +152,17 @@ final class ScreenshotSceneTests: XCTestCase {
         XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("toolbar:Heatmap: on"))).parseOpen(),
                        .toolbar(target: "Heatmap: on", expectsPopover: false))
     }
+    func testOpenSheetParses() throws {
+        XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("sheet:miro"))).parseOpen(), .sheet("miro"))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("sheet:nope"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("sheet"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("sheet:miro:x"))))
+    }
+    func testRowMatching() {
+        XCTAssertTrue(ScreenshotScene.rowMatches(needle: "Miro", label: "Send to Miro…, Upload quotes", title: nil))
+        XCTAssertTrue(ScreenshotScene.rowMatches(needle: "miro", label: nil, title: "Send to MIRO…"))
+        XCTAssertFalse(ScreenshotScene.rowMatches(needle: "Miro", label: "Export quotes", title: nil))
+    }
     func testEmptyToolbarTargetIsRejected() {
         XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("popover:"))))
         XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("toolbar"))))

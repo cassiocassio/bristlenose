@@ -213,14 +213,26 @@ struct ScreenshotScene: Codable, Equatable {
     /// asked) and waits for `seeked` and two animation frames, so the still has drawn. Runs in
     /// the player's page world, no UI is touched. Gives up after 30 s, leaving it as it is.
     static let parkPlayerScript = """
-    const v = document.getElementById('bristlenose-video');
-    if (!v) return 'no-video';
     const until = (ok, ms) => new Promise(res => {
         const t0 = Date.now();
         (function tick() { if (ok() || Date.now() - t0 > ms) res(ok()); else setTimeout(tick, 100); })();
     });
-    if (!(await until(() => v.readyState >= 2 && v.src, 30000))) return 'not-loaded';
-    // player.html starts playing on loadeddata; pause after it, then seek.
+    const snap = (outcome, v) => ({
+        outcome: outcome, paused: v ? v.paused : null, currentTime: v ? v.currentTime : null,
+        readyState: v ? v.readyState : null, status: document.getElementById('status')?.textContent ?? null,
+        url: location.href.split('#')[0]
+    });
+    // The window exists before its page does (about:blank first), so wait for the element too.
+    await until(() => document.getElementById('bristlenose-video'), 30000);
+    const v = document.getElementById('bristlenose-video');
+    if (!v) return snap('no-video', null);
+    // player.html loads the recording on the hash, then on loadeddata seeks to the clicked time
+    // and calls play(). Pausing before that is undone by it, so wait until it is really playing.
+    if (!(await until(() => v.readyState >= 2 && !v.paused && v.currentTime > 0, 30000))) {
+        return snap('not-playing', v);
+    }
+    // Hold it paused against any late play() (a second click, a retry) while parked.
+    v.addEventListener('play', () => v.pause());
     v.pause();
     if (seconds !== null) {
         const seeked = new Promise(res => v.addEventListener('seeked', res, { once: true }));
@@ -230,8 +242,17 @@ struct ScreenshotScene: Codable, Equatable {
     }
     v.pause();
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    return v.paused ? 'paused' : 'playing';
+    // Stable means two readings 600 ms apart agree: nothing is advancing the clip.
+    const first = v.currentTime;
+    await new Promise(r => setTimeout(r, 600));
+    const out = snap(v.paused && v.currentTime === first ? 'paused' : 'moving', v);
+    out.wanted = seconds;
+    return out;
     """
+
+    /// What the last park saw, written into `scene-ready.json` and `scene-windows.json` so a
+    /// capture can be judged without a screen. Nil for a scene with no player.
+    @MainActor static var playerReport: [String: Any]?
 
     /// Finds the popout (up to 15 s), parks the player, then lets the window draw. Logs the
     /// outcome; a failure leaves the player as it was rather than blocking the scene.
@@ -244,10 +265,22 @@ struct ScreenshotScene: Codable, Equatable {
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
         guard let player else { NSLog("screenshot scene: player did not open"); return }
+        // The window exists on about:blank before the player page loads, and a navigation kills
+        // a running script (the first real capture found "no-video"): so wait until the player's
+        // own element is there, then run the script on the loaded page.
+        for _ in 0..<60 {
+            let there = try? await player.callAsyncJavaScript(
+                "return !!document.getElementById('bristlenose-video')",
+                arguments: [:], in: nil, contentWorld: .page) as? Bool
+            if there == true, !player.isLoading { break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
         let result = try? await player.callAsyncJavaScript(
             parkPlayerScript, arguments: ["seconds": seconds.map { $0 as Any } ?? NSNull()],
             in: nil, contentWorld: .page)
-        NSLog("screenshot scene: player \(result as? String ?? "script failed")")
+        let report = (result as? [String: Any]) ?? ["outcome": "script-failed"]
+        playerReport = report
+        NSLog("screenshot scene: player \(report["outcome"] as? String ?? "?") \(report)")
         // Let the compositor present the paused frame before any file says "ready".
         try? await Task.sleep(nanoseconds: 700_000_000)
     }
@@ -275,7 +308,8 @@ struct ScreenshotScene: Codable, Equatable {
         let subject = others.first ?? main
         subject?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        let payload: [String: Any] = ["windows": titles, "key": subject?.title ?? ""]
+        var payload: [String: Any] = ["windows": titles, "key": subject?.title ?? ""]
+        if let report = Self.playerReport { payload["player"] = report }
         // Written after a beat so the key change has drawn before a script reads the file.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             if let data = try? JSONSerialization.data(withJSONObject: payload) {
@@ -285,16 +319,18 @@ struct ScreenshotScene: Codable, Equatable {
     }
 
 
+    @MainActor
     func writeReady(frame: CGRect?, environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let path = environment[Self.environmentKey] else { return }
         let url = URL(fileURLWithPath: path).deletingLastPathComponent()
             .appendingPathComponent("scene-ready.json")
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "project": project, "lens": lens, "appearance": appearance.rawValue,
             "locale": Locale.preferredLanguages.first ?? "",
             "frame": frame.map { [$0.origin.x, $0.origin.y, $0.size.width, $0.size.height] } ?? [],
             "state": "spa-mounted",
         ]
+        if let report = Self.playerReport { payload["player"] = report }
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
             try? data.write(to: url, options: .atomic)
         }

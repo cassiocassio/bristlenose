@@ -57,6 +57,30 @@ final class ScreenshotSceneTests: XCTestCase {
         XCTAssertTrue(ScreenshotScene.parkPlayerScript.contains("v.pause()"))
         XCTAssertTrue(ScreenshotScene.parkPlayerScript.contains("seeked"))
     }
+    @MainActor
+    func testReadyFileCarriesThePlayerReport() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("scene-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let sceneFile = dir.appendingPathComponent("scene.json")
+        try good.write(to: sceneFile, atomically: true, encoding: .utf8)
+        let scene = try ScreenshotScene.load(from: sceneFile)
+        ScreenshotScene.playerReport = ["outcome": "paused", "paused": true, "currentTime": 452.0, "wanted": NSNull()]
+        defer { ScreenshotScene.playerReport = nil }
+        scene.writeReady(frame: nil, environment: [ScreenshotScene.environmentKey: sceneFile.path])
+        let data = try Data(contentsOf: dir.appendingPathComponent("scene-ready.json"))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let player = try XCTUnwrap(json["player"] as? [String: Any])
+        XCTAssertEqual(player["outcome"] as? String, "paused")
+        XCTAssertEqual(player["currentTime"] as? Double, 452.0)
+    }
+    func testParkScriptWaitsForTheLoadedPageAndChecksStability() {
+        // The first real capture ran the script on about:blank and got "no-video": it must wait
+        // for the element, wait for real playback before pausing, and report whether it holds.
+        let s = ScreenshotScene.parkPlayerScript
+        XCTAssertTrue(s.contains("until(() => document.getElementById('bristlenose-video')"))
+        XCTAssertTrue(s.contains("!v.paused"))
+        XCTAssertTrue(s.contains("'moving'"))
+    }
     func testOpenSizeDecodes() throws {
         let j = good.replacingOccurrences(of: "\"appearance\":\"dark\"", with: "\"appearance\":\"dark\",\"openSize\":{\"width\":949,\"height\":560}")
         XCTAssertEqual(try ScreenshotScene.load(from: write(j)).openSize, ScreenshotScene.Size(width: 949, height: 560))

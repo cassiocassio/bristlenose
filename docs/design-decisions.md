@@ -1,13 +1,16 @@
 ---
 status: partial
-last-trued: 2026-11-15
-trued-against: HEAD@main (f599d8b1c) on 2026-11-15
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 # Design Decisions
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: §Anonymisation boundary no longer says exports strip
+  names by default (they follow the researcher-wide Anonymise preference, default off; agents
+  always get codes).
 - _2026-12-18_ — added "In the Mac app, dialogs are native where they can be; the codebook's
   stay web for now" (owner).
 - _2026-09-20_ — added "The content-nav tint stays; the native sidebar material
@@ -383,7 +386,7 @@ Moderators and observers stay in the roles line below the header. Their turns ar
 
 ### Anonymisation boundary
 
-**Speaker codes (p1, p2) are the external boundary; display names are internal team tools.** The HTML report embeds first names in the page source and session table — these help the research team recall who's who. When findings are presented to a wider audience, the speaker codes provide the anonymisation boundary. Export strips names by default, making this the safe path for external distribution.
+**Speaker codes (p1, p2) are the external boundary; display names are internal team tools.** The HTML report embeds first names in the page source and session table — these help the research team recall who's who. When findings are presented to a wider audience, the speaker codes provide the anonymisation boundary. Exports follow one researcher-wide Anonymise preference, off by default: switched on, every export (HTML report, quotes CSV and XLSX, clips) leaves names out (since 18 Dec 2026, `164f5eb86` "anonymise slices 2-5: every export and agent follows one researcher-wide switch"; the default is `bristlenose/preferences.py:55`; `docs/design-user-preferences.md`). Connected agents always get speaker codes, whatever the switch says (since 19 Dec 2026, `cf90db68e` "anonymise: 0.50.0 agents always get codes…"; `grounding.py:508`). _Corrected 22 Dec 2026: this paragraph said "Export strips names by default", which was not true after 18 Dec._
 
 Moderator and observer names are never stripped — they are part of the research team, not research subjects. Full names and surnames are never shown in the report UI; they exist only in `people.yaml` for the researcher's reference.
 

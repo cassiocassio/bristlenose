@@ -1,11 +1,16 @@
 ---
-status: slices 1-5 built on main (18 Dec 2026), local commits, not pushed
+status: slices 1-5 built (18 Dec 2026) and shipped in 0.50.0 (20 Dec 2026)
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
+
+_Trued 22 Dec 2026: slices 1-5 shipped in 0.50.0; the parent spec's location is stated plainly; the as-built resolution order is added; slice 3's carrier text corrected; owner decisions 1, 2 and 4 marked as built; `1204c6d96` and `56add1da5` recorded, with the open item the second left._
 
 # User preferences: where a researcher-wide choice lives
 
 _Plan for researcher-wide preferences that the server resolves, with Anonymise as the
-first and only tenant (`design-anonymise-global.md` on `claude/gracious-fermi-6ou94j`).
+first and only tenant (`design-anonymise-global.md`, which is not in `docs/` on `main`: it
+exists only on the remote branch `origin/claude/gracious-fermi-6ou94j`).
 Made 18 Dec 2026 from three passes: a Claude draft, a Codex plan written blind on
 gpt-6-astra, and a Fable review of the draft; William of Ockham ruled on the merge.
 Every claim below was checked against `main` on that date._
@@ -51,6 +56,9 @@ the CLI's file, and the reverse. This is said once in the user docs.
 
 ## Resolution
 
+> **Superseded as of 22 Dec 2026** — the numbered order below is the 18 Dec plan; the
+> as-built order follows it, see `bristlenose/preferences.py:224-247`.
+
 `resolve_anonymise(override: bool | None = None) -> bool`, in `bristlenose/preferences.py`.
 It takes no app and no project, because grounding, the MCP tools and the CLI banner
 have neither (`grounding.py:504`, `cli.py:2668`).
@@ -61,6 +69,26 @@ have neither (`grounding.py:504`, `cli.py:2668`).
 3. A hosted serve stops here: `False`.
 4. The file's value.
 5. `False` (owner ruling; SECURITY.md).
+
+**As built (0.50.0, `preferences.py:224-247`):**
+
+1. `override`, when given (scripts, tests).
+2. On a hosted serve, the value the Mac last pushed (`_host_anonymise`, set by
+   `PUT /api/preferences`), once there has been a push.
+3. `BRISTLENOSE_MCP_ANONYMISE`, when set: the Mac's cold-start carrier, and it wins
+   both ways.
+4. A hosted serve with neither: `False`.
+5. The file: a damaged file resolves as `True`; a file with no `anonymise` key gives
+   `_unseeded_on` (true only when a study's old flag said on and the seed could not be
+   written); otherwise the stored value.
+
+With no file at all, `_load()` gives an empty mapping, so the result is `_unseeded_on`,
+normally `False`.
+
+What agents see is not this switch in 0.50.0: `grounding.MCP_ALWAYS_ANONYMISED = True`
+(`grounding.py:508`) gives them codes whatever it says (`cf90db68e`, "anonymise: 0.50.0
+agents always get codes, and the switch no longer gates access"). The switch governs
+exports.
 
 Resolve once per operation and use that value for the payload and, from slice 2, for
 the line beside it.
@@ -98,7 +126,9 @@ the line beside it.
 3. **Mac push.** On a change to `mcpAnonymise`, `PUT /api/preferences` to every
    running serve, copying `setAgentScope` (`ServeManager.swift:317`, bearer, echo
    check, re-pushed on each fleet sync). This adds a module-level host value. Then
-   `BRISTLENOSE_MCP_ANONYMISE` and its restart are retired. Revisions and
+   `BRISTLENOSE_MCP_ANONYMISE` and its restart are retired. _(As built: only the restart
+   was retired. The variable stays as the cold-start carrier a serve starts with,
+   `preferences.py:11` and `:237`; see § Slices 2-5 as built.)_ Revisions and
    "unavailable until acknowledged" wait for evidence that they are needed.
 4. **Removals** (the design doc's § Removals).
 5. **Register test** of every route and bridge action that can emit names.
@@ -241,6 +271,21 @@ setting rather than the file, so the line and the file could disagree.
   change sends), and the page withholds names until then. In a browser the
   preferences file is the authority, and only the latest-started read may apply.
 
+**Fixed after a second and third Codex review (19 Dec 2026).**
+- `1204c6d96` ("anonymise: two changes in one turn reach the report, and a write fences
+  reads"): on the Mac, two changes in one main-actor turn coalesced into none, so a
+  report stayed at Off; each write that changes the stored value now fires and delivers
+  the value stored when it runs. In a browser, a read applies nothing while a write is
+  out, and a write's settling bumps the epoch.
+- `56add1da5` ("anonymise: the newest write owns the rollback, and a refused burst reads
+  back"): rollback and the echo belong to the newest write, by a write count apart from
+  the read epoch; once every write of a burst with a refusal has settled, the page reads
+  the serve's value.
+- **Open, from `56add1da5`:** a PUT whose body never finishes holds `writing` up for good
+  and blocks reads; and ContentView's forwarding of a change to the bridge is not covered
+  end to end. The commit deferred both to 0.50.1; as of 22 Dec 2026 neither was fixed in
+  0.50.1 (`git log v0.50.0..v0.50.1` has no anonymise commit) or since.
+
 **Open for the owner.**
 - The exposed-serve eager restart and the restart-before-exposure (`ServeEnvStaleness`,
   `ServeFleet`) existed for Anonymise; kept, comments updated. Retire them?
@@ -264,15 +309,18 @@ setting rather than the file, so the line and the file could disagree.
 
 ## Owner decisions
 
-1. **When the route defaults flip.** Recommended: slice 2, with the clients that
+_As of 22 Dec 2026, decisions 1, 2 and 4 are built as recommended and shipped in 0.50.0;
+the "Recommended" wording below is the plan's._
+
+1. **When the route defaults flip.** _Decided, as built: slice 2 (`164f5eb86`)._ Recommended: slice 2, with the clients that
    stop sending the flag. Flipping now means an unticked toggle can produce an
    anonymised file. That fails safe, but the UI says otherwise.
-2. **A corrupt or unreadable file.** Recommended: it resolves as on, is never saved
+2. **A corrupt or unreadable file.** _Decided, as built: `preferences.py:243-244`._ Recommended: it resolves as on, is never saved
    over, and a write errors. Only someone who chose has a file.
 3. **The banner wording.** Slice 1 reuses the two shipped lines ("Anonymise for agents:
    On/Off. ...") for every case and drops the per-study sentence, so no new copy was
    written. Owner to confirm, or reword.
-4. **`PUT agent-settings` on a hosted serve.** Recommended: 409 ("set in the app").
+4. **`PUT agent-settings` on a hosted serve.** _Decided, as built: 409 (`routes/data.py:2153`)._ Recommended: 409 ("set in the app").
    The alternative is deleting the route on hosted serves.
 
 ## Limits stated plainly

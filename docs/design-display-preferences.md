@@ -1,8 +1,10 @@
 ---
 status: mixed
-last-trued: 2026-11-25
-trued-against: HEAD@main (474249430) on 2026-11-25
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
+
+_Trued 22 Dec 2026: §6 Focus Mode persists (`bn-focus-mode`); §9's strings shipped; §10 item 1 resolved (all four shipped in 0.45.0)._
 
 > **Trued 25 Nov 2026 (a researcher's own paragraphs only).** Hand-placed paragraphs shipped (0.48.0; commits "quote editing keeps its paragraphs; shift-return starts one, tab commits and stays" and the review fixes after it), stored in the `quote_breaks` overlay. §4's "Not this." paragraph, its Off and "computed, never stored" lines and §11's lab list described them as unbuilt; each now carries a dated note. The status line's dates were corrected. Not re-checked this pass: §2, §9, §10, §12. Open question for the owner: §10a says Discussion and Screens do not follow the setting, but both draw `QuoteCard`, which reads Break unconditionally, so they do.
 
@@ -73,7 +75,7 @@ Seen rendered (Chromium) on 19 real quotes in two sections: single column with b
 
 ## 6. The shared contract and persistence
 
-One contract, rendered natively on each surface. The three KEYS sit in `tests/fixtures/report-prefs-contract.json`, asserted from Python, vitest and Swift, as zoom and the quote grouping already are; the allowed VALUES and defaults live in `DisplayPrefsStore.ts` and `DisplayPrefs.swift` (the fixture lists keys only). **A preference that must survive a quit goes through `storePref` (`utils/nativePrefs.ts`) and the mirrored-key list** (`MIRRORED_PREF_KEYS`, `BridgeHandler.reportPrefKeys`): the Mac app's web views do not keep `localStorage` across a quit. Applied before first paint, as `applySavedZoom` is. Keys as built: `bn-display-layout` (`columns` | `single`), `bn-display-density` (a number 0 to 1, two decimals, Normal 0.5; the first build's words `compact`/`normal`/`spacious` still load), `bn-display-breaks` (`on` | `off`). Focus Mode is deliberately not persisted today (`FocusModeStore` boots off); whether it should be is open.
+One contract, rendered natively on each surface. The three KEYS sit in `tests/fixtures/report-prefs-contract.json`, asserted from Python, vitest and Swift, as zoom and the quote grouping already are; the allowed VALUES and defaults live in `DisplayPrefsStore.ts` and `DisplayPrefs.swift` (the fixture lists keys only). **A preference that must survive a quit goes through `storePref` (`utils/nativePrefs.ts`) and the mirrored-key list** (`MIRRORED_PREF_KEYS`, `BridgeHandler.reportPrefKeys`): the Mac app's web views do not keep `localStorage` across a quit. Applied before first paint, as `applySavedZoom` is. Keys as built: `bn-display-layout` (`columns` | `single`), `bn-display-density` (a number 0 to 1, two decimals, Normal 0.5; the first build's words `compact`/`normal`/`spacious` still load), `bn-display-breaks` (`on` | `off`). Focus Mode is deliberately not persisted today (`FocusModeStore` boots off); whether it should be is open. _(Superseded 4 Nov 2026, §10 item 5; `480732a87` "break long paragraphs defaults on, focus mode persists across a relaunch", in 0.45.0: Focus Mode persists as `bn-focus-mode` through `storePref` and `MIRRORED_PREF_KEYS`, restored before first paint by `applySavedFocusMode()`; `frontend/src/contexts/FocusModeStore.ts:17-29`.)_
 
 **Differs from the Export popover it sits beside, and both differences are decided (owner, 3 Nov 2026):**
 1. **The display settings persist.** (The Export popover's Anonymise switch was deliberately not persisted when this was written; since 18 Dec 2026 it persists too, but as a policy preference the serve resolves, never through the mirrored prefs: `docs/design-user-preferences.md`.) Display settings go through the mirrored-prefs mechanism so a reader keeps their layout. In the Mac build that means the popover's state is read from the persisted value on every open, never from a `@State` default.
@@ -108,11 +110,13 @@ Housekeeping when built: a concept in `Icon.tsx`, a row in the Lucide and SF tab
 
 ## 9. Strings (owner-written, none shipped)
 
+_As of 22 Dec 2026 the heading is history: the nine `toolbar.display*` strings shipped in all 21 locales (status block above; 0.45.0, `cfe9697c3`)._
+
 New keys, each in 21 locales (and Swift): **Display, Layout, Columns, Single column, Density, Compact, Normal, Spacious, Break long paragraphs**, plus a hint under the switch if one is wanted. Reused: `toolbar.focusMode` ("Focus Mode"), `toolbar.allQuotes`. "Break long paragraphs" is a working name: a quote is not always a paragraph, "Break up long quotes" may be truer, and either needs the glossary check (`docs/glossary.md`). Copy rule: say only what would be news; a hint only where the title is not self-evident.
 
 ## 10. Decisions for the owner
 
-1. **Which of the four ship before 24 Nov 2026**, if any. Break long paragraphs is the smallest and needs no new storage; Layout is one rule; Density is a token set and a design pass.
+1. **Which of the four ship before 24 Nov 2026**, if any. _Resolved: all four shipped in 0.45.0 (7 Nov 2026, `cfe9697c3` "a display control for the quotes: layout, a continuous density slider, break long paragraphs, focus mode")._ Break long paragraphs is the smallest and needs no new storage; Layout is one rule; Density is a token set and a design pass.
 2. **The default state** of Break long paragraphs. **Decided 4 Nov 2026: on.** A reader who prefers the unbroken quote turns it off and the choice is saved.
 3. **The label.** Researched 5 Nov 2026 against the Apple strings on this machine (every `.loctable` under `/System`, locale codes from `scripts/apple-locale-map.json`); **Microsoft's Terminology Collection was NOT measured** (the .tbx is a large zip download awaiting the owner's OK). Findings, measured counts aside: in every one of the nine locales Apple uses "Display" (Anzeige, Näyttö, Wyświetlacz, Дисплей, Ekran…) for the physical monitor or the verb "show", never for "how content looks"; Apple's word for that is **View** (menu title; Finder's "Show View Options" / "View Options"), and **Appearance** means light/dark. So the toolbar word should follow Apple's "View" and the Settings pane word is a different, monitor-sense word, which explains why the two differ in nine locales and **that difference is correct, not drift**. Current `toolbar.display` already equals Apple's View noun in de (Darstellung), ko (보기), pl (Widok), ru (Вид), and pt-BR/pt-PT (Visualização). Three differ from Apple's View-Options stem and want a native check: **fi** `Ulkoasu` is Apple's *Appearance*; Apple's View noun is **Näkymä** (Näkymävalinnat); **uk** `Вигляд` is Apple's *Appearance*; Apple's View noun is **Перегляд** (Параметри перегляду); **tr** `Görünüm` vs Apple's **Görüntü** (Görüntü Seçenekleri), medium-low. Not checked: ja, zh-Hant, cs, ca. **The sharper point: English "Display" is itself not Apple's word for this on a Mac** (System Settings ▸ Displays is the monitor); Apple would say **View** or **View Options**. Decision for the owner: keep "Display" in English, or rename the button (and the nine keys) to "View"/"View Options". Not changed in this commit.
 4. **Compact and text size**, and the single column's width and alignment.

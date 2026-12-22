@@ -1,7 +1,7 @@
 ---
 status: current
-last-trued: 2026-11-15
-trued-against: HEAD@main (f599d8b1c) on 2026-11-15
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 > **Trued 15 Nov 2026 (the Re-analyse confirmation).** Decision #314 (12 Nov) made the Mac sheet always ask and counted
@@ -25,6 +25,7 @@ trued-against: HEAD@main (f599d8b1c) on 2026-11-15
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: the Re-analyse confirm is red when work would be lost or can't be counted (§7, `583fe657f`); Delete Session (18 Dec, `87c404761`) added beside the three verbs, to the route table and to §5 as the explicit way to remove one session.
 - _2026-11-12_ — decision #314 (N130, owner): **the sheet counts only what a researcher did, and asks even when that is nothing.** (1) A name counts as a rename only when a slot of that person is `confirmed` (typed, picked or accepted; the pipeline writes only `proposed`), and either name field counts, since the report's rename box sends `short_name` alone for a participant. A Zoom or Teams study nobody touched counts zero names, because a re-run reads the same labels. `curation_counts.py` and `CurationCountsReader.swift` hold the one query, and a test compares the two. (2) **Reverses decision #1's "a real zero proceeds":** with nothing counted the Mac sheet still asks, because a re-analysis spends transcription and model time, but draws no "Your work … will be discarded:" over an empty list (`ReAnalyseDecision` has no `.proceed`; mockup C of `docs/mockups/reanalyse-nothing-to-lose.html`). The §3.3 flow's "no modal" branch and §6.1's "silence when there is nothing to lose" were the earlier ruling (both now carry dated notes). It also supersedes the 21 Oct clause below that a missing database file, or a table an older schema lacks, "is still a real zero and runs unasked": on the Mac that now asks. `run --clean` is unchanged: a real zero still proceeds, on purpose (owner, 12 Nov 2026: "the cli people get a bit less handholding"; §6.1). Not counted, by accepted gap: a name typed before 4 Oct 2026 (migration 012 read every earlier name as a proposal) and a name hand-typed into `people.yaml` (the owner: nobody edits it by hand any more).
 - _2026-11-06_ — owner ruling: **a file in a format we never offered is left alone, not refused.** Talismanic read "Partial completion" because ~30 scripts, logs and data files each counted as an ingest refusal (`unsupported_format`). Only a format we say we read (audio, video, `.srt`, `.vtt`, `.docx`) can fail, and it fails with a reason from the stage that opened it. Unoffered extensions (`.py`, `.txt`, `.md`, `.pdf`, `.xlsx`, an unlisted media extension such as `.opus`) are counted on `summary.ingest.left_alone`, named only in the log, never in `attempted` or `failed`, and never change the outcome. §5.1 outcome 3 therefore covers refusals of *offered* formats only; the two §5.2 rows below say what changed. `analyze` is unchanged: a `.txt` there is a format it offers, so an untimed one is still refused by name. Mockup: `docs/mockups/ingest-unreadable-files-states.html`.
 - _2026-10-23_ — RE#R3 (owner): the per-session *Re-analyse session N?* folds into **Analyse**. A speaker recode into or out of participant is outstanding work: the recode writes the role pins (`routes/data.py` `sync_role_pins`), the Mac counts owed sessions from the database (`UnanalysedState.recodedSessionCount`, `SourceFilesReader.recodedSessionSQL`) and `hasWorkToDo` offers Analyse on it; the Sessions row's button, sheet and `POST …/reanalyse` are gone. A partial completion (`.completedPartial`) now offers Analyse unless every failure is a refusal (`unusable_input`), which the survey found hidden. §4 and §4.1 updated, and corrected: there is no Project ▸ Analyse menu-bar item (both rows said there was; a proposal is in `docs/mockups/owed-work-rows.html` §4). Anchors: `analyseIsOffered`, `hasWorkToDo` (`ProjectSidebarOutline.swift`), `RecodedSessionWorkTests`, `tests/test_swift_python_contract.py` `TestRecodedSessionSqlContract`.
@@ -122,6 +123,11 @@ doc and one of those disagree, **the owning doc wins** and this one is stale.
 | **Incremental** | "Three new interviews arrived — fold them in." | No | Shipped 0.20.0 (level 2) |
 | **Re-analyse** | "Throw the analysis away and start over." | **Yes** | Shipped 19 Aug 2026 — see §6.1 |
 
+_22 Dec 2026: beside the three, **Delete Session** (18 Dec 2026, `87c404761` "delete session:
+one session leaves the study, its files go to the trash"; shipped 0.50.0) removes one session
+and its files from an analysed study. It is destructive, but it is not an analysis verb: it
+removes what was analysed and analyses nothing. See [design-delete-session.md](design-delete-session.md)._
+
 The failure mode to design against is *collapsing them*. If "re-analyse" and
 "analyse the new files" become one control, the safe verb disappears and the
 researcher's edits become collateral. They share a pipeline; they are not the
@@ -141,6 +147,7 @@ it at some point:
 | Apply or remove PII redaction | A display layer; v1 a plain Analyse (the toggle is in the cache key) | Needs redaction applied to curated text first — `design-redact-pii.md` |
 | Pick up a schema change | A real migration | Reprocessing is the beta stopgap (codebook v2 D28), not a user path after GA |
 | Undo some tagging | Undo, or removing that codebook's tags | — |
+| Remove one session (consent withdrawn, a wrong recording) | Delete Session | Shipped 18 Dec 2026 (`87c404761`), [design-delete-session.md](design-delete-session.md) |
 
 The maintainer runs it often, as a development convenience while the schema
 and the interface move. A researcher should seldom need it, and the
@@ -703,7 +710,7 @@ Two items, both measured, both owned by
 | Project folder is `/` or `$HOME` | refuse by name, before scanning | ✅ fixed 19 Aug |
 | Folder holds a protected subdirectory | step over it, record it | ✅ fixed 19 Aug |
 | Media at depth 4+ | not ingested | by design — `_MAX_SCAN_DEPTH = 3` |
-| Files removed after analysis | state it, offer nothing | ✅ `missingFiles` |
+| Files removed after analysis | state it, offer nothing | ✅ `missingFiles`. To remove a session on purpose, the explicit route is **Delete Session** (18 Dec 2026, `87c404761`; [design-delete-session.md](design-delete-session.md)) |
 | Volume unmounted mid-run | `cantFind` + Locate… | ✅ shipped |
 | Drop onto an analysed **folder-shaped** project | copy, fold in next Analyse | ✅ shipped |
 | Drop onto an analysed **file-subset** project | say it needs a full re-run, and offer it | the `+N unanalysed` delta, and no offer. The misleading toast was removed (§4.2); the gap it named is still open |
@@ -979,7 +986,11 @@ locales.
   example of exactly this case, and there the convenience of Return-to-confirm
   wins. All three followed from the first. **As built now:** Cancel leads with
   `.cancelAction`, **Re-analyse** is the trailing default and carries no
-  destructive style, so Return confirms. Two other confirmations in the app
+  destructive style, so Return confirms. _(Superseded 18 Dec 2026, `583fe657f` "re-analyse:
+  the confirm is red when work would be lost, blue when only cost is": the trailing default is
+  `role: .destructive` and filled red when the loss list counts something or the count could
+  not be taken, and the plain blue default only when the sheet warns about time and model
+  cost; `ReAnalyseConfirmSheet.swift:104-107` and `:181-190`. Order and keys are unchanged.)_ Two other confirmations in the app
   already conformed (`ContentView.swift`'s Locate-error alert;
   `AccountsSettingsView.swift`'s Disconnect, whose comment cites Empty Trash) —
   this sheet was the outlier of three, and the only one that hand-rolls its

@@ -1,8 +1,10 @@
 ---
 status: current
-last-trued: 2026-12-19
-trued-against: HEAD@main on 2026-12-19
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
+
+_Trued 22 Dec 2026: Delete Session shipped in 0.50.0, so the journal's shape is now a released format; the deferred list is still open as of 0.50.1; `eddffbda5` recorded._
 
 # Delete Session
 
@@ -336,7 +338,10 @@ fails without it and a mutation that proves the test.
   (`files`, from the preview), never a fresh look at the folder, which has lost some of them by
   then and can read another interview as this session (`99a178d4f`). A journal with no `files`
   is never finished forward: it is kept, and the study refuses with "A session is being deleted
-  from this study." No released build wrote a journal, so `JOURNAL_VERSION` stays 1. A trashed file that could go back stays in the Trash; a file that won't
+  from this study." No released build wrote a journal, so `JOURNAL_VERSION` stays 1. (As of 22 Dec
+  2026 that no longer holds: 0.50.0 shipped Delete Session and writes version-1 journals,
+  `session_deletion.py:51`. From now on a change to the journal's shape is a versioned change
+  under R7 of `design-schema-evolution.md`.) A trashed file that could go back stays in the Trash; a file that won't
   move stays in place, and the delete goes on. Before, the journal stayed for good and every
   run refused the study. A live delete that fails this way still reports the failure; the
   next start finishes it.
@@ -372,7 +377,13 @@ fails without it and a mutation that proves the test.
   started it could not be verified."): the report carries the dead run's history without its
   PID file. Found while building `28032258f`; until it is fixed, that test's retry goes through
   the shared delete path rather than the CLI.
-- **Deferred from the 19 Dec review** (recorded, not built):
+- **A rewritten file holds the bytes its hash was taken from on Windows** (`eddffbda5`, 20 Dec
+  2026, "delete session: a rewritten file holds the bytes its hash was taken from on windows"):
+  the atomic writer opened its temp file in text mode, so Windows wrote each `\n` as `\r\n`
+  while the manifest recorded the hash of the text, and the next run saw a changed cache. It
+  now writes with `newline=""` (`session_deletion.py:421-423`); a test simulates the
+  translation so the Mac and Linux pin it.
+- **Deferred from the 19 Dec review** (recorded, not built; still open as of 0.50.1):
   - **ds-6, from our own writer:** a file that vanishes, or can't be read, between the
     preview and the journal write is recorded with `id: null`, and a crash after that
     strands the journal for good (every entry must have an identity). Record a lost
@@ -399,7 +410,8 @@ fails without it and a mutation that proves the test.
     read as a new session.
   - A journal written by a build before `28032258f` against a crashed Re-analyse's partial
     output is finished by recovery before the set-aside check runs. No released build wrote
-    one.
+    one. (As of 22 Dec 2026: every released build with Delete Session, 0.50.0 on, has
+    `28032258f`, so this case can only come from an unreleased build.)
   - Without `flock`, two recoveries can abandon moved files with no journal (review, 19 Dec
     2026; best effort by the fail-open ruling). The schedule, as the review gave it: A's
     restore fails transiently, so A takes the forward path. B restores successfully and
@@ -420,7 +432,9 @@ fails without it and a mutation that proves the test.
     before 0.33.0 have no registry.
   - A recovery that finds no registry (a journal from before that refusal, or a registry
     removed by hand) keeps its journal and refuses for good, even where its moved files can't
-    come back. No released build wrote a journal, so it has no way out yet.
+    come back. No released build wrote a journal, so it has no way out yet. (As of 22 Dec
+    2026 that reasoning no longer holds: 0.50.0 writes journals, so a researcher's study can
+    reach this state, and a way out is owed rather than optional.)
 
 ## Related: the parked in-app Bin
 

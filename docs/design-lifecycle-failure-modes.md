@@ -1,11 +1,12 @@
 ---
 status: current
-last-trued: 2026-12-19
-trued-against: HEAD@main (f6dce49af) on 2026-12-19, rows 32, 54 and 60–62 only
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22, rows 61 and 63 only
 ---
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: row 61 moved to designed out (`28032258f`, measured on a clone of a real study, then fixed); row 63 added and designed out (`196947aea`, a study moved to another volume while its serve ran was rebuilt empty at its old path). The score and "What can still trip us up" are marked as not recomputed; no row was recounted.
 - _2026-12-19_ — trued for Delete Session only: row 60 added (designed out, by pointer to `design-delete-session.md`), rows 61–62 open (61 inferred from code, unmeasured), row 32 narrowed to its status half, row 54's xfail note removed. The score, "By how often" and "What can still trip us up" were **not** re-read in this pass and still name rows 27, 29–31 and 34 as open, which are designed out; recompute them before trusting them.
 - _2026-11-10_ — row 59 added and designed out: a Re-analyse stopped or killed between setting the report aside and its first event left a backup that every later Analyse and every serve start refused as "the Mac that started it could not be verified", for good (QA study, 2 Nov; reproduced 9 Nov). The `try` that puts the report back now opens before the stash, with the run's signal handlers, and the stash writes an owner note into the report, so a run killed there is recognised as this Mac's and put back by the next start; another Mac's note is refused in its own words. A backup from an older build, with no note, is put back once its folder has been quiet ten minutes. Score recomputed: 46 of 59. Anchors: `SetAside` and `set_aside_owner` in `utils/output_backup.py`, `TestTheWindowBeforeTheRunStarts`, scenario `killed-before-first-event-put-back`.
 - _2026-10-24, night_ — row 53 designed out (N133): the watcher's baseline of what the pool is attached to is read straight after `init_db`, not after the startup import, so a restore landing during that import is healed. Anchor: `test_a_restore_that_lands_during_the_startup_import_is_followed`, red before, red again with the baseline read late. Score recomputed: 45 of 58.
@@ -135,6 +136,8 @@ row 42.
 | 31 | A renamed interview got a new session id, so its stars, tags and edits were deleted, and it was transcribed again. A session is now found by its recording's content first (`utils/fingerprint.py`, registry version 3), then by its last known place (a cloud placeholder), then by name; transcription is keyed by content, and the stored file path is healed. Filing interviews into a subfolder is the same case (15 Oct 2026, [design-project-identity.md](design-project-identity.md) §5–7) | `…renamed_interview_keeps_its_curation…`, `…filed_into_a_subfolder…` (`test_lifecycle_end_to_end.py`); `TestContentKeys`; `test_fingerprint.py`; the 12-Oct manifest migration test | strict xfail flipped; mutant (six of seven changes; the seventh was redundant and removed) |
 | 59 | A Re-analyse stopped or killed in the second or so between setting the report aside and writing its first event (the pipeline being imported and built) left the report set aside with nothing naming its owner. The startup guard (R114) read that as an unverifiable run and refused every later Analyse and every serve start, so the study could not be opened again (QA study, 2 Nov 2026; reproduced 9 Nov with SIGINT, the app's Stop). The serve also minted a new study id into the empty folder | `TestTheWindowBeforeTheRunStarts` (`tests/test_cli_output_backup_wiring.py`); owner-note cases in `tests/test_study_startup.py`; scenarios `killed-before-first-event-put-back`, `server-in-run-start-up-leaves-backup`, `uncertain-stash-refuses-startup` (a note-less, moments-old stash still refuses); a real `run --clean` signalled in the window with SIGINT, SIGTERM and SIGKILL, 10 Nov | red-first; mutant (each of seven changes alone, and the `try` move) |
 | 60 | Delete Session (18–19 Dec 2026): a run, a paid pass or a serve's import starting mid-delete; a run and a delete starting together; a claim file found dead or stale; a terminal run holding the study while it served; a delete cut off by a crash, including one whose files could not all go back; a database that won't open, or a study another build upgraded, after files had moved. One kernel `flock` per study (`bristlenose/utils/study_lock.py`): a run holds it shared, a delete and the recovery of a cut-off one exclusive; a journal puts the files back or finishes forward | `tests/test_session_deletion.py`, `tests/test_session_deletion_adversarial.py`. Detail and the open edges: [design-delete-session.md](design-delete-session.md) §"Concurrency and recovery" | blind Codex reviews each round; mutation-proved, each fix alone |
+| 61 | A Delete Session on a study holding a stranded Re-analyse backup (`.bristlenose-output-previous`): the delete purged the dead run's partial output, and the next serve start put the set-aside report back with the session in it, its words and pages back, its recording gone. Open 19 Dec 2026 as inferred from code; measured the same day on a clone of a real study (a `run --clean` killed after its ingest wrote the new registry) | `28032258f` ("delete session: a report a crashed Re-analyse set aside is put back first, and the delete refuses"): under the study's lock the delete runs the run's own reclaim (`bristlenose/session_deletion.py:527`), then refuses whatever came of it; the retry previews the report. In the shared delete path, so the CLI and the serve both take it. `test_a_delete_puts_back_a_report_a_crashed_reanalyse_set_aside`, `test_the_serve_delete_puts_back_a_set_aside_report_too` (`tests/test_session_deletion_adversarial.py`) | real state (a real stash from a `run --clean` child, SIGKILL); removing the check, the reclaim or the refusal each reddens it |
+| 63 | A study moved to another volume while its serve ran (22 Dec 2026, own use): the Screens job finished its recording and wrote its index with `mkdir(parents=True)`, which recreated the old path; the reattach found an output folder there and made a database in it, and the Mac app followed its folder reference to that empty study, reading the real one as not analysed with 0 sessions | `196947aea` ("serve never rebuilds a study that left the disk at its old path"): `utils.fs.make_study_dirs` creates folders only below a `.bristlenose` folder already on disk, else raises `StudyFolderGoneError`; the five serve writers use it; the Screens job stops its pass on that error; the reattach waits when the folder holds neither a database nor an events log. `tests/test_serve_study_moved_away.py`, `tests/test_scene_strip.py` | red-first; mutant (each fix alone) |
 
 ### Open, engineered (strict xfail in the scenario table)
 
@@ -158,7 +161,6 @@ row 42.
 | 43 | The progressive doc's known gaps: `data_version` restarts at 0 with the server (one refetch skipped); a resumed run imports at stage 6 while the Mac's shoal covers it; the chain can count a session the server refused, and the shoal then drops to an empty status page; a failed Re-analyse's restore reaches the server but not the Mac | indexed by pointer, not copied: [design-progressive-lenses.md](design-progressive-lenses.md) §5.7 "Known, not fixed" and §7 items 16 and 18 |
 | 44 | A pick or rename made in the second after `run --clean` moves the output folder, before the serve's next poll reattaches, returns 200 and lands in the set-aside database, which a successful run deletes | inferred from code (review of `4f6f71d0`), not measured; a run-owned window of about one poll. Fix would be to refuse every curation write until the reattach, or to reattach on the stash itself |
 | 48 | A report mounted while the serve is importing the first sessions showed the "in progress" status page for 74 s, not the ≤3 s its own poll allows (14 Oct 2026, 22:09:22 → 22:10:36). The serve's log for that window was lost (row 46), so the cause is unexplained | not reproduced; re-measure with the log now following the folder |
-| 61 | A Delete Session on a study holding a stranded Re-analyse backup (`.bristlenose-output-previous`): a later put-back could bring the deleted session's rows back. *Inferred from code 19 Dec 2026, not measured*: the delete refuses only a run in progress (`_run_in_progress` in `bristlenose/session_deletion.py`) and does not reclaim the backup first, while a serve start reclaims and then finishes deletes | measure it first (one real backup, one delete, one reclaim); then a row in the scenario table, designed out or open |
 | 62 | The Delete Session edges its own doc lists as open: an `--output` given as the study's real path against a delete through its link takes two locks; a move cut off before its destination was recorded cannot be found; a serve holds the lock only across its import, so the CLI cannot see its AutoCode or Signals work | anchored in [design-delete-session.md](design-delete-session.md) §"Concurrency and recovery"; each needs its own fixture |
 
 **Checked and not a failure mode:** only the two **Re-analyse…** call sites pass
@@ -186,6 +188,10 @@ folder instead.
 
 ## The score
 
+> **Not recomputed as of 22 Dec 2026.** The figures below predate rows 29–30 being designed
+> out and rows 60–63 being added (61 and 63 designed out, 62 open). Recount every row before
+> trusting the count, the percentage or the estimate.
+
 **By count:** of 59 failure modes, 46 are designed out and proven (25 fixed on
 12 Oct 2026, one that already held and is now guarded, row 41's progressive
 fixes of 13 Oct counted as one, rows 45–47 of 14 Oct, rows 27, 29, 30, 31 and 34 of 15 Oct, rows 49–50 of 17 Oct, rows 51–52 of 18 Oct, row 53 of 24 Oct, rows 35 and 55 of 20 Oct, row 54 of 22 Oct as ruled on 23 Oct, rows 56 and 57 of 23 Oct, and row 59 of 10 Nov) — **78%**. Thirteen are
@@ -206,6 +212,9 @@ a researcher would actually hit**. The single largest remaining item is 29–30,
 and it is one design change (WS4), not a list.
 
 ## What can still trip us up
+
+> **Not recomputed as of 22 Dec 2026.** Item 1 below (rows 29–30) is designed out, and row 61
+> has moved to designed out; the list has not been re-ranked since.
 
 In order of likely cost:
 

@@ -1,13 +1,14 @@
 ---
 status: partial
-last-trued: 2026-06-21
-trued-against: HEAD@main on 2026-06-21
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
-> **Truing status:** Partial — the "What we've built (re-import)" section is current and matches shipped code (trued 2026-06-21). The "Future:" sections (session enable/disable, delete-from-UI, `POST /rerun`) are **aspirational and unshipped** — no `is_disabled` column, no `session_sets` table, no `rerun` route exists in `bristlenose/server/`. See the inline banner there.
+> **Truing status:** Partial — the "What we've built (re-import)" section is current and matches shipped code (trued 2026-06-21; the Sessions row corrected 22 Dec 2026). _As of 22 Dec 2026, delete-from-UI has shipped on a different design (18 Dec 2026, see its section and `docs/design-delete-session.md`); the other two stay unshipped._ The "Future:" sections (session enable/disable, delete-from-UI, `POST /rerun`) are **aspirational and unshipped** — no `is_disabled` column, no `session_sets` table, no `rerun` route exists in `bristlenose/server/`. See the inline banner there.
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: delete-session-from-UI marked shipped (18 Dec 2026, on the design in `design-delete-session.md`; this doc's section was superseded by `35931f40c`); the Sessions cleanup row now says only a session a run stamped `removed_by_run_at` is deleted, since 11 Dec 2026 (`d44084b1b`); the test count recounted (96 collected, 90 test functions, `tests/test_serve_importer.py`).
 - _2026-06-21_ — trued: added front-matter; verified the re-import section against shipped code (`importer.py` always-reimport + stale cleanup; the five preserved-state classes at `models.py:408-454`). Corrected the test count (29 → 50, `tests/test_serve_importer.py`); decoupled the stale "v0.10.2" stamp from the still-current re-import behaviour; banner-marked the three "Future:" sections as aspirational (none shipped). Anchors: `bristlenose/server/importer.py`, `bristlenose/server/models.py`.
 
 # Session management — re-runs, filtering, and selective analysis
@@ -15,7 +16,7 @@ trued-against: HEAD@main on 2026-06-21
 ## Status
 
 **Re-import on every serve startup — current.** Shipped v0.10.2; behaviour unchanged since. The importer always re-imports and cleans stale entities on each `bristlenose serve` startup, preserving researcher state on surviving quotes.
-**Aspirational (not shipped):** session enable/disable toggle, delete-session-from-UI, live analysis recalculation, `POST /rerun`. The "Future:" sections below describe options, not shipped behaviour.
+**Aspirational (not shipped):** session enable/disable toggle, live analysis recalculation, `POST /rerun`. _Delete-session-from-UI shipped 18 Dec 2026 (0.50.0) on a different design: see "Delete session from UI" below and `docs/design-delete-session.md`._ The "Future:" sections below describe options, not shipped behaviour.
 
 ## Problem statement
 
@@ -42,7 +43,7 @@ Every entity touched during import gets a `last_imported_at` timestamp set to th
 | **Quotes** | `last_imported_at < now` | Delete researcher state (QuoteState, QuoteTag, QuoteEdit, DeletedBadge), join rows (ClusterQuote, ThemeQuote), then the quote itself |
 | **Screen clusters** | `last_imported_at < now` and `created_by = "pipeline"` | Delete join rows, then the cluster. Researcher-created clusters are never touched |
 | **Theme groups** | `last_imported_at < now` and `created_by = "pipeline"` | Delete join rows, then the theme. Researcher-created themes are never touched |
-| **Sessions** | `session_id` not in current pipeline output | Delete child rows (SourceFile, TranscriptSegment, TopicBoundary, SessionSpeaker), orphaned Person rows, then the session |
+| **Sessions** | `session_id` not in current pipeline output **and** stamped `removed_by_run_at` by a run (since 11 Dec 2026, `d44084b1b`; `importer.py:2886-2893`). One merely missing from the output with no stamp is kept, with a warning | Delete child rows (SourceFile, TranscriptSegment, TopicBoundary, SessionSpeaker), orphaned Person rows, then the session |
 
 ### What's preserved
 
@@ -56,7 +57,7 @@ Researcher state on **surviving quotes** is fully preserved:
 
 ### Test coverage
 
-`tests/test_serve_importer.py` has **50 tests** (as of 2026-06-21). The indicative breakdown below predates later additions — see the file for the current set:
+`tests/test_serve_importer.py` has **50 tests** (as of 2026-06-21; 96 collected from 90 test functions on 22 Dec 2026). The indicative breakdown below predates later additions — see the file for the current set:
 
 - Basic import (13 tests)
 - Idempotent re-import without duplicates (2 tests)
@@ -197,6 +198,6 @@ This spawns the pipeline in a background thread, streams progress events to the 
 | File | What |
 |------|------|
 | `bristlenose/server/importer.py` | Re-import logic, stale cleanup |
-| `tests/test_serve_importer.py` | 29 tests covering all re-import scenarios |
+| `tests/test_serve_importer.py` | 96 tests collected (90 functions, 22 Dec 2026) covering the re-import scenarios |
 | `bristlenose/server/models.py` | Domain schema (Quote.last_imported_at, ScreenCluster.last_imported_at, etc.) |
 | `docs/design-session-management.md` | This document |

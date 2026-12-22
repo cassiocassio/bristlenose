@@ -276,3 +276,18 @@ Real window capture on the owner's Mac, hands-off, with the key-window change: f
 
 - When `playerTimecode` is set, the park script also drops the `controls` attribute and injects CSS hiding `::-webkit-media-controls*` (the volume pill and transport bar are WebKit's, `player.html` has no overlay of its own), and the hook warps the pointer to just below-left of the popout before the ready files are written. `player.controlsHidden` is in the report. A scene with `open: "player"` and no `playerTimecode` is unchanged.
 - Checked in headless WebKit against the real `player.html`: `controlsHidden: true`, still paused at the asked time. Not checked: the pointer warp and the drawn result in the app.
+
+### 22 Dec 2026: what sizes we actually use (recorded, for discussion)
+
+Owner: some shots show the app quite wide; sizes must not be left to chance. This is the state today, measured, not a decision.
+
+| Surface | Size in points | Where it is set | Output pixels |
+|---|---|---|---|
+| Web store frames 1, 3, 4, 6 and the about shots | 1440x900 viewport (Playwright WebKit, 2x) | the shoot scripts | 2880x1800, the store's and the site slot's 16:10 |
+| Main window, native (scene `window`) | 1440x900 in the scenes; the app's own default is 1000x700 | `BristlenoseApp.swift` `defaultSize`; scene overrides it | none shot natively yet |
+| Frame 8, Teams import sheet | 949x560 (owner narrowed it by hand, 16 Dec; the app default is 900x560) | scene `openSize` | window 1898x1120 plus shadow margin, 2122x1344 file |
+| Frame 7, Settings | 660x558 (the pane's own size, no override) | the Settings scene's own sizing | 1544x1340 file with shadow |
+| Frame 2, popout player | 720x512 (no override; the app default is 800x600 or 1000x720, the popout sizes itself) | the popout | 1532x1116 file with shadow |
+| Capture display | 1496x967 scaled mode on the 16-inch built-in (keeps the menus clear of the notch); this run the 5K external was main, which the window captures ignore | owner, System Settings | n/a |
+
+Gaps this exposes: the native window sizes differ from each other and from the 1440x900 web frames; the 2880x1800 store canvas then scales each differently, so on-screen text size varies from frame to frame. The manifest only says "text at least 9 pt on a 14-inch screen" for frame 1 and nothing for the rest. A deliberate rule is owed: (a) one target on-screen scale, so a 13-pt control reads the same size in every frame, with each window sized so it fills its share of the canvas at that scale, or (b) per-frame sizes chosen by eye and recorded. Not decided.

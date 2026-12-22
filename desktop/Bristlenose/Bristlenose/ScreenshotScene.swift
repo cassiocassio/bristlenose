@@ -666,6 +666,9 @@ struct ScreenshotScene: Codable, Equatable {
 
     // MARK: Sheets opened from the Export popover
 
+    /// The scene's lens is Screens (Export has no FigJam row there). Set from `active`.
+    static var sceneLensIsScreens: Bool? { active.map { $0.lens == "screens" } }
+
     /// What the last sheet open found, for the ready files.
     @MainActor static var sheetReport: [String: Any]?
 
@@ -705,11 +708,49 @@ struct ScreenshotScene: Codable, Equatable {
         let needle = sheetRows[name] ?? name
         var row: NSObject?
         for _ in 0..<6 {
-            if let pop = popoverWindows().first { row = findRow(under: pop.contentView, needle: needle) }
+            if let pop = popoverWindows().first {
+                row = findRow(under: pop.contentView, needle: needle) ?? findRow(under: pop, needle: needle)
+                    ?? findRow(under: pop.contentView?.superview, needle: needle)
+            }
             if row != nil { break }
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
         report["rowFound"] = row != nil
+        // SwiftUI builds no accessibility tree for the popover until an assistive client asks, so
+        // its rows are not found by text. Each focusable row still has a `KeyViewProxy` of the
+        // row's own size in the hosting view, in reading order; Send to Miro is the last full-size
+        // row, or the one before the last when FigJam's row follows it.
+        if row == nil, let pop = popoverWindows().first {
+            var proxies: [NSView] = []
+            func collect(_ v: NSView) {
+                if String(describing: type(of: v)).contains("KeyViewProxy"), v.frame.height >= 36 { proxies.append(v) }
+                for sub in v.subviews { collect(sub) }
+            }
+            if let root = pop.contentView?.superview { collect(root) }
+            // FigJam's row follows Miro's when that export is on (and the lens is not Screens).
+            let fromEnd = BristlenoseFlags.figjamExport && Self.sceneLensIsScreens != true ? 2 : 1
+            if proxies.count >= fromEnd, case let last = proxies[proxies.count - fromEnd] {
+                report["rowFromEnd"] = fromEnd
+                report["rowHow"] = "geometry"
+                report["rowProxyFrame"] = [last.frame.minX, last.frame.minY, last.frame.width, last.frame.height]
+                report["rowProxyCount"] = proxies.count
+                click(last, in: pop)
+                report["rowPressed"] = true
+            }
+        }
+        if report["rowPressed"] == nil, row == nil, let pop = popoverWindows().first {
+            // Diagnostics only: what the popover holds, so a miss can be understood.
+            var tree: [String] = []
+            func dump(_ v: NSView, _ d: Int) {
+                guard d < 12, tree.count < 80 else { return }
+                tree.append(String(repeating: " ", count: d) + String(describing: type(of: v)).prefix(60)
+                    + " [\(v.accessibilityRole()?.rawValue ?? "-")|\(v.accessibilityLabel() ?? "")] \(Int(v.frame.width))x\(Int(v.frame.height))")
+                for sub in v.subviews { dump(sub, d + 1) }
+            }
+            if let root = pop.contentView?.superview { dump(root, 0) }
+            report["popoverTree"] = tree
+            report["popoverAXChildren"] = (pop.accessibilityChildren() ?? []).map { String(describing: type(of: $0)) }
+        }
         if let row { report["rowPressed"] = (row as? NSAccessibilityProtocol)?.accessibilityPerformPress() ?? false }
         sheetReport = report
         for _ in 0..<16 {

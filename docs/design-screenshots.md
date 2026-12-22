@@ -197,3 +197,7 @@ Iona was mounted and `tart list` showed `walk27-base`, `sequoia` and `tahoe`. `d
 - Display target for this 16-inch MacBook Pro is the 1496x967 scaled mode (the notch splits the app menus at lower scaling). The preflight says so.
 - Owner rulings: the player may stay playing for now; the photo and clip licences are all covered, so no deny-list check is owed for the Danish desktop in the clip.
 - Open: re-shoot frames 8, 7, 2 light and dark with the app active; web frames 1, 3, 4, 6; pause the player; non-English runs (paid, needs approval).
+
+### 22 Dec 2026: the about page is a standing consumer
+
+The English about (home) page already exists and must stay current with every feature we improve. So the pipeline is a per-release step, not a one-off: each release re-shoots the shots whose features changed (the catalogue, `docs/design-screenshots-catalogue.md`, maps each homepage row to its shot), diffs them against the last release's, and refreshes the page. Framing stays in the website's `framing.json`; Mac chrome only for now. Owner: the orchestrator session ("App store screenshots for BN"). Open: a stale-shot detector (which commit touches which shot) so the refresh is driven by the diff, not by memory.

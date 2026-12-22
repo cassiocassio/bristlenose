@@ -1367,9 +1367,12 @@ struct ContentView: View {
                         w.makeKeyAndOrderFront(nil)
                         NSLog("screenshot scene: sized and activated \(w.frame)")
                         DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                            scene.writeShot(of: w)
-                            scene.writeOpenedWindows(excluding: w)
-                            NSLog("screenshot scene: shot written")
+                            // A player scene waits until the video is paused and drawn.
+                            scene.whenSettled {
+                                scene.writeShot(of: w)
+                                scene.writeOpenedWindows(excluding: w)
+                                NSLog("screenshot scene: shot written")
+                            }
                         }
                     }
                 }
@@ -1405,8 +1408,9 @@ struct ContentView: View {
         #if DEBUG
         .onChange(of: bridgeHandler.documentState) { _, state in
             if state == .spa, let scene = ScreenshotScene.active {
-                scene.openInAppState(cloudImport: cloudImport, webView: bridgeHandler.webView)
-                scene.writeReady(frame: NSApp.keyWindow?.frame)
+                scene.openInAppState(cloudImport: cloudImport, webView: bridgeHandler.webView) {
+                    scene.writeReady(frame: NSApp.keyWindow?.frame)
+                }
             }
         }
         // Debug-only: apply BRISTLENOSE_DEBUG_DIAGNOSTIC_FIXTURE only to

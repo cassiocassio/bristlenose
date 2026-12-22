@@ -34,6 +34,29 @@ final class ScreenshotSceneTests: XCTestCase {
     func testOpenPlayerParses() throws {
         XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("player"))).parseOpen(), .player)
     }
+    private func withPlayer(_ open: String?, timecode: String) -> String {
+        let o = open.map { ",\"open\":\"\($0)\"" } ?? ""
+        return good.replacingOccurrences(of: "\"appearance\":\"dark\"", with: "\"appearance\":\"dark\"\(o),\"playerTimecode\":\(timecode)")
+    }
+    func testPlayerTimecodeDecodes() throws {
+        let s = try ScreenshotScene.load(from: write(withPlayer("player", timecode: "272.5")))
+        XCTAssertEqual(s.playerTimecode, 272.5)
+        XCTAssertEqual(try s.parseOpen(), .player)
+    }
+    func testPlayerTimecodeAbsentIsNil() throws {
+        XCTAssertNil(try ScreenshotScene.load(from: write(withOpen("player"))).playerTimecode)
+    }
+    func testPlayerTimecodeRejectsNegativeOrWithoutPlayer() {
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withPlayer("player", timecode: "-1"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withPlayer(nil, timecode: "10"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withPlayer("settings:llm", timecode: "10"))))
+    }
+    func testParkScriptPausesAndSeeksTheRealPlayerElement() {
+        // The script is the contract with player.html: its element id and the pause call.
+        XCTAssertTrue(ScreenshotScene.parkPlayerScript.contains("bristlenose-video"))
+        XCTAssertTrue(ScreenshotScene.parkPlayerScript.contains("v.pause()"))
+        XCTAssertTrue(ScreenshotScene.parkPlayerScript.contains("seeked"))
+    }
     func testOpenSizeDecodes() throws {
         let j = good.replacingOccurrences(of: "\"appearance\":\"dark\"", with: "\"appearance\":\"dark\",\"openSize\":{\"width\":949,\"height\":560}")
         XCTAssertEqual(try ScreenshotScene.load(from: write(j)).openSize, ScreenshotScene.Size(width: 949, height: 560))

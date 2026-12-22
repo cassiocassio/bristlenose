@@ -37,6 +37,9 @@ struct ScreenshotScene: Codable, Equatable {
     /// Size, in points, to give the window `open` creates (the window's own size is otherwise
     /// whatever the app last remembered, so a shot would vary from run to run).
     var openSize: Size?
+    /// For `open: "player"`: the second to park the popout player on, paused. Nil pauses it
+    /// wherever the timecode click started it.
+    var playerTimecode: Double?
 
     init(projectsIndex: String, project: String, lens: String, place: String? = nil,
          window: Size, appearance: Appearance, hideDebugChrome: Bool = true, open: String? = nil) {
@@ -58,6 +61,7 @@ struct ScreenshotScene: Codable, Equatable {
         open = try c.decodeIfPresent(String.self, forKey: .open)
         llmStatuses = try c.decodeIfPresent([String: String].self, forKey: .llmStatuses)
         openSize = try c.decodeIfPresent(Size.self, forKey: .openSize)
+        playerTimecode = try c.decodeIfPresent(Double.self, forKey: .playerTimecode)
     }
 
     /// What `open` asks for, parsed. Nil means no in-app state.
@@ -116,7 +120,12 @@ struct ScreenshotScene: Codable, Equatable {
             throw SceneError.invalid("window \(window.width)x\(window.height)")
         }
         guard !project.isEmpty, !projectsIndex.isEmpty else { throw SceneError.invalid("project") }
-        _ = try parseOpen()
+        let state = try parseOpen()
+        if let t = playerTimecode {
+            guard state == .player, t.isFinite, t >= 0 else {
+                throw SceneError.invalid("playerTimecode \(t)")
+            }
+        }
         for (k, v) in llmStatuses ?? [:] {
             guard LLMProvider(rawValue: k) != nil, v == "online" || v == "notSetUp" else {
                 throw SceneError.invalid("llmStatuses \(k)=\(v)")
@@ -148,21 +157,43 @@ struct ScreenshotScene: Codable, Equatable {
     /// settle, since lens restore and data loading follow the mount.
     /// Opens the scene's in-app state, if any. Settings is an AppKit window; the import sheet is
     /// driven by the same notification the Diagnostics menu posts.
+    /// Set once the scene's in-app state is final. Always true for scenes with no player; for
+    /// `open: "player"` it turns true after the player is paused, seeked and has drawn.
+    @MainActor static var settled = false
+
+    /// Calls `body` once `settled`, polling at most `limit` seconds, then calls it anyway so a
+    /// player that never loads still leaves a (wrong) frame to look at, not a hung capture.
     @MainActor
-    func openInAppState(cloudImport: CloudImportCoordinator? = nil, webView: WKWebView? = nil) {
-        guard let state = try? parseOpen() else { return }
+    func whenSettled(limit: TimeInterval = 40, _ body: @escaping @MainActor () -> Void) {
+        let deadline = Date().addingTimeInterval(limit)
+        func poll() {
+            if Self.settled || Date() >= deadline { body(); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Task { @MainActor in poll() } }
+        }
+        poll()
+    }
+
+    @MainActor
+    func openInAppState(cloudImport: CloudImportCoordinator? = nil, webView: WKWebView? = nil,
+                        completion: (@MainActor () -> Void)? = nil) {
+        guard let state = try? parseOpen() else { Self.settled = true; completion?(); return }
         switch state {
         case .settings(let pane):
             SettingsWindow.shared.show(pane: .init(pane))
         case .player:
             // The popout opens from the page (`window.open` on a timecode click), so click one.
+            // Then park it: pause, seek, and wait for the frame, so the shot is a still.
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                 Task { @MainActor in
                     _ = try? await webView?.callAsyncJavaScript(
                         "document.querySelector('a.timecode[data-participant]')?.click()",
                         arguments: [:], in: nil, contentWorld: .page)
+                    await Self.parkPlayer(at: playerTimecode)
+                    Self.settled = true
+                    completion?()
                 }
             }
+            return
         case .cloudImport(let platform, let scenario):
             NotificationCenter.default.post(
                 name: .openCloudImportFixture,
@@ -173,6 +204,52 @@ struct ScreenshotScene: Codable, Equatable {
                 cloudImport?.store?.tickInterviewsForScene()
             }
         }
+        Self.settled = true
+        completion?()
+    }
+
+    /// The popout's own page: player.html owns one `<video id="bristlenose-video">` and starts
+    /// it playing once loaded. Waits for the popout and its first frame, pauses, seeks (when
+    /// asked) and waits for `seeked` and two animation frames, so the still has drawn. Runs in
+    /// the player's page world, no UI is touched. Gives up after 30 s, leaving it as it is.
+    static let parkPlayerScript = """
+    const v = document.getElementById('bristlenose-video');
+    if (!v) return 'no-video';
+    const until = (ok, ms) => new Promise(res => {
+        const t0 = Date.now();
+        (function tick() { if (ok() || Date.now() - t0 > ms) res(ok()); else setTimeout(tick, 100); })();
+    });
+    if (!(await until(() => v.readyState >= 2 && v.src, 30000))) return 'not-loaded';
+    // player.html starts playing on loadeddata; pause after it, then seek.
+    v.pause();
+    if (seconds !== null) {
+        const seeked = new Promise(res => v.addEventListener('seeked', res, { once: true }));
+        v.currentTime = seconds;
+        await Promise.race([seeked, new Promise(r => setTimeout(r, 5000))]);
+        await until(() => v.readyState >= 2, 5000);
+    }
+    v.pause();
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return v.paused ? 'paused' : 'playing';
+    """
+
+    /// Finds the popout (up to 15 s), parks the player, then lets the window draw. Logs the
+    /// outcome; a failure leaves the player as it was rather than blocking the scene.
+    @MainActor
+    static func parkPlayer(at seconds: Double?) async {
+        var player: WKWebView?
+        for _ in 0..<30 {
+            player = NSApp.windows.compactMap { $0.contentView as? PlayerWebView }.first
+            if player != nil { break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard let player else { NSLog("screenshot scene: player did not open"); return }
+        let result = try? await player.callAsyncJavaScript(
+            parkPlayerScript, arguments: ["seconds": seconds.map { $0 as Any } ?? NSNull()],
+            in: nil, contentWorld: .page)
+        NSLog("screenshot scene: player \(result as? String ?? "script failed")")
+        // Let the compositor present the paused frame before any file says "ready".
+        try? await Task.sleep(nanoseconds: 700_000_000)
     }
 
     /// Renders every other visible app window (Settings, a sheet host, the import window) to

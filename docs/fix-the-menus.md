@@ -1,3 +1,10 @@
+---
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
+---
+
+_Trued 22 Dec 2026: §B's four Codes rename/delete commands restored 12 Sep (`7e2159b23`); §C Re-analyse shipped and Archive withdrawn; §D Undo/Redo live since 4 Oct (`66f370d29`)._
+
 # Fix the menus — punch list
 
 Running list of macOS menu-bar items that are mislocated, unwired, or stubbed.
@@ -164,6 +171,13 @@ Items that look fully active (no dimming) but do nothing when clicked.
 > which gives every one of them a target. The code is still removed; nothing here is
 > stale as a description of the tree. `showHideCodeGroup` and `mergeCodes` stay retired
 > on separate arguments.
+>
+> **As of 22 Dec 2026: no longer a proposal, and the code is back.** `7e2159b23`
+> "codebook: a focus cursor, and the Codes menu it makes possible" (12 Sep 2026)
+> restored Rename Code Group, Delete Code Group, Rename Code and Delete Code in
+> `CodesMenuContent` (`MenuCommands.swift:1678-1701`), handled in
+> `islands/CodebookV2.tsx:829` on, gated on the focus cursor. Only
+> `toggleCodeGroup` / `showHideCodeGroup` and `mergeCodes` stay retired.
 
 - [x] **Codes ▸ Rename Code Group** (`renameCodeGroup`)
 - [x] **Codes ▸ Delete Code Group** (`deleteCodeGroup`)
@@ -224,11 +238,22 @@ not adding a handler. The planning-board item that used to gate this
 Tracked so they're not mistaken for regressions. Leave disabled until the phase
 lands.
 
+> **As of 22 Dec 2026: none of these is open.** Re-analyse shipped 19 Aug 2026; it
+> routes natively via `windowCommands?.perform(.reAnalyseProject)`
+> (`MenuCommands.swift:1583-1584`). Both Archive items were withdrawn 20 Oct 2026
+> (R66) and are commented out (`MenuCommands.swift:1457-1461`, `:1592-1598`). See
+> `design-desktop-menu-actions.md` § Retired actions.
+
 - [ ] **Project ▸ (folder) Archive** — empty body, `// Phase 5`.
 - [ ] **Project ▸ Re-analyse** (`reAnalyse`) — `// Future — Phase 2+`.
 - [ ] **Project ▸ Archive** (`archive`) — `// Future — Phase 5`.
 
 ## D. Unreachable — no web handler, permanently disabled by an always-false flag
+
+> **Superseded as of 4 Oct 2026** — `66f370d29` "people: a speaker name pick, confirm
+> or rename is undoable": `UndoSync.tsx:40` handles `undo` and `redo`, the report
+> posts `undo-state` (`bridge.ts:419-425`) and `getState()` reads the undo store
+> (`bridge.ts:614-615`), see `design-undo.md`. Kept as written below.
 
 - [ ] **Edit ▸ Undo** (⌘Z) — the *web* `undo` action has no handler, but the
   web branch only fires when `bridgeHandler.canUndo`, derived from

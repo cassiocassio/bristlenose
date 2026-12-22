@@ -1,4 +1,13 @@
+---
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
+---
+
+_Trued 22 Dec 2026: dated unbuilt status added; the Tag Inspector's ⌘⌥I marked planned only, the live Tags chord is ⌥⌘T._
+
 # Tag Inspector — Native Inspector Panel Design
+
+> **Unbuilt as of 22 Dec 2026:** no `.inspector()` Tag Inspector in `desktop/` (only `SidebarLabView.swift`). Whether it is still planned or parked is an open owner question.
 
 ## Vision
 
@@ -17,7 +26,7 @@ Same HTML, same CSS, same React component — different wiring underneath. The n
 
 | Panel | User-facing name | Location | Shortcut | Notes |
 |-------|-----------------|----------|----------|-------|
-| Right panel (native, tags) | **Tag Inspector** | SwiftUI `.inspector()` | `Cmd+Opt+I` | Rename to just "Inspector" when more tabs land |
+| Right panel (native, tags) | **Tag Inspector** | SwiftUI `.inspector()` | `Cmd+Opt+I` (planned only, never shipped; the live Tags chord is ⌥⌘T, `MenuCommands.swift:1107`, kept 7 Dec 2026) | Rename to just "Inspector" when more tabs land |
 | Bottom panel (web, Signals lens) | **Heatmap** | Web content, unchanged | No chord: a View-menu Show/Hide row, the toolbar button and the report's bare `m` (22 Dec 2026) | `Cmd+Opt+D` is system-reserved (Dock) |
 | Left web panel (sections/themes) | **Navigator** | Web content | existing | Xcode precedent. Per-tab content: Contents / Codes / Signals |
 | Left native panel (projects) | **Projects Sidebar** | `NavigationSplitView` | `Cmd+Opt+S` | System-provided toggle |

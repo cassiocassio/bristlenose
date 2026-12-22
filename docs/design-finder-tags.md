@@ -1,7 +1,10 @@
 ---
 status: parked 16 Dec 2026 (built behind the flag, off in every build; not in the Christmas DMG)
-last-trued: 2026-12-16
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
+
+_Trued 22 Dec 2026: the held Project-menu twin now waits on the 16 Dec parking, not on another session's edits._
 
 # macOS Finder tags in the Mac sidebar
 
@@ -368,7 +371,8 @@ plist by path with the app quit. Don't count on a live redraw from an outside wr
    project only while its lease is open), folder rows drawing their colours, and a
    refresh when a context menu or Get Info opens, and undo with Redo (see Undo).
    **Held:** the Project-menu twin, which waits for `MenuCommands.swift` to be free of another
-   session's edits and has the same open question about the main menu. A palette tick
+   session's edits and has the same open question about the main menu. _(As of 22 Dec 2026:
+   the reason is now the 16 Dec parking above; the whole feature waits, not this one item.)_ A palette tick
    is single-row: it acts on the right-clicked row, as every other context-menu item
    does. A write a volume refuses is logged and the row redraws from what is on disk;
    there is no failure copy.

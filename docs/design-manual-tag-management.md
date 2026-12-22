@@ -1,3 +1,10 @@
+---
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
+---
+
+_Trued 22 Dec 2026: backlog row A dated the focus-cursor commit to 12 Sep 2026, not 20 Sep._
+
 # Manual tag management: MVP and stretch goals
 
 _Plan, 4 Dec 2026. Nothing here is built. The owner picks; then it is built in the order below._
@@ -132,7 +139,7 @@ in the by-Christmas DMG unless the owner pulls a piece forward (scope ruling, 16
 
 | # | Item | What it asks | Where it stands |
 |---|---|---|---|
-| A | **Multi-select of codes and code groups** in the Codebook lens | A selection model, so Codes ▸ Merge Codes (withdrawn from the macOS menu 28 Jul 2026; commented out in `MenuCommands.swift`) can name a source and a target | The five single-target Codes commands went live 20 Sep 2026 through a focus cursor (`CodebookFocusStore`, `7e2159b2`), not a selection. Merge is the one command that still needs selection. This is MVP pieces 1 and 4 above |
+| A | **Multi-select of codes and code groups** in the Codebook lens | A selection model, so Codes ▸ Merge Codes (withdrawn from the macOS menu 28 Jul 2026; commented out in `MenuCommands.swift`) can name a source and a target | The five single-target Codes commands went live 12 Sep 2026 through a focus cursor (`CodebookFocusStore`, `7e2159b2` "codebook: a focus cursor, and the Codes menu it makes possible"; this row said 20 Sep until 22 Dec), not a selection. Merge is the one command that still needs selection. This is MVP pieces 1 and 4 above |
 | B | **Drag a tag onto a quote** to apply it | Drag a tag badge onto a quote card | Not built. Sidebar assign shipped (`docs/design-sidebar-tag-assign.md`) |
 | C | **Tag from the transcript page** | Apply user tags directly in the transcript view | Not built |
 | D | **Tag sidebar: AutoTags and Manual modes** | A tab-style switch at the top of the tag sidebar: tagging by hand and reaching for auto-tags are different activities (owner, 23 Nov 2026), though they share rows, filters, counts and solo. It also fixes the AutoCode overview's "34 tags" reading as the whole sidebar when hand-made tags are present | A future design iteration. Mockup and owner's go first. Open: where Sentiment lives (machine-applied, never reviewed, its own bar colours since `ee2472c52`). Mockup it grew from: `docs/mockups/tag-sidebar-autocode-histogram.html` |

@@ -1,7 +1,7 @@
 ---
 status: living
-last-trued: 2026-12-16
-trued-against: HEAD@main on 2026-12-16 (322caa31d), plus the G3 fix
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 # Undo in Bristlenose: principles, inventory, routing
@@ -43,6 +43,8 @@ Path shorthands used in citations, all from the repo root:
 
 ## Changelog
 
+- **22 Dec 2026** — trued against 0.50.1: Delete Session (shipped 18 Dec, `87c404761`) added to §2.1 and §2.4, and recorded in §5.2 as not a gap.
+- _2026-12-16_ — G3 fixed (`8c3da3cb9` "cmd-z in the mac transcript editor goes through edit > undo (undo g3)", §3.3). The rest parked by the owner's by-Christmas sort: G4, per-window redo (G2's remainder) and the §4.2 measurements (`100days.md` "Captured for triage", 16 Dec block).
 - _2026-12-11_ — created, as an audit. Written the same morning the sidebar's
   undo became a multi-step history with Redo (`f820f1abe`, "sidebar undo becomes
   a history with redo, like finder's; finder tag colours join it"). Everything
@@ -348,6 +350,7 @@ Swift Testing suites in `desktop/Bristlenose/BristlenoseTests/` or vitest files 
 | Re-analyse… | `MC:1568` → `CV:2001` → sheet | `bristlenose-output/` moved aside, discarded once the new run succeeds | No | — | **`ReAnalyseConfirmSheet`** (`CV:1386`) | — | `ReAnalyseDecisionTests` |
 | Quotes ▸ Star / Hide / Add Tag / Apply Last Tag; View ▸ Tidy | `MC:1811-1822`, `MC:1171` → bridge → SPA | SQLite via the serve | Yes / Yes, on the report's history (§2.3) | `undo.undo.*` (report) | none | as §2.3 | `UndoStateBridgeTests` (the mirror only) |
 | Codes ▸ Create / Rename / Delete Code Group or Code; Install / Uninstall Codebook | `MC:1644-1710` → bridge → SPA | SQLite | No (§2.4) | — | as §2.4 | — | — |
+| Delete Session… (Sessions row's trash; the report's context menu) _(added 22 Dec 2026; shipped 18 Dec)_ | row trash `SessionsTable.tsx:559` → `project-action` `delete-session` → `BH:213`; context menu `ReportContextMenu.swift:196`; sheet `DeleteSessionSheet.swift`, `finish` at `:380` → `POST …/sessions/{id}/delete` (`bristlenose/server/routes/session_deletion.py:143`) | SQLite rows gone; every source file moved to the Trash (or `Deleted by Bristlenose`), journalled in `.bristlenose/session-deletion.json` | No (see §5.2) | — | **`DeleteSessionSheet`** (Delete the red default) | — | `DeleteSessionSheetTests`; `tests/test_session_deletion*.py` |
 
 ### 2.2 Mac app: Settings, sheets and accounts
 
@@ -415,6 +418,7 @@ before recording (§2.6).
 | Tag overview open / split | `TagOverviewStore.ts:102` | `PATCH /tag-overview` | none — view state | — |
 | Cancel AutoCode, clip or screens export jobs | `layouts/AppLayout.tsx:855`, `:931`, `:1053` | job state | none | — |
 | Exports (HTML, CSV, clips, screens), Miro, FigJam | `ExportDialog.tsx:59`; `exportActions.ts:161`, `:202`; `MiroExportPanel.tsx:508-572`; `FigJamExportPanel.tsx:92` | files on disk; a board on Miro's servers | the dialog or panel | hidden |
+| Delete Session (browser) _(added 22 Dec 2026)_ | `SessionsTable.tsx:561` → `DeleteSessionDialog.tsx` → `POST …/sessions/{id}/delete` | SQLite; source files to the Trash | **`DeleteSessionDialog`** | hidden (`SessionsTable.tsx:840`) |
 | View preferences (appearance, zoom, panels, grouping, locale, subtitles) | `SettingsModal.tsx:250`; `DisplayPrefsStore.ts:175`; `zoom.ts:44`; `i18n/LocaleStore.ts:160` | localStorage | none — view state | — |
 
 Found nowhere in the SPA: prompt or cultivation edits, a session rename on the
@@ -770,6 +774,14 @@ Ranked by what a researcher loses, then by how often it happens.
 - **Settings are not undoable** apart from real losses (§2.2): no Mac app's
   Settings window is.
 - **Spent tokens and a board created on Miro cannot be undone.**
+- **Delete Session confirms, and that is right under P2** _(22 Dec 2026)_. It is a
+  real loss: the session's transcript, quotes and curation leave the database, and
+  Put Back from Finder returns only the recording, as a new session that costs a run
+  (`design-delete-session.md` §"The operation" and §"Owner rulings"). The journal is
+  crash recovery for the file moves, not an undo. One confirmation was the owner's
+  ruling (`design-delete-session.md` ruling 5). Shipped in `87c404761` "delete
+  session: one session leaves the study, its files go to the trash", with
+  `feab58b9a` and `82f1130a8` for files that can't all go back.
 
 ### 5.3 Owner questions
 

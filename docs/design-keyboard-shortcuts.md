@@ -1,9 +1,11 @@
 ---
 status: partial
-last-trued: 2026-10-15
-trued-against: HEAD@main on 2026-10-15 (64a2b36a)
-last-trued-sections: [desktop-only table + divergence table + decision 5 post-script + Mac toolbar tooltips (2026-12-22, HEAD 18f6e7773)]
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
+last-trued-sections: [desktop-only table + divergence table + decision 5 post-script + Mac toolbar tooltips (2026-12-22, HEAD 18f6e7773), HelpModal tense + desktop-native grouping superseded (2026-12-22)]
 ---
+
+_Trued 22 Dec 2026: `HelpModal.tsx` mentions marked retired (10 Jul 2026); the proposed desktop-native help grouping marked superseded._
 
 # Design: Platform-Aware Keyboard Shortcuts & Discoverability
 
@@ -14,7 +16,7 @@ last-trued-sections: [desktop-only table + divergence table + decision 5 post-sc
 
 ## Problem
 
-The keyboard shortcuts help modal (`HelpModal.tsx`) hardcodes Mac-style symbols (`⌘`, `Shift` spelled out with `+` separator) regardless of the user's platform. This looks wrong on Windows and Linux. More broadly, shortcuts are only discoverable if the user happens to press `?` — there's no tooltip layer on toolbar buttons and no progressive disclosure system.
+The keyboard shortcuts help modal (`HelpModal.tsx`, retired 10 Jul 2026) hardcoded Mac-style symbols (`⌘`, `Shift` spelled out with `+` separator) regardless of the user's platform. This looks wrong on Windows and Linux. More broadly, shortcuts are only discoverable if the user happens to press `?` — there's no tooltip layer on toolbar buttons and no progressive disclosure system.
 
 Three related problems:
 
@@ -114,7 +116,7 @@ export function _resetPlatformCache(): void {
 
 ## Bristlenose shortcut mapping
 
-Every shortcut in the help modal, with platform-specific display:
+Every shortcut in the help modal (retired 10 Jul 2026), with platform-specific display:
 
 | Action | Mac display | Windows/Linux display | Key handler |
 |--------|------------|----------------------|-------------|
@@ -304,7 +306,7 @@ Toolbar buttons and nav elements that have shortcuts:
 </Tooltip>
 ```
 
-The `shortcut` prop uses the same `KeyDef` type as the help modal, so platform rendering is shared. The `content` prop is the descriptive text. Both render inside the tooltip bubble.
+The `shortcut` prop uses the same `KeyDef` type as the help modal did (retired 10 Jul 2026), so platform rendering is shared. The `content` prop is the descriptive text. Both render inside the tooltip bubble.
 
 ## Help modal visual redesign (Phase 2 — ready to build)
 
@@ -375,7 +377,7 @@ Subtle scale-up on open, matching the overlay's fade:
 
 97% → 100% scale is barely perceptible but adds life. `var(--bn-transition-normal)` (0.2s ease) matches the overlay fade timing.
 
-Note: this only affects the CSS. The React `HelpModal` component already conditionally renders (`if (!open) return null`), so the CSS transition needs the overlay wrapper to exist in the DOM before the `.visible` class is added. Currently the component unmounts entirely when closed, meaning CSS transitions won't play. **Two options:**
+Note: this only affects the CSS. _(Written while `HelpModal.tsx` existed; it was retired 10 Jul 2026, 3f49d170.)_ The React `HelpModal` component already conditionally renders (`if (!open) return null`), so the CSS transition needs the overlay wrapper to exist in the DOM before the `.visible` class is added. Currently the component unmounts entirely when closed, meaning CSS transitions won't play. **Two options:**
 
 1. **Always render the overlay** (change `if (!open) return null` to conditionally apply `.visible` class). This is how the vanilla JS modals work — the DOM is always present, `.visible` toggles visibility. Cost: the help modal DOM stays in the tree while invisible
 2. **Keep current unmount** and skip the CSS entrance animation. The overlay fade still works because it's on the wrapper div. The card just appears instantly (no scale transition)
@@ -462,6 +464,8 @@ Detection already exists: `isMac()` in `frontend/src/utils/platform.ts`, `isDesk
 ##### Shortcut superset for desktop native
 
 The help modal in the desktop app should show the **union** of web shortcuts and desktop-only shortcuts (already documented in "Desktop app shortcut mapping" above). These are registered in `MenuCommands.swift` and dispatched via `bridgeHandler.menuAction()`. The web help modal omits them because the browser traps those key combos.
+
+> **Superseded as of 22 Dec 2026** — the help modal this grouping was for was retired 10 Jul 2026 (3f49d170); ⌘G / ⇧⌘G were withdrawn 12 Sep 2026; Mac panel shortcuts are letters only (⌥⌘S / ⌥⌘L / ⌥⌘T) since 7 Dec 2026 (32be54761); and shortcuts are written in HIG modifier order (⌥⌘, not ⌘⌥). Body kept as the design record.
 
 Proposed desktop-native grouping:
 

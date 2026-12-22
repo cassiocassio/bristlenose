@@ -1,8 +1,8 @@
 ---
 status: partial
-last-trued: 2026-07-25
-trued-against: working tree @main on 2026-07-25
-last-trued-sections: [checkSystemHealth row (2026-07-28), retired-actions section (2026-07-28), find family + channel gate (2026-09-12, c9688b44), Codes menu section (2026-09-12), Video menu + player + Codes restoration (2026-09-29), View quote filters + allQuotes retirement + search focus (2026-12-22)]
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
+last-trued-sections: [checkSystemHealth row (2026-07-28), retired-actions section (2026-07-28), find family + channel gate (2026-09-12, c9688b44), Codes menu section (2026-09-12), Video menu + player + Codes restoration (2026-09-29), View quote filters + allQuotes retirement + search focus (2026-12-22), toolbar Export gate + undo/redo live + project ops + sessionDeleted (2026-12-22)]
 ---
 
 > **Do not honour the "recently trued, skip" short-circuit on this doc.** The
@@ -79,6 +79,7 @@ live code; it is the argument, preserved.
 
 ## Changelog
 
+- **22 Dec 2026** — trued against 0.50.1: the toolbar Export Report row is gated (`999c0c799`); undo/redo is live, not a stub (`66f370d29`); `exportAnonymised` struck from Payload conventions (retired, `164f5eb86`); project ops no longer wait on re-analysis or archive; `sessionDeleted` added to the AppLayout table (`87c404761`).
 - _2026-10-15_ — **Quote actions reach the Screens lens; View menu moves through Screens and Discussion.** Quotes ▸ Star / Hide / Add Tag / Apply Last Tag / Reveal / Play / Next / Previous / Toggle Selection now enable on Screens as well as Quotes (`onCardLens`), and the web acts only on a card the current lens renders (`useKeyboardShortcuts` `scopedFocus` / `scopedSelection`), never on a cursor carried over from Quotes. Discussion is **not** included: it renders transcript turns with its own focus, not the shared QuoteCard under FocusContext. On Screens the lens answers `nextQuote` / `previousQuote` itself (time order, J/K) and selection-extend stays on Quotes. New View rows (see View menu below): a lens-following Next/Previous pair (`LensStep`), Next/Previous Screenshot, and Tidy, enabled from the `screens-arrangement` mirror.
 - _2026-09-29_ — **Video menu and popout player; Codes commands restored.** New sub-section **Video menu — the popout player in front**: the menus fall back to the report that owns the player (`PopoutOwners`), so the Video menu no longer dims when the player is key; the player's keys (Space, ← →, ⌥← ⌥→, ⇧, ⇧., C, fn-F) are shown and bound only while it is in front (`KeyWindowWatcher`); Picture in Picture and Full Screen no longer go through the bridge when a player is open. Added `toggleSubtitles`, `toggleBurnSubtitles` and `selectAllQuotes` to the useKeyboardShortcuts table and dropped its count. **Codes:** `createCode` was **Orphaned** here and the four rename/delete commands **Retired**, "proposed, not decided"; all five are handled in `islands/CodebookV2.tsx` behind the focus cursor since `codebook: a focus cursor, and the Codes menu it makes possible` (12 Sep 2026, the same afternoon as the last edit here), and `installCodebook` / `uninstallCodebook` were never rowed. Old text kept with post-scripts. `toggleDarkMode` and `exportAnonymised` no longer leave orphaned `AppLayout.tsx` cases (grep finds neither in `frontend/src`). `last-trued` not bumped — section-scoped, recorded in `last-trued-sections`.
 - _2026-09-12_ — **Codes menu corrected: five actions documented as Shipped have been dispatched into nothing since 0.29.0.** All five send a `bn:codebook-*` CustomEvent; an exhaustive grep of `frontend/src` finds no listener for any of them. `42d06638` put those listeners in v1's `CodebookPanel`; `baa1aa0e` deleted the panel and took them with it — `git describe --contains` → `v0.29.0~3`, three commits before the tag, so the menu has been inert on all nine channels since the release whose headline was the codebook lens. `browseCodebooks` named `CodebookPanel` as its consumer, i.e. the row cited its own missing listener. Old claims preserved inline per never-silently-delete. **Not dimmed, deliberately** — gating an unimplemented command is the lie the `jumpToSelection` row refuses; re-homing the listeners in the v2 navigator versus withdrawing the menu is an untaken product call. Nothing was ever red: a `CustomEvent` with no listener resolves normally, so the bridge succeeds and the Swift `catch` never fires. `last-trued` again NOT bumped — section-scoped, recorded in `last-trued-sections`.
@@ -110,7 +111,7 @@ Three predicates, each answering a different question:
 | `canDispatch` | `hasChannel && documentState == .spa` — there is a channel *and* something on the far end that understands it. | Any command routed through `menuAction(...)`. **Export Report**, zoom. |
 | `canSearch` | `canDispatch && activeTab == .quotes` (`FindMenuContent`). | The Find family. Search filters on one lens. _(Corrected 22 Dec 2026: `SearchComingSoonButton` is gone. Quotes, Sessions, Codebook and Signals all carry the same `QuotesSearchToolbarControl`, its magnifier dimmed off Quotes since 3 Dec, 322caa31d.)_ |
 | `commandTab` | `canDispatch ? activeTab : nil` (`BridgeHandler`). _Added 20 Oct 2026, R70._ | Every lens gate on a `menuAction` command: the Quotes menu, the View menu's panel, lens-step, quotes-filter and Focus rows. `activeTab` and the other report mirrors (`hasPlayer`, `canUndo`, `timelineAvailable`) keep their last value when the sidecar dies, so a gate on the mirror alone stayed lit over a dead channel. A mirror without a lens is gated `canDispatch && mirror` (Video, Undo/Redo, the timeline rows). A pending sidebar removal is native and its Undo needs no channel. |
-| `canExportReport` | `canDispatch && lensReadiness == .all` (`BridgeHandler`). _Added 20 Oct 2026, R61._ | File ▸ Export Report…. The SPA refuses a partial report (`isReportPartial`: some lens withheld) during a first analysis and after a stopped one, and its `exportReport` case breaks silently; `lensReadiness` is the native mirror of that lens map. **Open:** the toolbar export popover's Export Report row still dispatches unconditionally. |
+| `canExportReport` | `canDispatch && lensReadiness == .all` (`BridgeHandler`). _Added 20 Oct 2026, R61._ | File ▸ Export Report…. The SPA refuses a partial report (`isReportPartial`: some lens withheld) during a first analysis and after a stopped one, and its `exportReport` case breaks silently; `lensReadiness` is the native mirror of that lens map. ~~**Open:** the toolbar export popover's Export Report row still dispatches unconditionally.~~ _Closed 20 Oct 2026, `999c0c799` "review fixes for the menu gates: toolbar Export twin, stale isEditing, clear not ok": the row carries `.disabled(!bridgeHandler.canExportReport)` (`ContentView.swift:4771`)._ |
 
 **Why not `isReady`.** It is force-set true 2 s after *any* load, status page
 included, and goes false only in `reset()` (a selection change). So it reads true
@@ -174,6 +175,7 @@ AppLayout.tsx` is the answer and it is always current.
 | `showAllQuotes` | `setViewMode("all")` only — View ▸ All Quotes, the toolbar star's twin. Search, tokens and the tag filter stay (18 Dec 2026). |
 | `starredQuotesOnly` | `setViewMode("starred")` — View ▸ Starred Quotes Only and the toolbar star. |
 | `clearAllFilters` | Full reset: search text, search tokens, tag filter and view mode back to All — View ▸ Clear All Filters (owner ruling 16 Dec, shipped 18 Dec 2026, 3ae763c3d). Gated on `commandTab == .quotes` only, not on whether anything is filtered: the tag filter isn't mirrored to the Mac, so the menu can't tell. |
+| `sessionDeleted` | `bumpRefreshKey()`, so every lens re-reads at once. Not a menu item: the Mac app's Delete Session sheet sends it after a delete succeeds (`DeleteSessionSheet.swift:390`, `AppLayout.tsx:672`). Shipped 18 Dec 2026, `87c404761` "delete session: one session leaves the study, its files go to the trash". |
 | `useSelectionForFind` | Selection → search query + find pasteboard write. The capsule surfaces the term via the `quotes-filter` push; its `focusSearchInput()` call is inert in embedded mode and correct in the browser. |
 
 > **The Find family, corrected 12 Sep 2026.** `find`, `findNext`, `findPrevious`
@@ -252,7 +254,7 @@ All Tier 2 actions are wired — moved to "Already handled — AppLayout" above.
 
 ### Project operations — native-side or future (17)
 
-These are either native-only (Finder, print) or depend on features not yet built (re-analysis, archive).
+These are either native-only (Finder, print) or depend on features not yet built (re-analysis, archive). _As of 22 Dec 2026: neither dependency remains. Re-analyse shipped 19 Aug 2026 and Archive was withdrawn 20 Oct 2026 (rows below)._
 
 > **Trued 2026-04-24.** Most "Future: project management" entries shipped during sidebar Phases 1–3 via the NotificationCenter pattern. Remaining true-Future items are `reAnalyse`, `archive`, `archiveFolder` (all `.disabled(true)` or unwired in `MenuCommands.swift`). Catalogue:
 >
@@ -384,7 +386,7 @@ apart from work that is merely not yet done.
 
 | Action | Status |
 |--------|--------|
-| `undo` / `redo` | Stub (`canUndo: false` in `getState()`). Needs undo store |
+| `undo` / `redo` | ~~Stub (`canUndo: false` in `getState()`). Needs undo store~~ **Live since 4 Oct 2026** (`66f370d29` "people: a speaker name pick, confirm or rename is undoable"). `UndoSync.tsx:40` handles both actions; `postUndoState` (`bridge.ts:419-425`) posts `undo-state` with per-language labels, which `BridgeHandler.swift:1482` mirrors into `canUndo`; `getState()` reads the undo store (`bridge.ts:614-615`). Native routing: `UndoRedoMenuContent` in `MenuCommands.swift`. |
 
 ### Internal (not from menu)
 
@@ -401,7 +403,7 @@ Actions that need **payloads** (the optional second argument to `menuAction`):
 | Action | Payload shape | Example |
 |--------|--------------|---------|
 | ~~`set-appearance`~~ | — | **Removed 30 Jul 2026** — no longer sent. |
-| `exportAnonymised` | `{ anonymise: true }` | Proposed |
+| ~~`exportAnonymised`~~ | ~~`{ anonymise: true }`~~ | ~~Proposed~~ **Retired** — see Retired actions; Anonymise is one researcher-wide preference (18 Dec 2026, `164f5eb86`). |
 | ~~`importFramework`~~ | ~~`{ templateId: string }`~~ | **Retired 12 Sep 2026** — no payload; `installCodebook` acts on the open page |
 | ~~`removeFramework`~~ | ~~`{ frameworkId: string }`~~ | **Retired 12 Sep 2026** — `uninstallCodebook` acts on the open page |
 | ~~`findNext` / `findPrevious`~~ | ~~`{ text: string }`~~ | **Withdrawn 12 Sep 2026** — no longer dispatched. The payload shape is kept here for the transcript-search restore. |
@@ -409,6 +411,8 @@ Actions that need **payloads** (the optional second argument to `menuAction`):
 **Rule:** if the frontend already knows the target (focused quote, active tab), don't pass it in the payload. Payloads are for data the native side has that the web side doesn't.
 
 ## getState() stubs
+
+> **Superseded as of 4 Oct 2026** — `canUndo` / `canRedo` are live, read from the undo store (`bridge.ts:614-615`), since `66f370d29`. No stubs remain. Kept as written below.
 
 `bridge.ts` `getState()` has four hardcoded stubs:
 
@@ -432,5 +436,5 @@ part of that claim — it dims on live state.
 1. ~~**New frontend handlers, no new infra**~~ — Done. All 14 Tier 2 actions wired in `AppLayout.tsx`
 2. ~~**Codebook**~~ — Done. _(This said "5 stubbed pending native focus context"; four of them shipped with the focus cursor on 12 Sep 2026 and `toggleCodeGroup` is retired — see the Codes menu section.)_
 3. ~~**Video**~~ — Done. Live `hasPlayer` / `playerPlaying` state, and since 29 Sep 2026 the menu works with the player in front and carries its keys.
-4. **Project operations** — requires project list feature
-5. **Undo/Redo** — requires undo store design
+4. **Project operations** — requires project list feature _(22 Dec 2026: done. The project list shipped with the sidebar; re-analyse shipped 19 Aug 2026; archive was withdrawn 20 Oct 2026.)_
+5. **Undo/Redo** — requires undo store design _(22 Dec 2026: done, 4 Oct 2026, `66f370d29`.)_

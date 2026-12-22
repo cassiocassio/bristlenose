@@ -1,9 +1,12 @@
 ---
 status: partial
-last-trued: 2026-10-11
-previous-trued: 2026-09-21
-trued-against: HEAD@main on 2026-10-11 — status note and the shelf-link line only; the body is the 21 Sep plan, kept as written
+last-trued: 2026-12-22
+previous-trued: 2026-10-11
+trued-against: HEAD@main on 2026-12-22
+last-trued-sections: [status note + shelf-link line (2026-10-11), IngestIllustrationView sample file names rule (2026-12-17, 5d4633e3a; re-checked 2026-12-22)]
 ---
+
+_Trued 22 Dec 2026: recorded the IngestIllustrationView file-names rule as trued 17 Dec (`5d4633e3a`) and re-checked today; the rest of the body is still the 21 Sep plan._
 
 # Welcome illustrations — the i18n second pass
 

@@ -1,15 +1,17 @@
 ---
 status: partial
-last-trued: 2026-10-15
-trued-against: HEAD@main on 2026-10-15 (64a2b36a)
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 # Design: Keycaps — showing a key to press, everywhere
 
 **Status:** **Decided** (19 Jul 2026) — the § Recommendation skin assignment is the committed design. **Partially implemented (20 Aug 2026): step 3 shipped**, Skin A only, in the welcome cells. Steps 1, 2, 4 and 5 pending (§ Implementation plan).
-**Date:** 19 Jul 2026 · **Last trued:** 20 Aug 2026
+**Date:** 19 Jul 2026 · **Last trued:** 22 Dec 2026 _(this line said 20 Aug 2026 while the front matter said 15 Oct)_
 
 ## Changelog
+
+- **22 Dec 2026** — trued against 0.50.1: the Last-trued line and front matter now agree. The same day's pass (`337f001ba`) wrote the glyph strings in ⌥⌘ order and dated step 5's drift.
 
 - _2026-10-15_ — **Truing pass (monospace): the mono stack and modifier-glyph coverage.** `--bn-font-mono` no longer names SF Mono: since 64a2b36a it is `ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace`, so a web cap draws the system SF Mono in WebKit, Menlo in Chrome on a Mac, Cascadia Mono or Consolas on Windows (`docs/design-monospace-roles.md` §6). Glyph coverage measured and corrected in § Font gotcha: the claim that SF Mono and SF Pro carry the full modifier set was wrong. The SPA help modal was retired on 10 Jul 2026 (3f49d170), so steps 1–2 and the cross-references to `help-overlay.css` and `ShortcutsSection.tsx` are marked superseded. The `.cap` weight (500) is recorded against the monospace weight rules as open.
 

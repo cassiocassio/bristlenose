@@ -165,6 +165,22 @@ final class ScreenshotSceneTests: XCTestCase {
         XCTAssertTrue(m("tags", nil, nil, "Tags (\u{2325}\u{2318}T)"))
         XCTAssertFalse(m("Tags", "Show Tags", nil, nil))
     }
+
+    func testWebStepsParseAndValidate() throws {
+        let ok = #"{"projectsIndex":"/tmp/p.json","project":"A","lens":"quotes","window":{"width":1440,"height":900},"appearance":"light","open":"web","webSteps":[{"click":".star-btn","nth":2},{"hover":"a.timecode","nth":1},{"type":"ex"},{"wait":300},{"scrollTop":true}]}"#
+        let scene = try ScreenshotScene.load(from: write(ok))
+        XCTAssertEqual(try scene.parseOpen(), .web)
+        XCTAssertEqual(scene.webSteps?.count, 5)
+        XCTAssertEqual(scene.webSteps?.first, ScreenshotScene.WebStep(click: ".star-btn", nth: 2))
+    }
+    func testWebStepsNeedOpenWebAndOneActionEach() {
+        let base = { (open: String, steps: String) in
+            #"{"projectsIndex":"/tmp/p.json","project":"A","lens":"quotes","window":{"width":1440,"height":900},"appearance":"light","open":"\#(open)","webSteps":\#(steps)}"# }
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(base("player", #"[{"wait":1}]"#))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(base("web", #"[{"click":"a","hover":"b"}]"#))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(base("web", "[{}]"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(base("web", #"[{"click":"a","nth":-1}]"#))))
+    }
     /// The finder reaches a real accessibility button and presses it, as the scene does.
     @MainActor
     func testFindControlPressesAnAccessibleButton() {

@@ -43,6 +43,20 @@ struct ScreenshotScene: Codable, Equatable {
     /// For `open: "player"`: the second to park the popout player on, paused. Nil pauses it
     /// wherever the timecode click started it.
     var playerTimecode: Double?
+    /// For `open: "web"`: steps run in the report page once it is up, in order, to reach a state of
+    /// the web content (stars, a picker, an edit, an expanded card) inside the real Mac window.
+    var webSteps: [WebStep]?
+
+    /// One step of `webSteps`; exactly one action key is set. `selector` + `nth` pick the element.
+    struct WebStep: Codable, Equatable {
+        var click: String?       // CSS selector: mouse down, up and click on the nth match
+        var hover: String?       // CSS selector: park the REAL pointer over the nth match (CSS :hover)
+        var type: String?        // text typed into the focused field or editable element
+        var wait: Double?        // milliseconds
+        var scrollTop: Bool?     // scroll the page to the top
+        var nth: Int?
+        var text: String?        // with click/hover: only elements whose whole text is this
+    }
 
     init(projectsIndex: String, project: String, lens: String, place: String? = nil,
          window: Size, appearance: Appearance, hideDebugChrome: Bool = true, open: String? = nil) {
@@ -65,6 +79,7 @@ struct ScreenshotScene: Codable, Equatable {
         llmStatuses = try c.decodeIfPresent([String: String].self, forKey: .llmStatuses)
         openSize = try c.decodeIfPresent(Size.self, forKey: .openSize)
         playerTimecode = try c.decodeIfPresent(Double.self, forKey: .playerTimecode)
+        webSteps = try c.decodeIfPresent([WebStep].self, forKey: .webSteps)
     }
 
     /// What `open` asks for, parsed. Nil means no in-app state.
@@ -76,6 +91,8 @@ struct ScreenshotScene: Codable, Equatable {
         /// Presses a toolbar control through its accessibility element, as VoiceOver would, so the
         /// shot shows the shipped behaviour. `expectsPopover` makes the scene wait for the popover.
         case toolbar(target: String, expectsPopover: Bool)
+        /// Runs `webSteps` in the report page.
+        case web
     }
 
     static let settingsPanes: Set<String> =
@@ -89,6 +106,8 @@ struct ScreenshotScene: Codable, Equatable {
             return .settings(pane: parts[1])
         case ("player", 1):
             return .player
+        case ("web", 1):
+            return .web
         case ("popover", _), ("toolbar", _):
             let target = open.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
                 .dropFirst().first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -132,6 +151,13 @@ struct ScreenshotScene: Codable, Equatable {
         }
         guard !project.isEmpty, !projectsIndex.isEmpty else { throw SceneError.invalid("project") }
         let state = try parseOpen()
+        if webSteps != nil, state != .web { throw SceneError.invalid("webSteps without open web") }
+        for step in webSteps ?? [] {
+            let actions = [step.click != nil, step.hover != nil, step.type != nil, step.wait != nil, step.scrollTop != nil]
+            guard actions.filter({ $0 }).count == 1, (step.nth ?? 0) >= 0, (step.wait ?? 0) >= 0 else {
+                throw SceneError.invalid("webSteps \(step)")
+            }
+        }
         if let t = playerTimecode {
             guard state == .player, t.isFinite, t >= 0 else {
                 throw SceneError.invalid("playerTimecode \(t)")
@@ -200,6 +226,15 @@ struct ScreenshotScene: Codable, Equatable {
                         "document.querySelector('a.timecode[data-participant]')?.click()",
                         arguments: [:], in: nil, contentWorld: .page)
                     await Self.parkPlayer(at: playerTimecode, hideControls: playerTimecode != nil)
+                    Self.settled = true
+                    completion?()
+                }
+            }
+            return
+        case .web:
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                Task { @MainActor in
+                    await Self.runWebSteps(webSteps ?? [], in: webView)
                     Self.settled = true
                     completion?()
                 }
@@ -329,12 +364,15 @@ struct ScreenshotScene: Codable, Equatable {
     /// The first pressable accessibility element under `window` that `controlMatches`. Walks the
     /// window's whole frame view, so the toolbar (outside the content view) is included.
     @MainActor
-    static func findControl(in window: NSWindow, target: String) -> NSObject? {
+    static func findControl(in window: NSWindow, target: String, seen: ((String) -> Void)? = nil) -> NSObject? {
         var visited = 0
         func visit(_ node: Any, depth: Int) -> NSObject? {
             guard depth < 40, visited < 50_000, let obj = node as? NSObject else { return nil }
             visited += 1
             if let acc = obj as? NSAccessibilityProtocol {
+                if let role = acc.accessibilityRole(), pressableRoles.contains(role) {
+                    seen?("\(role.rawValue)|\(acc.accessibilityLabel() ?? "")|\(acc.accessibilityTitle() ?? "")|\(acc.accessibilityHelp() ?? "")")
+                }
                 if let role = acc.accessibilityRole(), pressableRoles.contains(role),
                    controlMatches(target: target, label: acc.accessibilityLabel(),
                                   title: acc.accessibilityTitle(), help: acc.accessibilityHelp()) {
@@ -349,7 +387,134 @@ struct ScreenshotScene: Codable, Equatable {
             }
             return nil
         }
-        return visit(window.contentView?.superview ?? window.contentView as Any, depth: 0)
+        // The toolbar first: the sidebar's rows are thousands of elements and would use the budget.
+        let frame = window.contentView?.superview ?? window.contentView
+        var toolbars: [NSView] = []
+        func collect(_ v: NSView, _ d: Int) {
+            if String(describing: type(of: v)).contains("ToolbarView") { toolbars.append(v); return }
+            if d < 6 { for sub in v.subviews { collect(sub, d + 1) } }
+        }
+        if let frame { collect(frame, 0) }
+        for t in toolbars { if let hit = visit(t, depth: 0) { return hit } }
+        return visit(frame as Any, depth: 0)
+    }
+
+    /// A toolbar item (`NSToolbarItem`) whose label, tooltip or help names the target. SwiftUI keeps its
+    /// accessibility tree unbuilt until an assistive client asks, so toolbar buttons are found here.
+    @MainActor
+    static func findToolbarItemView(in window: NSWindow, target: String) -> NSView? {
+        for item in window.toolbar?.items ?? [] {
+            guard let view = item.view else { continue }
+            let tip = item.toolTip ?? view.toolTip
+            if controlMatches(target: target, label: item.label, title: item.paletteLabel, help: tip) { return view }
+        }
+        return nil
+    }
+
+    /// Delivers a real left click to the window at the centre of `view`, through `NSWindow.sendEvent`:
+    /// the same path a pointer takes, in-process, so it needs no accessibility permission.
+    @MainActor
+    static func click(_ view: NSView, in window: NSWindow) {
+        let centre = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let e = NSEvent.mouseEvent(with: type, location: centre, modifierFlags: [],
+                                          timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: window.windowNumber, context: nil,
+                                          eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) {
+                window.sendEvent(e)
+            }
+        }
+    }
+
+    /// What the steps did, for the ready files: one entry per step with its outcome.
+    @MainActor static var webReport: [String]?
+
+    /// Page script for one DOM step. Returns "ok" or why not; the page is never left half-driven.
+    static let webStepScript = """
+    let els = Array.from(document.querySelectorAll(selector));
+    if (text) els = els.filter(e => e.textContent.trim() === text);
+    const el = els[nth];
+    if (!el) return 'no-match:' + els.length;
+    if (kind === 'click') {
+        for (const t of ['mousedown', 'mouseup', 'click']) {
+            el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0 }));
+        }
+        if (el.focus) el.focus();
+        return 'ok';
+    }
+    // hover: report the element's centre in page points; the host moves the real pointer there.
+    el.scrollIntoView({ block: 'nearest' });
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+    """
+
+    static let webTypeScript = """
+    const el = document.activeElement;
+    if (!el) return 'no-focus';
+    if (el.isContentEditable) { document.execCommand('insertText', false, text); return 'ok'; }
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const set = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (!set) return 'not-a-field';
+    set.call(el, (el.value || '') + text);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return 'ok';
+    """
+
+    @MainActor
+    static func runWebSteps(_ steps: [WebStep], in webView: WKWebView?) async {
+        var log: [String] = []
+        defer { webReport = log; NSLog("screenshot scene: web steps \(log)") }
+        guard let webView else { log.append("no-webview"); return }
+        var lastWasHover = false
+        for step in steps {
+            let nth = step.nth ?? 0
+            lastWasHover = false
+            if let ms = step.wait { try? await Task.sleep(nanoseconds: UInt64(ms * 1_000_000)); log.append("wait"); continue }
+            if step.scrollTop == true {
+                _ = try? await webView.callAsyncJavaScript("window.scrollTo(0, 0)", arguments: [:], in: nil, contentWorld: .page)
+                log.append("scrollTop"); continue
+            }
+            if let text = step.type {
+                let r = try? await webView.callAsyncJavaScript(webTypeScript, arguments: ["text": text], in: nil, contentWorld: .page)
+                log.append("type:\(r as? String ?? "?")"); continue
+            }
+            if let sel = step.click {
+                let r = try? await webView.callAsyncJavaScript(webStepScript, arguments: ["selector": sel, "nth": nth, "kind": "click", "text": step.text ?? ""], in: nil, contentWorld: .page)
+                log.append("click \(sel)[\(nth)]:\(r as? String ?? "?")")
+                try? await Task.sleep(nanoseconds: 400_000_000); continue
+            }
+            if let sel = step.hover {
+                let r = try? await webView.callAsyncJavaScript(webStepScript, arguments: ["selector": sel, "nth": nth, "kind": "hover", "text": step.text ?? ""], in: nil, contentWorld: .page)
+                guard let xy = r as? [Double], xy.count == 2, let window = webView.window else {
+                    log.append("hover \(sel)[\(nth)]:\(String(describing: r))"); continue
+                }
+                movePointer(toPagePoint: CGPoint(x: xy[0], y: xy[1]), in: webView, window: window)
+                log.append("hover \(sel)[\(nth)]:ok")
+                lastWasHover = true
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+        }
+        if !lastWasHover, let window = webView.window { parkPointer(outside: window) }
+        try? await Task.sleep(nanoseconds: 600_000_000)
+    }
+
+    /// Puts the real pointer at a page point, and tells the window it moved, so CSS `:hover` applies.
+    @MainActor
+    static func movePointer(toPagePoint p: CGPoint, in view: NSView, window: NSWindow) {
+        // Page coordinates start below the toolbar inset the web view lets its content run under.
+        let top = view.safeAreaInsets.top
+        let inView = NSPoint(x: p.x, y: view.isFlipped ? p.y + top : view.bounds.height - (p.y + top))
+        let inWindow = view.convert(inView, to: nil)
+        let screenPoint = window.convertPoint(toScreen: inWindow)
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        CGWarpMouseCursorPosition(CGPoint(x: screenPoint.x, y: primaryHeight - screenPoint.y))
+        window.acceptsMouseMovedEvents = true
+        if let e = NSEvent.mouseEvent(with: .mouseMoved, location: inWindow, modifierFlags: [],
+                                      timestamp: ProcessInfo.processInfo.systemUptime,
+                                      windowNumber: window.windowNumber, context: nil,
+                                      eventNumber: 0, clickCount: 0, pressure: 0) {
+            window.sendEvent(e)
+        }
     }
 
     /// Visible popover windows (`_NSPopoverWindow`, SwiftUI's `.popover` included).
@@ -392,9 +557,53 @@ struct ScreenshotScene: Codable, Equatable {
             if let main, let hit = findControl(in: main, target: target) { control = hit; break }
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
-        report["found"] = control != nil
+        var itemView: NSView?
+        if control == nil, let main { itemView = findToolbarItemView(in: main, target: target) }
+        report["found"] = control != nil || itemView != nil
+        if control == nil, let main {
+            report["toolbarItems"] = (main.toolbar?.items ?? []).map {
+                "\($0.itemIdentifier.rawValue)|\($0.label)|\($0.toolTip ?? "")|\($0.view.map { String(describing: type(of: $0)) } ?? "-")" }
+        }
+        if control == nil, itemView == nil, let main {
+            var all: [String] = []
+            _ = findControl(in: main, target: "\u{0}", seen: { all.append($0) })
+            report["candidates"] = Array(NSOrderedSet(array: all).array.compactMap { $0 as? String }.prefix(40))
+            var tree: [String] = []
+            func dump(_ v: NSView, _ d: Int) {
+                guard d < 4, tree.count < 60 else { return }
+                let acc = v as NSAccessibilityProtocol
+                tree.append(String(repeating: " ", count: d) + String(String(describing: type(of: v)).prefix(60))
+                    + " [\(acc.accessibilityRole()?.rawValue ?? "-")|\(acc.accessibilityLabel() ?? "")] \(Int(v.frame.minX)),\(Int(v.frame.width))")
+                for sub in v.subviews { dump(sub, d + 1) }
+            }
+            if let f = main.contentView?.superview { for sub in f.subviews where !(sub === main.contentView) { dump(sub, 0) } }
+            func axDump(_ node: Any, _ d: Int, _ out: inout [String]) {
+                guard d < 10, out.count < 60, let o = node as? NSObject, let a = o as? NSAccessibilityProtocol else { return }
+                out.append(String(repeating: " ", count: d) + "\(type(of: o))|\(a.accessibilityRole()?.rawValue ?? "-")|\(a.accessibilityLabel() ?? "")|\(a.accessibilityHelp() ?? "")")
+                for c in a.accessibilityChildren() ?? [] { axDump(c, d + 1, &out) }
+            }
+            func platters(_ v: NSView) {
+                if String(describing: type(of: v)).contains("ToolbarPlatterView") {
+                    tree.append("PLATTER \(Int(v.frame.minX))")
+                    func hosts(_ x: NSView) {
+                        if String(describing: type(of: x)).contains("HostingView") {
+                            var o: [String] = []; axDump(x, 0, &o); tree += o.map { "   AX " + $0 }
+                        } else { for sub in x.subviews { hosts(sub) } }
+                    }
+                    hosts(v)
+                } else { for sub in v.subviews { platters(sub) } }
+            }
+            if let f = main.contentView?.superview { platters(f) }
+            report["viewTree"] = tree
+            report["windowChildren"] = (main.accessibilityChildren() ?? []).map { String(describing: type(of: $0)) }
+        }
         if let control {
             report["pressed"] = (control as? NSAccessibilityProtocol)?.accessibilityPerformPress() ?? false
+            report["how"] = "accessibility"
+        } else if let itemView, let main {
+            click(itemView, in: main)
+            report["pressed"] = true
+            report["how"] = "click"
         }
         toolbarReport = report
         NSLog("screenshot scene: toolbar \(report)")
@@ -519,8 +728,14 @@ struct ScreenshotScene: Codable, Equatable {
             NSApp.activate(ignoringOtherApps: true)
         }
         var payload: [String: Any] = ["windows": titles, "key": subject?.title ?? ""]
+        if let subject {
+            // Points, global display space, origin top-left of the primary screen: for `screencapture -R`.
+            let f = subject.frame, h = NSScreen.screens.first?.frame.height ?? 0
+            payload["subjectFrameGlobal"] = [f.minX, h - f.maxY, f.width, f.height]
+        }
         if let report = Self.playerReportNow() { payload["player"] = report }
         if let report = Self.toolbarReportNow() { payload["toolbar"] = report }
+        if let web = Self.webReport { payload["web"] = web }
         // Written after a beat so the key change has drawn before a script reads the file.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             if let data = try? JSONSerialization.data(withJSONObject: payload) {
@@ -543,6 +758,7 @@ struct ScreenshotScene: Codable, Equatable {
         ]
         if let report = Self.playerReportNow() { payload["player"] = report }
         if let report = Self.toolbarReportNow() { payload["toolbar"] = report }
+        if let web = Self.webReport { payload["web"] = web }
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
             try? data.write(to: url, options: .atomic)
         }

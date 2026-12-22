@@ -393,8 +393,13 @@ def is_current(path: Path, video: Path, engine: ScreenTextEngine) -> bool:
 
 
 def write_index(path: Path, record: dict[str, Any]) -> None:
-    """Written whole and renamed into place: a reader on another thread never sees half of one."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Written whole and renamed into place: a reader on another thread never sees half of one.
+
+    Never recreates a study that left the disk under the server: ``StudyFolderGoneError``
+    (``utils.fs.make_study_dirs``)."""
+    from bristlenose.utils.fs import make_study_dirs
+
+    make_study_dirs(path.parent)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(record, ensure_ascii=True), encoding="utf-8")
     os.replace(tmp, path)

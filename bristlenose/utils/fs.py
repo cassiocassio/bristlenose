@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import sys
@@ -55,6 +56,39 @@ def display_path(path: PurePath) -> str:
         return "~/" + path.relative_to(Path.home()).as_posix()
     except ValueError:
         return str(path)
+
+
+class StudyFolderGoneError(FileNotFoundError):
+    """A study's ``.bristlenose`` folder is not where a writer expected it: the study was
+    moved off the disk, its drive ejected, or its output folder set aside by a run."""
+
+
+def make_study_dirs(folder: Path) -> None:
+    """Create ``folder``, and its missing parents, only below a ``.bristlenose`` that exists.
+
+    A server keeps its study's path, not the folder: when the study moves to another volume
+    or its drive is ejected, ``mkdir(parents=True)`` recreates the old path, and the reattach
+    then built an empty study there, which the Mac app followed (22 Dec 2026). So a writer
+    under a study's output folder creates folders only inside the ``.bristlenose`` folder
+    already on disk (which the study folder and its output folder hold), one level at a time:
+    if the anchor goes mid-walk, the next ``mkdir`` fails rather than recreating it. Outside
+    any ``.bristlenose`` folder, ``folder`` must already exist; nothing is created.
+
+    Raises ``StudyFolderGoneError`` when the anchor is not there.
+    """
+    anchor = next((p for p in (folder, *folder.parents) if p.name == ".bristlenose"), folder)
+    if not anchor.is_dir():
+        raise StudyFolderGoneError(errno.ENOENT, "the study's folder is not on disk", str(anchor))
+    current = anchor
+    for part in folder.relative_to(anchor).parts:
+        current = current / part
+        try:
+            current.mkdir()
+        except FileExistsError:
+            if not current.is_dir():
+                raise
+        except FileNotFoundError as exc:
+            raise StudyFolderGoneError(errno.ENOENT, "the study's folder went", str(anchor)) from exc
 
 
 def open_private(path: Path, flags: int) -> int:

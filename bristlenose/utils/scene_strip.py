@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from bristlenose.utils.bundled_binary import binary_command
-from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised
+from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised, make_study_dirs
 from bristlenose.utils.scene_colour import (
     FRAME_H,
     FRAME_W,
@@ -250,7 +250,7 @@ def extract_scene_strips(videos: dict[str, Path], out_dir: Path) -> dict[str, Pa
             continue
         record = strip_record(means, t0=t0)
         try:
-            out_dir.mkdir(parents=True, exist_ok=True)
+            make_study_dirs(out_dir)  # never recreates a study that left the disk
             tmp = path.with_suffix(".json.tmp")
             tmp.write_text(json.dumps({**record, "key": key}, ensure_ascii=True), encoding="utf-8")
             os.replace(tmp, path)

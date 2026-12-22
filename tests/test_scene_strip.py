@@ -103,11 +103,17 @@ def video(tmp_path: Path) -> Path:
     return v
 
 
+def _strips(tmp_path: Path) -> Path:
+    """Where serve keeps them: under a study's ``.bristlenose`` folder, which is on disk."""
+    (tmp_path / ".bristlenose").mkdir(exist_ok=True)
+    return tmp_path / ".bristlenose" / "intermediate" / "scene-strips"
+
+
 class TestExtract:
     def test_writes_a_record_then_serves_it_from_cache(self, tmp_path, video, monkeypatch):
         calls = []
         monkeypatch.setattr(ss, "sample_dense", lambda v, fps=4: calls.append(v) or (2.0, [BLUE] * 40 + [ORANGE] * 40))
-        out = tmp_path / "strips"
+        out = _strips(tmp_path)
         first = ss.extract_scene_strips({"s1": video}, out)
         assert first == {"s1": out / "s1.json"}
         rec = json.loads((out / "s1.json").read_text(encoding="utf-8"))
@@ -119,7 +125,7 @@ class TestExtract:
     def test_a_recording_of_a_new_size_is_resampled(self, tmp_path, video, monkeypatch):
         calls = []
         monkeypatch.setattr(ss, "sample_dense", lambda v, fps=4: calls.append(v) or (0.0, [GREY] * 40))
-        out = tmp_path / "strips"
+        out = _strips(tmp_path)
         ss.extract_scene_strips({"s1": video}, out)
         st = video.stat()
         video.write_bytes(b"a different recording, longer")
@@ -130,7 +136,7 @@ class TestExtract:
     def test_a_recording_with_a_new_mtime_is_resampled(self, tmp_path, video, monkeypatch):
         calls = []
         monkeypatch.setattr(ss, "sample_dense", lambda v, fps=4: calls.append(v) or (0.0, [GREY] * 40))
-        out = tmp_path / "strips"
+        out = _strips(tmp_path)
         ss.extract_scene_strips({"s1": video}, out)
         os.utime(video, (0, 0))  # same bytes: only the mtime says it changed
         ss.extract_scene_strips({"s1": video}, out)
@@ -138,8 +144,8 @@ class TestExtract:
 
     def test_an_unreadable_cache_is_recomputed(self, tmp_path, video, monkeypatch):
         monkeypatch.setattr(ss, "sample_dense", lambda v, fps=4: (0.0, [GREY] * 40))
-        out = tmp_path / "strips"
-        out.mkdir()
+        out = _strips(tmp_path)
+        out.mkdir(parents=True)
         (out / "s1.json").write_text("{not json", encoding="utf-8")
         ss.extract_scene_strips({"s1": video}, out)
         assert json.loads((out / "s1.json").read_text(encoding="utf-8"))["n"] == 40
@@ -155,13 +161,22 @@ class TestExtract:
             return 0.0, [GREY] * 40
 
         monkeypatch.setattr(ss, "sample_dense", sample)
-        out = tmp_path / "strips"
+        out = _strips(tmp_path)
         assert ss.extract_scene_strips({"s1": v1, "s2": v2}, out) == {"s2": out / "s2.json"}
         assert not (out / "s1.json").exists()
 
+    def test_a_study_that_left_the_disk_is_not_rebuilt(self, tmp_path, video, monkeypatch):
+        """Sampled, and then the study went (moved to another volume, its drive ejected): the
+        strip is not written, and nothing recreates the study's folder (22 Dec 2026)."""
+        monkeypatch.setattr(ss, "sample_dense", lambda v, fps=4: (0.0, [GREY] * 40))
+        study = tmp_path / "study"
+        out = study / "bristlenose-output" / ".bristlenose" / "intermediate" / "scene-strips"
+        assert ss.extract_scene_strips({"s1": video}, out) == {}
+        assert not study.exists()
+
     def test_a_missing_recording_is_skipped(self, tmp_path, monkeypatch):
         monkeypatch.setattr(ss, "sample_dense", lambda v, fps=4: pytest.fail("should not sample"))
-        assert ss.extract_scene_strips({"s1": tmp_path / "gone.mp4"}, tmp_path / "strips") == {}
+        assert ss.extract_scene_strips({"s1": tmp_path / "gone.mp4"}, _strips(tmp_path)) == {}
 
 
 @pytest.mark.usefixtures("ffmpeg")

@@ -44,7 +44,7 @@ from bristlenose.screen_text.index import (
 )
 from bristlenose.server.models import Session as SessionModel
 from bristlenose.server.scene_strips import video_sessions
-from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised
+from bristlenose.utils.fs import CloudFetchTimeoutError, StudyFolderGoneError, ensure_materialised
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +224,13 @@ class ScreenTextJob:
                     self.failed.pop(session_id, None)
                     self._failed_keys.pop(session_id, None)
                     self._measured(durations.get(session_id, 0.0), self._clock() - started)
+            except StudyFolderGoneError:
+                # The study left the disk under the server (moved to another volume, its
+                # drive ejected): nothing here failed to read, and writing on would rebuild
+                # the old path as an empty study (22 Dec 2026). The next start reads it. Not
+                # "ran to the end": nothing that follows a finished pass is for a study not there.
+                logger.warning("Screen text stopped: the study's folder is no longer on disk")
+                return False
             except CloudFetchTimeoutError:
                 self.failed[session_id] = "cloud_downloading"
                 logger.warning("No screen text for %s: cloud download timed out", session_id)

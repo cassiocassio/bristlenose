@@ -1798,9 +1798,15 @@ def _install_event_watcher(
             now = _attached_files(project_dir, engine)
             if now == attached["files"]:
                 return
-            if engine is None or db_file is None or not db_file.parent.is_dir():
+            if (engine is None or db_file is None or not db_file.parent.is_dir()
+                    or (now[1] is None and now[2] is None)):
                 # Mid-stash: nothing on disk to attach to yet. The next change
-                # (the run creating its tree) comes back here.
+                # (the run creating its tree) comes back here. A folder with
+                # neither a database nor an events log is not a study either: a
+                # run's tree starts with its log, and a restored one has both. A
+                # writer that recreated the folder after the study left the disk
+                # made one, and creating a database in it built an empty study
+                # at the old path, which the Mac app then followed (22 Dec 2026).
                 attached["files"] = now
                 return
             logger.warning(

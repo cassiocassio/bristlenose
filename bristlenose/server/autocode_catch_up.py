@@ -53,6 +53,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from bristlenose.utils.fs import make_study_dirs
+
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session as SASession
 
@@ -259,7 +261,7 @@ def _note_waiting_for_key(app: Any) -> None:
     if marker is None:
         return
     try:
-        marker.parent.mkdir(parents=True, exist_ok=True)
+        make_study_dirs(marker.parent)  # never recreates a study that left the disk
         marker.write_text(time.strftime("%Y-%m-%dT%H:%M:%S%z") + "\n", encoding="utf-8")
     except OSError:
         logger.warning("Could not note that the AutoCode catch-up is waiting for a key",

@@ -55,6 +55,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from bristlenose.server.refusal import RefusalError
+from bristlenose.utils.fs import make_study_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ def _write_marker(app: Any, *, completed: bool) -> None:
     if completed:
         entry["completed"] = now
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        make_study_dirs(path.parent)  # never recreates a study that left the disk
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps({FRAMEWORK_ID: entry}), encoding="utf-8")
         os.replace(tmp, path)

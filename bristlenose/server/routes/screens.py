@@ -69,7 +69,7 @@ from bristlenose.server.models import (
 from bristlenose.server.scene_strips import video_sessions
 from bristlenose.server.screen_text_job import session_durations
 from bristlenose.utils.bundled_binary import binary_command
-from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised
+from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised, make_study_dirs
 
 logger = logging.getLogger(__name__)
 
@@ -435,7 +435,7 @@ def render_still(out_dir: Path, session_id: str, video: Path, t: float,
     if not jpg:
         raise StillError("No still")
     try:
-        cache.parent.mkdir(parents=True, exist_ok=True)
+        make_study_dirs(cache.parent)  # never recreates a study that left the disk
         tmp = cache.with_name(f"{cache.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         tmp.write_bytes(jpg)
         tmp.replace(cache)

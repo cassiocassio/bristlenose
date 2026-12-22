@@ -1,7 +1,7 @@
 ---
 status: mixed
-last-trued: 2026-08-14
-trued-against: the shipped skill after two live releases and the publish-hold rebuild; D2/D3/D4/D5 carry superseded banners, core sections verbatim-current
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 # `/bn-release` — orchestrating the release channels
@@ -29,7 +29,8 @@ changelog and the docs are actually ready._
 | `.claude/skills/bn-release/SKILL.md` | ✅ **run twice live**: 0.25.2 (9 Aug — tag-run CI failed *after* the Mac channels published; superseded by 0.25.3) and 0.25.3 (10 Aug — clean) |
 | Acceptance criteria | ✅ `docs/testing/bn-release-acceptance.md` |
 | The eight-lens audit those runs triggered | ✅ `docs/design-release-system-audit.md` — every mechanical finding closed 14 Aug |
-| Tier 2 (App Store promotion, listing copy, phased release) | ⬜ not started |
+| Tier 2 (App Store promotion, listing copy, phased release) | ⬜ not started _(14 Aug)_. **As of 22 Dec 2026: partly built.** Listing copy has tooling: `scripts/check-store-listing.py` (`3a5d0d0e3`, 16 Nov, a pre-paste check of the listing text) and `scripts/asc-listing.py` (`ab97d22fa`, 1 Dec, "store listing as files: pull, check per locale, diff, never write"). The Mac App Store submission went in on 29 Nov and was resubmitted on 1 Dec (`docs/release-log.md` 0.49.0). Promotion and phased release are not part of this skill; not checked here |
+| _Added 22 Dec 2026:_ `scripts/release.sh run` — the driver | ✅ shipped (23 Aug 2026, `bff2e0262`); the releases since are run through it (`docs/release-log.md`). Its design is [`docs/design-release-machine.md`](design-release-machine.md) |
 
 The 0.25.2 incident rewrote the ordering this doc originally derived. _Its
 mechanism is superseded: the `pypi` environment's required-reviewer hold was
@@ -44,6 +45,7 @@ written in.
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: status table gains `release.sh run` as the driver and `docs/design-release-machine.md`; Tier 2 row records the store-listing tooling and the Mac App Store submission.
 - _2026-08-14_ — trued up: status table (two live runs); D2 banner re-scoped
   (website-last stays current) and D3/D4/D5 given their own; §Preflight list
   synced to the shipped script; §Snap corrected (build-on-push restored 8 Aug;

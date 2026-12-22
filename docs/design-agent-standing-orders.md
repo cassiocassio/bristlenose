@@ -1,8 +1,22 @@
+---
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
+---
+
+_Trued 22 Dec 2026: deferred banner added; the "nothing built" and "timing is undecided" lines corrected for the `ask-spike` branch and the 16 Dec deferral._
+
 # Standing orders for the in-app research agent
 
-**Status:** Draft, 3 Dec 2026, for owner review; revised 3 Dec 2026 after review (the bake-off's measurements folded in, code facts corrected, what the spike doesn't need parked behind markers). Nothing built.
+> **Deferred 16 Dec 2026 (owner).** Ask, the in-app research agent these orders
+> are for, is a medium-term feature and is not on `main`. A cut form of §3 exists
+> on the `ask-spike` branch as `bristlenose/llm/prompts/agent.md` (Claude on the
+> researcher's key and Apple's cloud model), with `agent-lean.md` for Apple's
+> on-device model (last changed in `0ff38f89b` "Add Ask-only session report
+> coverage read", 7 Dec). This draft stays the source those prompts were cut from.
 
-**What this is.** A first draft of the standing instructions (the system prompt) for the Mac app's possible research agent: a right-hand panel that drives the app (find, filter, count, hide and star, with preview and undo). Timing is undecided: it is one of three possible big features, with no order or bundling decided. It also holds the research behind the draft: where each of the 34 tags in the Bristlenose UXR codebook comes from, with checkable sources, and a dictionary of the app's own nouns and verbs saying which ones the agent speaks and acts on, and when.
+**Status:** Draft, 3 Dec 2026, for owner review; revised 3 Dec 2026 after review (the bake-off's measurements folded in, code facts corrected, what the spike doesn't need parked behind markers). Nothing built on `main`; as of 22 Dec 2026 a cut form of §3 is built on the `ask-spike` branch (banner above).
+
+**What this is.** A first draft of the standing instructions (the system prompt) for the Mac app's possible research agent: a right-hand panel that drives the app (find, filter, count, hide and star, with preview and undo). Timing is undecided: it is one of three possible big features, with no order or bundling decided. _As of 22 Dec 2026: deferred on 16 Dec 2026 as a medium-term feature (banner above)._ It also holds the research behind the draft: where each of the 34 tags in the Bristlenose UXR codebook comes from, with checkable sources, and a dictionary of the app's own nouns and verbs saying which ones the agent speaks and acts on, and when.
 
 **Why it exists.** The owner's brief (3 Dec 2026): the agent "needs to understand the academics behind all of the tags in the Bristlenose UXR codebook and would be expected to surface that researcher POV and language in responses". `bristlenose/server/codebook/uxr.yaml` carries no citations (`author: ""`; it calls itself "the practical vocabulary used by working UX researchers"), so the lineage had to be researched before any instruction could lean on it.
 

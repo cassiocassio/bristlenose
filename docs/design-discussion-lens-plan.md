@@ -1,8 +1,10 @@
 ---
 status: shipped-beta
-last-trued: 2026-10-04
-trued-against: HEAD@main on 2026-10-04
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
+
+_Trued 22 Dec 2026: the CHANGELOG entry is no longer owed; it shipped in 0.33.0 (4 Oct 2026)._
 
 # Discussion lens — implementation plan
 
@@ -29,7 +31,8 @@ trued-against: HEAD@main on 2026-10-04
 > scoring on the real gold-labelled sessions (the stage shipped on by default
 > before it — §7.1); overrides and their tables; cohort baselines for the cost
 > forecast; a guide-language steer (§1.3); a fail-closed anonymiser gate (§7.3);
-> the CHANGELOG entry. §7 has the detail.
+> the CHANGELOG entry (_done: it shipped in 0.33.0, 4 Oct 2026, as "**The Discussion
+> lens.**" under New, `CHANGELOG.md:902`_). §7 has the detail.
 
 *How the Discussion lens becomes a first-class part of the Bristlenose
 architecture rather than a spike. Companion to
@@ -831,7 +834,8 @@ until Phase 5.
    **Status 3 Oct 2026: i18n, NavBar, export embed and flags done; the public
    mockup and the CHANGELOG entry are left to the release.** *4 Oct:* public
    mockups done (`discussion-lens-layout.html`, `discussion-guide-tabs.html`,
-   synthetic data); the CHANGELOG entry is still owed.
+   synthetic data); the CHANGELOG entry is still owed. _As of 22 Dec 2026:
+   it shipped in 0.33.0 (4 Oct 2026), `CHANGELOG.md:902`._
 
 ## 8. Reuse, not reinvention
 

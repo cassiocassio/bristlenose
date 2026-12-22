@@ -1,3 +1,10 @@
+---
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
+---
+
+_Trued 22 Dec 2026: `notebook-lens` and `ask-spike` are on origin and deferred (16 Dec); the migration 030/031 collision with main is recorded; a `home-serve` entry is added._
+
 # Active Feature Branches
 
 **Sidebar close-out updated:** 30 Oct 2026. The merged sidebar Finder-drop
@@ -6,7 +13,7 @@ see its Completed Branches entry and docs/sidebar-finder-drop-closeout.md.
 
 This document tracks active feature branches to help multiple Claude sessions coordinate without conflicts.
 
-**Updated:** 4 Sep 2026, third pass (PR #85 closed; `security-txt`, two orphaned remotes and **seven leaked checkpoint tags** deleted from origin; the pre-push guard landed — `scripts/git-hooks/pre-push`, every ref, native. See the third-pass paragraph under § *4 Sep 2026*.) Prior: 4 Sep 2026, second pass (**the content triage** — 17 local branches → 11, and the first **remote** deletions: 9 gone. Landed the anonymisation-export-boundary correction off `quirky-ellis` as `62944027` after re-verifying every `file:line` — 8 of 10 had rotted in 13 days. Deleted four superseded locals and nine absorbed remotes; removed both stale agent worktrees. Full record + what deliberately stays: § *4 Sep 2026 — the content triage the sweep deferred*.) Prior: 4 Sep 2026 (closed `drag-push` — the last feature worktree. Its branch tip was already merged into `main` (0 unique commits), but the worktree carried **six months of uncommitted rail-drag animation work** that existed nowhere else; committed at `7105fb47` and tagged `archive/drag-push` before removal, so the branch and its 1.6 GB worktree are gone and nothing was lost. **No feature worktree now exists.**) Prior: 22 Aug 2026 (no branch opened or closed — the worktree table was **measured** against `git worktree list` and the disk, and four of its five rows were wrong; see the note under the table. Also documents the `.claude/worktrees/` agent-session worktrees, which this file has never tracked.) Prior: 14 Jul 2026 (closed `testflight-prep` — merged to main `ed5ef885`; the TF-prep sandbox/HR/arm64/MAS-signing work that DELIVERED Bristlenose 0.20.0 (2068) to TestFlight internal testing on 14 Jul. Worktree detached + tagged orange on disk with a stale marker; local branch deleted; remote never pushed. Also carried the inert build-script report tooling.) Prior: 9 Jul 2026 (closed three worktrees: `slavic` — merged to main 3 Jul `37e6f559`, machine-seeded/native-review-pending is a content gate not a branch one; `curation-persistence` — merged 7 Jul `c4152e13`, post-merge work continued on main; `native-experiment` — spike discarded, "possible but expensive", postmortem + mockup rescued to main `03a260d3`, history at tag `archive/native-experiment`. All worktrees detached + kept on disk with stale markers, local branches deleted, none were on remote.) Prior: 6 Jul 2026 (opened `native-experiment` — spike worktree for an experimental, lens-by-lens conversion of the UI to native macOS, inspired by Gruber's 2018 *Electron and the Decline of Native Apps*; a learning exercise, not a committed migration.) Prior: 6 Jul 2026 (opened `curation-persistence` — feature worktree for the incremental-analysis persistence layer: freeze marked quotes, membership-based section identity, best-effort themes. Plan: `docs/design-curation-persistence-plan.md`.) Prior: 3 Jul 2026 (closed `spike` branch — merged to main; worktree detached + tagged orange on disk, local branch deleted. Translucent titlebar/toolbar proof-of-concept for macOS 26 Tahoe.) Prior: 3 Jul 2026 (closed `fi` branch — merged to main `3e193fa8` + registration re-added `92033192`; worktree detached + kept on disk, local branch deleted. Machine-seeded Finnish locale, native review pending.) Prior: 3 Jul 2026 (closed `nl` branch — merged to main `88961b7a`; worktree detached + tagged orange on disk, local branch deleted. Review-pending; machine-seeded Dutch locale.) Prior: 3 Jul 2026 (opened `nl` + `fi` locale branches — Dutch (high/high pick) + Finnish (completes the Nordics), each with a native reviewer lined up; both share the 9 enrolment sites with `slavic`, so merge sequentially.) Prior: 2 Jul 2026 (closed `gemini-provider` — dead-model fix landed on main independently as `c73259b8`; branch was 17 days stale so a real merge would have regressed the `f159feca` retired-Claude-model bumps + `.outOfCredit` provider status. Nothing to salvage.) Prior: 30 Jun 2026 (`zh-hant-pair` merged to main + closed; worktree detached + tagged orange on disk, local branch deleted.)
+**Updated:** 22 Dec 2026 (`notebook-lens` and `ask-spike` are on origin, not local only, and both were deferred by the owner on 16 Dec 2026 as medium-term work, not merged; `notebook-lens`'s migrations 030 and 031 now collide with main's; `home-serve` added). Prior: 4 Sep 2026, third pass (PR #85 closed; `security-txt`, two orphaned remotes and **seven leaked checkpoint tags** deleted from origin; the pre-push guard landed — `scripts/git-hooks/pre-push`, every ref, native. See the third-pass paragraph under § *4 Sep 2026*.) Prior: 4 Sep 2026, second pass (**the content triage** — 17 local branches → 11, and the first **remote** deletions: 9 gone. Landed the anonymisation-export-boundary correction off `quirky-ellis` as `62944027` after re-verifying every `file:line` — 8 of 10 had rotted in 13 days. Deleted four superseded locals and nine absorbed remotes; removed both stale agent worktrees. Full record + what deliberately stays: § *4 Sep 2026 — the content triage the sweep deferred*.) Prior: 4 Sep 2026 (closed `drag-push` — the last feature worktree. Its branch tip was already merged into `main` (0 unique commits), but the worktree carried **six months of uncommitted rail-drag animation work** that existed nowhere else; committed at `7105fb47` and tagged `archive/drag-push` before removal, so the branch and its 1.6 GB worktree are gone and nothing was lost. **No feature worktree now exists.**) Prior: 22 Aug 2026 (no branch opened or closed — the worktree table was **measured** against `git worktree list` and the disk, and four of its five rows were wrong; see the note under the table. Also documents the `.claude/worktrees/` agent-session worktrees, which this file has never tracked.) Prior: 14 Jul 2026 (closed `testflight-prep` — merged to main `ed5ef885`; the TF-prep sandbox/HR/arm64/MAS-signing work that DELIVERED Bristlenose 0.20.0 (2068) to TestFlight internal testing on 14 Jul. Worktree detached + tagged orange on disk with a stale marker; local branch deleted; remote never pushed. Also carried the inert build-script report tooling.) Prior: 9 Jul 2026 (closed three worktrees: `slavic` — merged to main 3 Jul `37e6f559`, machine-seeded/native-review-pending is a content gate not a branch one; `curation-persistence` — merged 7 Jul `c4152e13`, post-merge work continued on main; `native-experiment` — spike discarded, "possible but expensive", postmortem + mockup rescued to main `03a260d3`, history at tag `archive/native-experiment`. All worktrees detached + kept on disk with stale markers, local branches deleted, none were on remote.) Prior: 6 Jul 2026 (opened `native-experiment` — spike worktree for an experimental, lens-by-lens conversion of the UI to native macOS, inspired by Gruber's 2018 *Electron and the Decline of Native Apps*; a learning exercise, not a committed migration.) Prior: 6 Jul 2026 (opened `curation-persistence` — feature worktree for the incremental-analysis persistence layer: freeze marked quotes, membership-based section identity, best-effort themes. Plan: `docs/design-curation-persistence-plan.md`.) Prior: 3 Jul 2026 (closed `spike` branch — merged to main; worktree detached + tagged orange on disk, local branch deleted. Translucent titlebar/toolbar proof-of-concept for macOS 26 Tahoe.) Prior: 3 Jul 2026 (closed `fi` branch — merged to main `3e193fa8` + registration re-added `92033192`; worktree detached + kept on disk, local branch deleted. Machine-seeded Finnish locale, native review pending.) Prior: 3 Jul 2026 (closed `nl` branch — merged to main `88961b7a`; worktree detached + tagged orange on disk, local branch deleted. Review-pending; machine-seeded Dutch locale.) Prior: 3 Jul 2026 (opened `nl` + `fi` locale branches — Dutch (high/high pick) + Finnish (completes the Nordics), each with a native reviewer lined up; both share the 9 enrolment sites with `slavic`, so merge sequentially.) Prior: 2 Jul 2026 (closed `gemini-provider` — dead-model fix landed on main independently as `c73259b8`; branch was 17 days stale so a real merge would have regressed the `f159feca` retired-Claude-model bumps + `.outOfCredit` provider status. Nothing to salvage.) Prior: 30 Jun 2026 (`zh-hant-pair` merged to main + closed; worktree detached + tagged orange on disk, local branch deleted.)
 
 ---
 
@@ -127,8 +134,9 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 | `tower-of-hanoi` | `bristlenose_branch tower-of-hanoi/` | local only |
 | `spike` | `bristlenose_branch spike/` | local only |
 | `ba-whisper-build` _(closed)_ | _removed by 17 Dec 2026_ | local only — merged into main (`61e96dc29`, 18 Nov 2026); branch ref kept |
-| `ask-spike` | `bristlenose_branch ask-spike/` | local only |
-| `notebook-lens` | `bristlenose_branch notebook-lens/` | local only |
+| `ask-spike` _(deferred 16 Dec 2026)_ | `bristlenose_branch ask-spike/` | `origin/ask-spike` (local 3 commits ahead, 22 Dec 2026) |
+| `notebook-lens` _(deferred 16 Dec 2026)_ | `bristlenose_branch notebook-lens/` | `origin/notebook-lens` (local 11 commits ahead, 22 Dec 2026) |
+| `home-serve` | `/Users/cassio/Code/bn-home-serve` | `origin/home-serve` (local 9 commits ahead, 22 Dec 2026) |
 | `claude/debug-menu-instrumentation-4r9npy` _(merged)_ | _(worktree removed)_ | `origin/...` — merged to main 28 Jun 2026 (`252c1ce3`) |
 | `claude/figjam-miro-market-share-px52tg` _(merged)_ | `bristlenose_branch_figjam-miro-market-share/` _(detached, on disk)_ | local deleted — merged to main 28 Jun 2026 (66bc28c4) |
 | `claude/spa-sidebar-layout-9mlndt` _(merged)_ | `bristlenose_branch spa-sidebar-layout/` _(detached, on disk)_ | local only — merged to main 28 Jun 2026 (97c4fb42) |
@@ -165,10 +173,10 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 ### `notebook-lens`
 
 **Kind:** feature — the Notebook lens, built behind a flag on both the web app and the Mac app
-**Status:** Just started
+**Status:** Just started _(3 Dec)_. **As of 22 Dec 2026: deferred.** The owner deferred the Notebook on 16 Dec 2026 as a medium-term feature; not merged. Tip `0520d91b4` (18 Dec)
 **Started:** 3 Dec 2026
 **Worktree:** `/Users/cassio/Code/bristlenose_branch notebook-lens/`
-**Remote:** local only (push when ready)
+**Remote:** local only (push when ready) _(3 Dec)_. **As of 22 Dec 2026:** pushed, `origin/notebook-lens`; the local branch is 11 commits ahead of it
 
 **What it does:** Builds `docs/design-notebook.md`, starting with its P0 probes: one editable page per project, a ProseMirror-family editor whose evidence blocks (quote and signal cards) are drawn by the shipped components; evidence held in server-minted rows; the pin when a quote is added; the consent purge; the name check; exports and the copy-and-paste hand-off; video in place; Slack last (`docs/design-notebook-slack.md`). Playable spec: `docs/mockups/notebook-lens.html`. The handoff brief is the worktree's `HANDOFF.md`. Owner rulings since the plan: the notebook does not survive Re-analyse; resolve_refs returns no text for hidden evidence to any caller.
 
@@ -182,16 +190,17 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 - `ask-spike` touches none of grounding, the importer, migrations or the reference fixture (confirmed by that session, 3 Dec 2026). It does hook `BridgeHandler.swift`, `MenuCommands.swift`, `ContentView.swift` and `QuotesContext.tsx`, but it never merges.
 - Main's in-flight toolbar and welcome-window work (`MenuCommands.swift`, `QuotesToolbarControls.swift`, `WelcomeWindow.swift`), uncommitted when this branch forked.
 - Migration 030: main stops at 029. If main takes 030 first, renumber here.
+  **As of 22 Dec 2026 this is a live collision.** Main has `030_session_removed_by_run.py` and `031_study_format_record.py` (both shipped in 0.50.0), the first with `down_revision = "029"`. This branch has `030_notebook.py` and `031_notebook_block_card.py`, also off `029`, so a merge would give two heads and two files per number. New migrations take random ids from `scripts/new-migration.py`; rebase this branch's two onto main's head with new ids before any merge.
 
 ---
 
 ### `ask-spike`
 
-**Kind:** spike — the in-app research agent ("Ask"), run as an experiment while the App Store build waits for review; never merged to `main`, never pushed
-**Status:** Just started
+**Kind:** spike — the in-app research agent ("Ask"), run as an experiment while the App Store build waits for review; never merged to `main`, never pushed _(as of 22 Dec 2026: pushed to origin, still not merged)_
+**Status:** Just started _(3 Dec)_. **As of 22 Dec 2026: deferred.** The owner deferred Ask on 16 Dec 2026 as a medium-term feature; not merged. Tip `9e33b8360` (16 Dec). The cut standing orders are on this branch as `bristlenose/llm/prompts/agent.md` and `agent-lean.md`
 **Started:** 3 Dec 2026
 **Worktree:** `/Users/cassio/Code/bristlenose_branch ask-spike/`
-**Remote:** local only
+**Remote:** local only _(3 Dec)_. **As of 22 Dec 2026:** pushed, `origin/ask-spike`; the local branch is 3 commits ahead of it
 
 **What it does:** Builds the 12 spike prompts end to end on two routes (Apple Intelligence through Foundation Models, and Claude on the researcher's key through the sidecar), with one tool loop in Swift, references that jump the report, one hide through a preview card, and a harness that checks the report's state. The brief is `docs/design-agent-spike-brief.md`; the toolbar entry is planned in `docs/design-agent-toolbar-entry.md` and needs the owner's go before any toolbar code. The owner waived the UX gate for this branch only (3 Dec 2026).
 
@@ -202,6 +211,20 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 
 **Potential conflicts with other branches:**
 - Main's toolbar work: another session's uncommitted Search-dimming change (`QuotesToolbarControls.swift`, `WelcomeWindow.swift`, `MenuCommands.swift`) was not on `main` when this branch forked.
+
+---
+
+### `home-serve`
+
+**Kind:** tooling — the maintainer's home page: a loopback-only server and the login agents that run it, with tabs for the backlog (Bugs, Wave, Triage), visitors, CI runs and release state
+**Status:** Active. 34 commits not on `main` (`git rev-list --count main..home-serve`, 22 Dec 2026); first 30 Nov 2026, tip `87a7fe249` "triage tab: agree to the rest of a batch in one press, undone by a second" (18 Dec)
+**Started:** 30 Nov 2026
+**Worktree:** `/Users/cassio/Code/bn-home-serve`
+**Remote:** `origin/home-serve`; the local branch is 9 commits ahead of it (22 Dec 2026)
+
+**Files this branch touches:** `scripts/` (17 files) and `tests/` (25 files) only, per `git diff --stat main...home-serve`. Nothing in `bristlenose/`, `frontend/` or `desktop/`.
+
+**Potential conflicts with other branches:** `scripts/sync_100days.py`, `scripts/sync-100days-mark-done.py` and their tests are changed here (one-way doc-to-board sync, row ids); a change to the board sync on `main` would conflict.
 
 ---
 

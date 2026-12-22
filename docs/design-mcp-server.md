@@ -1,7 +1,7 @@
 ---
 status: mixed
-last-trued: 2026-10-25
-trued-against: main working tree on 2026-10-25 — CLI name-sharing message and grounding gate only; not released
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 split-candidate: true
 ---
 
@@ -25,15 +25,21 @@ _The §9a spike is built and accepted (30 Jul 2026) — see §9a-results. Phase 
 > amended on 14 Oct 2026 for progressive lenses (see changelog). §4's tool table, §6a's parked warm-pool question and §8's
 > build gate carry inline banners: each describes something that either
 > shipped differently or was never built. See changelog. **§Positioning
-> offering 1(b), the in-app chat lens, is parked as of 4 Oct 2026: MCP is the
-> chat lens** — read §6b, §9a's comparison and §10 Q7 with that in mind.
+> offering 1(b), the in-app chat lens, was parked on 4 Oct 2026 and retired
+> on 16 Dec 2026** (`docs/design-chat-lens.md`, `8b2215497`): the in-app
+> assistant is now Ask, on the `ask-spike` branch, deferred on 16 Dec 2026 as
+> a medium-term feature — read §6b, §9a's comparison and §10 Q7 with that in mind.
 
 > **25 Oct 2026, targeted check:** the working-tree CLI message and §7 now
 > describe the existing name-sharing policy and CLI token scope accurately.
 > This is unreleased; the other coverage claims above retain their original dates.
+> _As of 22 Dec 2026: that work has shipped (it is in every release since,
+> 0.50.1 the latest). Name sharing has since changed again: agents always get
+> codes (§7)._
 
 ## Changelog
 
+- _22 Dec 2026_ — trued against 0.50.1: §7 says agents always get codes since 19 Dec (`grounding.MCP_ALWAYS_ANONYMISED`); §6a's per-project Anonymise toggle is marked superseded; the chat lens is retired (16 Dec), not parked; the 25 Oct "unreleased" note is marked shipped.
 - _16 Dec 2026_ — `search_quotes` counts people as well as quotes. Every result carries `participants`, counted over everything matched and not the page: `considered` (the participants the search looked at: all of them in the sessions searched, or the one named), `with_a_match`, `matched` (per person: code, sessions, quotes, and those quotes by sentiment, a removed badge as `none`), `without_a_match`, and `quotes_from_no_participant` when a matched quote's tag belongs to nobody. A person is the identity code; two unidentified participants stay two. Whether someone agrees is the agent's reading and cites its quotes; a participant with no matching quote gave no evidence and is on neither side (owner, 15 Dec). One line joined `INVARIANTS`, so the in-app assistant is told the same. Measured on a public ten-person study: 33 frustration quotes come from 5 of 10 participants, 17 of them from one; as the wire carries it (the `mcp` SDK 2.1.1 writes a tool result as JSON indented by two), the field adds 2,744 bytes to an unfiltered search of that study whatever the page size, about 690 tokens at bytes over four as §Q3 counts: 7.9% of a 20-quote page, 4.4% of a 50-quote page, 55% of a one-quote page. A narrower search lists fewer people in `matched` and costs less: the frustration search adds 1,402 bytes, 5.5% of its 20-quote page. As compact JSON the same two are 1,486 and 688 bytes (corrected 16 Dec: this entry first gave a compact figure as if it were the wire's). Fixed cost per conversation: the tool description grew by about 550 characters and the instructions by about 900, some 350 tokens together. Measured in-process with the SDK's own indent, not through an installed extension. The website's connect-an-agent page is owed.
 - _15 Dec 2026_ — `search_quotes` sorts by length (`shortest`, `longest`, unknown lengths last), and a quote's `timecode`, `end_timecode` and `duration_seconds` are of the words said, first to last, not the paragraph's stored times (`docs/design-quote-play-from.md`).
 - _14 Nov 2026_ — the overview's session rows list every speaker (participants too) with role, code, `slot_code` where the session's transcript tag differs, and a visible quote count; a session's `visible_quotes` above its speakers' sum shows quotes credited to a tag nobody holds. `search_quotes` gained `end_timecode`, `duration_seconds`, `min_duration_seconds` / `max_duration_seconds` (unknown length is null and counted in `duration_unknown_excluded`), `sort` (`time`, `intensity`, `strength`: starred, then signal strength, then intensity) with `sorted_by` echoed, and an unknown participant code is now an error listing the valid ones. The server instructions gained the ranking and research-vocabulary rules. Spec and build record: [design-mcp-session-roster.md](design-mcp-session-roster.md). Anchors: `server/mcp_server.py`, `desktop/mcpb/server/index.js` (the extension and helper advertise the new inputs only after a rebuild and reinstall), `tests/test_mcp_server.py`.
@@ -918,6 +924,9 @@ ask. So the sheet carries four things and nothing else:
 
 > **Parked 4 Oct 2026** — MCP is the chat lens (§Positioning). The paragraph
 > below is the relationship as planned; `grounding.py` stays shared.
+> **Retired 16 Dec 2026** (`docs/design-chat-lens.md`, `8b2215497`): the
+> question box stays a lab page only. The in-app assistant is Ask, on the
+> `ask-spike` branch, deferred on 16 Dec 2026 (medium term).
 
 A second, genuinely different proposal — a **cited question box inside
 Bristlenose**, powered by the provider already configured in `bristlenose/llm/` —
@@ -976,7 +985,13 @@ above:
   Tuesday-401 only across restarts of the same address. The `.mcpb`
   handshake-file proxy (route 3 above) is what dissolves this properly; the
   caveat line is the bridge, not the destination.
-- **The Anonymise toggle is real (31 Jul 2026).** Decision: the choice
+- > **Superseded as of 19 Dec 2026** — the per-project `projects.mcp_anonymise`
+  > switch gave way to one researcher-wide Anonymise preference on 18 Dec, and
+  > since 19 Dec agents always get codes whatever that switch says (§7;
+  > `cf90db68e` "anonymise: 0.50.0 agents always get codes, and the switch no
+  > longer gates access"). The account below is kept as history.
+
+  **The Anonymise toggle is real (31 Jul 2026).** Decision: the choice
   belongs to the researcher everywhere — no in-principle difference
   between MCP, Miro, and spreadsheets (the person driving the agent is
   the person who interviewed the participants). Per-surface sticky,
@@ -1047,13 +1062,23 @@ PII value with timecodes) and `llm-calls.jsonl` (session ids, prompt shas, timin
 fingerprints).
 
 **MCP exposure is an explicit allowlist, never a filesystem resource.** There is
-no MCP tool that takes a path. Speaker-name attribution follows the existing
-Anonymise setting, **off by default**: when `BRISTLENOSE_MCP_ANONYMISE` is
-present it overrides in both directions; otherwise the researcher-wide
+no MCP tool that takes a path. **Since 19 Dec 2026 (0.50.0) agents always get
+speaker codes, never names**, whatever Anonymise says:
+`MCP_ALWAYS_ANONYMISED = True` (`bristlenose/server/grounding.py:508`), read by
+`_mcp_anonymise_active`, the one policy every MCP tool and the CLI's start-up
+line read (`cf90db68e` "anonymise: 0.50.0 agents always get codes, and the
+switch no longer gates access"). The overview's `names_withheld` is therefore
+always true (`bristlenose/server/mcp_server.py:486`). Quote text is still sent
+as written and may contain names. The researcher-wide Anonymise switch keeps
+governing exports.
+
+_Before 19 Dec, as kept for history:_ speaker-name attribution followed the
+existing Anonymise setting, **off by default**: when `BRISTLENOSE_MCP_ANONYMISE`
+was present it overrode in both directions; otherwise the researcher-wide
 preference (`preferences.json`, `docs/design-user-preferences.md`; since 18 Dec
-2026, replacing the study's `projects.mcp_anonymise`) applies at tool-call time. This omits
-the supplied speaker-name roster when on; quote text remains as written and
-may contain names. The export Anonymise choice is separate.
+2026, replacing the study's `projects.mcp_anonymise`) applied at tool-call time.
+That switchable path is kept in the code behind the constant, so bringing it
+back is one line.
 
 The CLI's printed credential also opens the report API, including names;
 omitting names from MCP tool responses does not restrict that credential.

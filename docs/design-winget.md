@@ -1,11 +1,14 @@
 ---
 status: current — the single home for winget (past, present, future). winget serves 0.36.0 only (merged 11 Nov 2026); nothing submitted since; the next submission rides with the Mac App Store version and the website flip waits on a code-signing certificate
-last-trued: 2026-12-17
-trued-against: HEAD@main on 2026-12-17 (8ff2b4a4a); microsoft/winget-pkgs and the GitHub Releases read with `gh` the same day
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: winget is now 14 minors behind; the
+  Windows installer workflow failed on a `main` push on 20 Dec, so its last `main` run
+  is red, not green. Cause not investigated.
 - _2026-12-17_ — made this the single home for winget: new **Status quo**, **Planned**
   and **Ideal future** sections at the top, gathered from the release log, the
   hardware-testing doc (§3.3, §3.4), the channel-lag doc, the Windows port doc, the
@@ -43,10 +46,10 @@ What is true today. Checked 17 Dec 2026 unless a fact carries its own date.
 |---|---|
 | **winget serves one version: 0.36.0.** The catalogue's `manifests/b/Bristlenose/Bristlenose/` holds a single `0.36.0` folder. | `gh api repos/microsoft/winget-pkgs/contents/manifests/b/Bristlenose/Bristlenose`, checked 17 Dec 2026 |
 | **The only PR ever opened is the first one.** microsoft/winget-pkgs#449372, opened 9 Oct 2026 07:09 UTC, merged 11 Nov 2026 01:30 UTC (labels Moderator-Approved, Publish-Pipeline-Succeeded). The new-package wait was about 33 days, and included one moderator bounce (4 Nov: drop `DisplayVersion`), fixed with schema 1.28.0 and a `PrivacyUrl` in `64a935740`. No other Bristlenose PR exists, open or closed. | `gh pr view 449372` and `gh pr list --search Bristlenose`, checked 17 Dec 2026; `TODO.md:242` |
-| **The latest release is 0.49.0**, so winget is 13 minor versions behind. | `bristlenose/__init__.py:110`; tag `v0.49.0` |
+| **The latest release is 0.49.0**, so winget is 13 minor versions behind. _As of 22 Dec 2026: the latest release is 0.50.1 (21 Dec), so winget is 14 minor versions behind. 0.50.0 never reached PyPI or a GitHub Release; v0.50.1's GitHub Release carries no `setup-x64.exe`._ | `bristlenose/__init__.py:110`; tag `v0.49.0`; `gh release view v0.50.1`, 22 Dec 2026 |
 | **Installers on GitHub Releases: 0.36.0 and 0.37.0 only.** No `setup-x64.exe` on v0.38.0 through v0.49.0. 0.37.0's was attached on 12 Oct and never submitted (held behind #449372, then overtaken). Its artefact (run 38286075052) expires **10 Jan 2027**; it may lapse, since winget needs no unbroken run of versions. | `gh release view` per tag, checked 17 Dec 2026; `docs/release-winget.md:75`; `docs/design-windows-linux-hardware-testing.md` §3.3 |
 | **A 0.46.0 rehearsal installer exists, unattached and unsubmitted**: run 44420596704 (18 Nov), SHA-256 `EDE0BDA4…BC82799`, artefact kept until 16 Feb 2027. It is *the* 0.46.0 installer: never dispatch `v0.46.0` again. | `docs/design-windows-linux-hardware-testing.md` §3.3 |
-| **`windows-installer.yml` has never run on v0.47.0, v0.48.0 or v0.49.0.** Its last run on `main` was green (28 Nov, run 46130247712). Two Dependabot PR runs since (5 and 15 Dec, `setup-node` 7.2.0) failed; not investigated here. | `gh run list --workflow windows-installer.yml`, checked 17 Dec 2026 |
+| **`windows-installer.yml` has never run on v0.47.0, v0.48.0 or v0.49.0.** Its last run on `main` was green (28 Nov, run 46130247712). Two Dependabot PR runs since (5 and 15 Dec, `setup-node` 7.2.0) failed; not investigated here. _As of 22 Dec 2026: it has not run on v0.50.0 or v0.50.1 either, and its last run on `main` failed: run 50670322453 (push, 20 Dec, `f2b85781f`), at the step "Build, smoke-test, package". A third Dependabot run (21 Dec) failed too. Cause not investigated._ | `gh run list --workflow windows-installer.yml`, checked 17 Dec 2026; `gh run view 50670322453`, 22 Dec 2026 |
 | **No release step builds or submits it.** `release.sh` does not dispatch the workflow, `release.yml` has no Windows job, and the workflow's header still says "Not yet a release gate". The build, attach and `komac submit` are by hand. | `.github/workflows/windows-installer.yml:10-11`; `grep -i windows .github/workflows/release.yml` (no hits), 17 Dec 2026 |
 | **winget is a follower channel** in `release.sh verify`: reported under *following*, never in the exit code, `pending` only with an open PR, `overdue` past 72 h. | `scripts/project.conf:75-82`; `docs/design-channel-version-lag.md` §5.2 |
 | **Unsigned.** Every winget user meets SmartScreen's "Windows protected your PC / Unknown publisher" (winget applies the Mark of the Web itself, measured 8 Oct 2026). The Certum certificate planned for November 2026 was **not bought**; on 5 Dec 2026 the owner deferred it to a February 2027 reminder, App Store first. | § Signing below; the maintainer's notes |

@@ -1,13 +1,14 @@
 ---
 status: current
-last-trued: 2026-11-25
-trued-against: origin/main@fef627056 (e2e off the test matrix, macOS nightly + release only, shipped npm audit blocking); body below §Maintenance only partly trued
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 # CI architecture
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: §Release workflow names `strict-macos: true` on the `ci` call and the `trigger-copr` job gated on `verify-pypi`.
 - _2026-11-25_ — **macOS leaves pushes; e2e stops waiting; the shipped npm audit blocks.** `e2e` needs only `frontend-lint-type-test` ("ci: e2e stops waiting for the test matrix"). The macOS `test` cells run only nightly (cron `23 9 * * *`) and under `strict-macos`, and block wherever they run ("ci: macOS cells leave pushes, run nightly and on releases, and always block"): push → blocking verdict was a 62.6 min median, almost all of it macOS runner wait. `npm audit --omit=dev` is its own blocking step; `pip-audit` and the full `npm audit` are re-dated to 2027-02-28 ("dep review: shipped npm audit blocks, i18next 26.7.2, audits re-dated"). Trued in place: §Philosophy, `### test`, the frontend and informational tables, Coverage, Known gaps, Maintenance. Not trued: the job-structure diagram (no `test-windows`, `gates`, `supply-chain`) and line references elsewhere.
 - _2026-09-03_ — **the `lint` job described here no longer exists.** It was
   seven sequential steps, and a failing step SKIPPED the rest — which is how the
@@ -312,13 +313,14 @@ genuinely can go hard. Reasoning and the seven other gaps:
 
 `release.yml` triggers on version tags (`v*`). It:
 
-1. Calls `ci.yml` via `workflow_call` — the full lint → test → frontend → e2e pipeline must pass
+1. Calls `ci.yml` via `workflow_call` — the full lint → test → frontend → e2e pipeline must pass. It passes `strict-macos: true` (`.github/workflows/release.yml:25`), which puts the macOS cells in the matrix, blocking: pushes skip them, so the release run is where they certify the Mac channels
 2. Builds the React frontend (`npm run build`)
 3. Builds Python sdist + wheel
 4. Publishes to PyPI via OIDC (trusted publisher, no stored token)
 5. Creates a GitHub Release with auto-generated notes
 6. Dispatches a `repository_dispatch` to the Homebrew tap repo to update the formula
 7. **`verify-pypi`** — polls PyPI's JSON endpoint (20× over ~10 min, riding out Fastly cache staleness) until the just-published version appears. Runs *parallel* to `github-release`; does **not** gate it.
+8. **`trigger-copr`** — starts the Fedora Copr build. It `needs: verify-pypi`, not `publish` (`.github/workflows/release.yml:236`), because the Copr build fetches the sdist from PyPI and can 404 on a fresh upload
 
 The release workflow never runs independently — it always gates on the full CI suite first.
 

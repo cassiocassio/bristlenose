@@ -1,7 +1,7 @@
 ---
 status: current
-last-trued: 2026-12-15
-trued-against: HEAD@main on 2026-12-15 (898c7ac8f), the Diagnostics rows in the TL;DR, § 2, § 5 and § 7 only; § 6 and § 7 as of 2026-10-17 (0645c6f4); the rest as of 2026-09-20 (5d42f031)
+last-trued: 2026-12-22
+trued-against: HEAD@main on 2026-12-22
 ---
 
 > **Changelog, 15 Dec 2026.** The Diagnostics preference is now channel-gated too: offered
@@ -20,6 +20,9 @@ it.*
 
 ## Changelog
 
+- _2026-12-22_ — trued against 0.50.1: the intro and § 2 no longer say Python
+  and Swift have no parked-feature flag (§ 6 lists both); `BristlenoseFlags` holds
+  eight flags; the chat lens flag is marked as a retired lab that still defaults on.
 - _2026-09-20_ — first version. Written the day the proposed-badge rationale
   tooltip became the third parked frontend feature (`5d42f031`), when the
   question "how do we do this on the other side?" had no written answer.
@@ -38,8 +41,10 @@ Two things that look like flags and are not: a **hidden CLI option**
 (`hidden=True`) is a compatibility or retirement gate, and a **configured but
 unimplemented setting** is refused, not silently ignored. Both are at the end.
 
-Python has **no parked-feature flag mechanism** today. If one is needed, the
-shape to copy is the frontend one; see § "When the mechanism doesn't exist
+Python's parked-feature flags are **fields on `Config`**, and Swift's are
+**`BristlenoseFlags`** (§ 6; corrected 22 Dec 2026, this line said Python had
+none). Neither has the frontend's `DEFAULTS` and reset; if a new one is needed,
+the shape to copy is the frontend one; see § "When the mechanism doesn't exist
 yet".
 
 ## 1. Parked-feature flags — React SPA only
@@ -176,8 +181,9 @@ convention.
 **What `#if DEBUG` is not for:** parking a half-finished user feature. A
 parked feature should be reachable by a tester who flips one boolean; a
 compile-time gate is reachable only by rebuilding from Xcode, and its absence
-from Release is invisible to every test that runs in Debug. Swift has no
-parked-feature flag today (see § 6).
+from Release is invisible to every test that runs in Debug. Swift's
+parked-feature flags are `BristlenoseFlags` (see § 6; corrected 22 Dec 2026,
+this line said Swift had none).
 
 ## 3. Runtime mode detection — "where am I running?"
 
@@ -284,9 +290,15 @@ toggle nobody asked for.
 ## 6. When the mechanism doesn't exist yet
 
 **Python's parked-feature flags are fields on `Config`, not a register of their
-own.** Two ship: `experimental_codebook_lab` (`config.py:232`, default `False`
-since 20 Sep 2026) and `experimental_chat_lens` (`:238`, default `True`), each
-gating a router mount in `server/app.py` (`:250`, `:265`). So the mechanism is
+own.** Two ship: `experimental_codebook_lab` (`config.py:257`, default `False`
+since 20 Sep 2026) and `experimental_chat_lens` (`:263`, default `True`), each
+gating a router mount in `server/app.py` (`:494`, `:509`; line numbers as of
+22 Dec 2026). _As of 22 Dec 2026: the chat lens is not parked but retired
+(16 Dec 2026, `docs/design-chat-lens.md`; `8b2215497` "mark the old in-app
+question box retired: ask on its own branch is the in-app assistant"). Its
+flag still defaults on, and `create_app` mounts it on every serve, not only
+under `--dev` (`server/app.py:509`). Whether to default it off is an open
+owner question._ So the mechanism is
 not missing — it is spelled differently from § 1's, and a reader told Python
 has none will invent a third shape. _This section said "Python has no
 parked-feature flag" on the day it was written, which was the same day the lab
@@ -302,7 +314,11 @@ confirm the shape and update this section.
 **Swift's parked-feature flags are `BristlenoseFlags`** (`BristlenoseFlags.swift`)
 — corrected 3 Oct 2026; this paragraph said Swift had none, while the enum held
 three. (Four on 17 Oct 2026: `appKitSidebar`, `welcomeTintCandidate`,
-`cloudImportZoom`, `figjamExport`.) Each flag is a `UserDefaults` key, default off in *every* build
+`cloudImportZoom`, `figjamExport`. Eight on 22 Dec 2026: `appKitSidebar`,
+`finderTags`, `welcomeTintCandidate`, `figjamExport`, `boardClipLinks`,
+`quoteEdits`, `appleSpeech`, `backgroundAssets`; `cloudImportZoom` is gone.
+Three of them, `figjamExport`, `appleSpeech` and `backgroundAssets`, now read
+default on when unset, against the rule below.) Each flag is a `UserDefaults` key, default off in *every* build
 configuration (`DEBUG` included, so the Swift suite runs against the shipped
 state), flipped with `defaults write app.bristlenose <key> -bool YES`, and read
 by views through `@AppStorage(key)` so a flip redraws live. `#if DEBUG` is the

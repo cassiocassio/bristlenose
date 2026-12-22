@@ -46,8 +46,8 @@ The session running this skill holds the scenario table, the budget, the freeze 
 Ask everything now, once; a question asked at 2am costs the whole night.
 1. The paid-run budget.
 2. **Computer-use for Bristlenose and Finder, granted now.** A card left for later times out unanswered. After a timeout you may not ask again until the owner replies.
-3. Which running app may be quit. The owner's own Debug app is theirs.
-4. May the candidate build be signed tonight (the VM walk needs a signed export, and signing can raise a keychain prompt)?
+3. The host walk: which running app may be quit (none by default; the owner's own Debug app only if they name it), and when will the owner do the steps that need their hands (adding a study is a Finder drop)?
+4. May the candidate build be signed tonight (the VM walk needs a signed export, and signing can raise a keychain prompt)? First run `python3 scripts/check-migrations-frozen.py`: if it refuses, so will `build-all.sh`, and the VM walk is NOT COVERED unless the owner agrees to the freeze.
 5. Is Iona mounted (`ls /Volumes/Iona`)? Which branches are off-limits?
 6. Done means the go/no-go: no push, tag or release.
 
@@ -106,7 +106,7 @@ A fix after the freeze reruns what it touches, and a test-only fix is named as s
 
 ## 7 · Morning report
 
-**The verdict rule.** Go means every must-work row passes, apart from row G, which the owner accepts by name in the morning. Any must-work fail or NOT COVERED is a no-go, unless the report names the owner's acceptance it needs. A failing ordinary row is a niggle or held, never a no-go on its own.
+**The verdict rule.** Go means every must-work row passes, apart from row G, which the owner accepts by name in the morning. Any must-work fail or NOT COVERED is a no-go, unless the report names the owner's acceptance it needs. A failing ordinary row is a niggle or held, never a no-go on its own. The summary claims no more than the table: a must-work row proved by tests where the table planned a walk says so.
 
 In the private docs folder, from the skeletons in templates.md:
 - the dated morning report: the go/no-go as the filled-in table; the final verdicts with their shas; what was fixed and by whom; what's held and why; what's owed to the owner; the night's critique; the niggles filed.

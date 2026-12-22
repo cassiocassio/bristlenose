@@ -252,12 +252,18 @@ struct ScreenshotScene: Codable, Equatable {
             'video::-webkit-media-controls-panel { display: none !important; -webkit-appearance: none; }';
         document.head.appendChild(st);
     }
+    // No caption on the still either: the viewer's subtitle setting can attach a track (the dark
+    // run showed one, the light run none), and one may arrive late, so guard new tracks too.
+    const mute = () => { for (const t of v.textTracks) t.mode = 'disabled'; };
+    mute();
+    v.textTracks.addEventListener('addtrack', mute);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     // Stable means two readings 600 ms apart agree: nothing is advancing the clip.
     const first = v.currentTime;
     await new Promise(r => setTimeout(r, 600));
     const out = snap(v.paused && v.currentTime === first ? 'paused' : 'moving', v);
     out.wanted = seconds;
+    out.captionsHidden = Array.from(v.textTracks).every(t => t.mode === 'disabled');
     out.controlsHidden = !v.controls && !v.hasAttribute('controls');
     return out;
     """
@@ -265,6 +271,16 @@ struct ScreenshotScene: Codable, Equatable {
     /// What the last park saw, written into `scene-ready.json` and `scene-windows.json` so a
     /// capture can be judged without a screen. Nil for a scene with no player.
     @MainActor static var playerReport: [String: Any]?
+
+    /// The report as it stands now: whether the popout is key and the app active is read when a
+    /// file is written, not remembered from earlier, so an inactive shot can be refused.
+    @MainActor
+    static func playerReportNow() -> [String: Any]? {
+        guard var report = playerReport else { return nil }
+        let window = NSApp.windows.compactMap { $0.contentView as? PlayerWebView }.first?.window
+        report["isKey"] = (window?.isKeyWindow ?? false) && NSApp.isActive
+        return report
+    }
 
     /// Moves the pointer just below-left of `window`, on the same screen, so no hover state
     /// survives into the shot. Scene-only; the capture owns the machine while it runs.
@@ -307,6 +323,13 @@ struct ScreenshotScene: Codable, Equatable {
         if hideControls, let window = player.window { Self.parkPointer(outside: window) }
         // Let the compositor present the paused frame before any file says "ready".
         try? await Task.sleep(nanoseconds: 700_000_000)
+        // Last of all: the pause and the pointer move can leave the popout inactive (grey
+        // traffic lights), so make it key and the app active, once everything else is done.
+        if let window = player.window {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(nanoseconds: 400_000_000)
+        }
     }
 
     /// Renders every other visible app window (Settings, a sheet host, the import window) to
@@ -333,7 +356,7 @@ struct ScreenshotScene: Codable, Equatable {
         subject?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         var payload: [String: Any] = ["windows": titles, "key": subject?.title ?? ""]
-        if let report = Self.playerReport { payload["player"] = report }
+        if let report = Self.playerReportNow() { payload["player"] = report }
         // Written after a beat so the key change has drawn before a script reads the file.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             if let data = try? JSONSerialization.data(withJSONObject: payload) {
@@ -354,7 +377,7 @@ struct ScreenshotScene: Codable, Equatable {
             "frame": frame.map { [$0.origin.x, $0.origin.y, $0.size.width, $0.size.height] } ?? [],
             "state": "spa-mounted",
         ]
-        if let report = Self.playerReport { payload["player"] = report }
+        if let report = Self.playerReportNow() { payload["player"] = report }
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
             try? data.write(to: url, options: .atomic)
         }

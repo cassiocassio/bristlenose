@@ -291,3 +291,9 @@ Owner: some shots show the app quite wide; sizes must not be left to chance. Thi
 | Capture display | 1496x967 scaled mode on the 16-inch built-in (keeps the menus clear of the notch); this run the 5K external was main, which the window captures ignore | owner, System Settings | n/a |
 
 Gaps this exposes: the native window sizes differ from each other and from the 1440x900 web frames; the 2880x1800 store canvas then scales each differently, so on-screen text size varies from frame to frame. The manifest only says "text at least 9 pt on a 14-inch screen" for frame 1 and nothing for the rest. A deliberate rule is owed: (a) one target on-screen scale, so a 13-pt control reads the same size in every frame, with each window sized so it fills its share of the canvas at that scale, or (b) per-frame sizes chosen by eye and recorded. Not decided.
+
+### 22 Dec 2026 (night): captions off, popout made key last, `isKey` in the report
+
+- The park script disables every text track (and any added later): the viewer's subtitle setting had attached one in the dark run. `player.captionsHidden` reports it.
+- The last step of the park is now activating the app and `makeKeyAndOrderFront` on the popout, after the pause, the pointer move and a compositor wait. `player.isKey` (`isKeyWindow && NSApp.isActive`) is read when each ready file is written, not remembered, so a capture can refuse an inactive shot. If a shot is still grey with `isKey: true`, the cause is outside the hook (the capture tool taking focus).
+- Checked in headless WebKit: `captionsHidden: true`, paused. Not checked: key state in the app.

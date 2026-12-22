@@ -140,5 +140,11 @@
         "about H2 slide 2"
       ]
     }
+  },
+  "desktop_backdrop": {
+    "_about": "What sits behind the Mac app when it is captured, so its glass (toolbar, sidebar, popover) samples the right colour. By REFERENCE, not copied: the colours are DESKTOPS in docs/private/screenshots-spike/kit/compose.py, the theme mapping is THEME_DESKTOP there (owner, 22 Dec: light = beige, dark = blue, for capture and the store canvas). Read by docs/private/screenshots-spike/backdrop-colour.py; `backdrop` (backdrop.swift) shows it; capture-scene.sh starts it, records it in <out>.backdrop.json, and refuses a shot without it.",
+    "source": "docs/private/screenshots-spike/kit/compose.py",
+    "table": "DESKTOPS",
+    "mapping": "THEME_DESKTOP"
   }
 }

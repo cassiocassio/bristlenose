@@ -553,20 +553,28 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
     /// any ingested file counts as analysed whole: a new participant folder is
     /// new, a file added to an analysed one is not reported (a known gap — the
     /// sessions `run` would form are `group_into_sessions`' call, not ours). At
-    /// the top level each file stands alone, as it always has. Names, not
-    /// paths: a recorded path goes stale on every folder rename
-    /// (`missingIngestedFiles`).
+    /// the top level a file is analysed when an ingested top-level file has the
+    /// same name before its extension, case-blind: `_group_by_stem` makes
+    /// `interview.vtt` and `interview.mp4` one session, and only the `.mp4` is
+    /// recorded. Before 22 Dec 2026 each top-level file stood alone, so the
+    /// transcript beside an analysed recording read "+1 unanalysed" with an
+    /// Analyse that changed nothing (seen on 0.49.0 (7349)). Platform suffixes
+    /// `_normalise_stem` strips (Teams' "-meeting transcript") are not mirrored:
+    /// such a pair still reads as one new file. Names, not paths: a recorded
+    /// path goes stale on every folder rename (`missingIngestedFiles`).
     static func newFiles(
         readable: [URL], root: URL, ingested: Set<String>, known: Set<String>
     ) -> [URL] {
         let rootPath = root.standardizedFileURL.path
         func folder(_ url: URL) -> String { url.deletingLastPathComponent().standardizedFileURL.path }
-        let analysedFolders = Set(readable
-            .filter { ingested.contains($0.lastPathComponent) && folder($0) != rootPath }
-            .map(folder))
+        func stem(_ url: URL) -> String { url.deletingPathExtension().lastPathComponent.lowercased() }
+        let ingestedReadable = readable.filter { ingested.contains($0.lastPathComponent) }
+        let analysedFolders = Set(ingestedReadable.filter { folder($0) != rootPath }.map(folder))
+        let analysedTopLevelStems = Set(ingestedReadable.filter { folder($0) == rootPath }.map(stem))
         return readable.filter { url in
             let base = url.lastPathComponent
             if ingested.contains(base) || known.contains(base) { return false }
+            if folder(url) == rootPath { return !analysedTopLevelStems.contains(stem(url)) }
             return !analysedFolders.contains(folder(url))
         }
         // Sorted for stable Equatable comparison and stable display order.

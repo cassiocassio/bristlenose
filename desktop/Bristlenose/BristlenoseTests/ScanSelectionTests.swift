@@ -210,6 +210,18 @@ struct ProjectFolderWatcherNewFilesTests {
         #expect(new(["a.mp4", "b.mp4"], ingested: [], known: ["b.mp4"]) == ["a.mp4"])
     }
 
+    @Test func aTopLevelTranscriptBesideItsAnalysedRecordingIsNotUnanalysed() {
+        // `_group_by_stem` makes the pair one session and records the `.mp4`;
+        // 0.49.0 (7349) showed "+1 unanalysed (sample-interview.vtt)".
+        #expect(new(["sample-interview.mp4", "Sample-Interview.vtt"],
+                    ingested: ["sample-interview.mp4"]).isEmpty)
+        // A transcript of another name is still news.
+        #expect(new(["sample-interview.mp4", "other.vtt"], ingested: ["sample-interview.mp4"])
+                == ["other.vtt"])
+        // Nothing analysed yet: a pair is two new files, as before.
+        #expect(new(["a.mp4", "a.vtt"], ingested: []) == ["a.mp4", "a.vtt"])
+    }
+
     /// N57: `source_files` is matched by basename, so a recording that shares its
     /// name with an analysed one in another folder is read as already analysed.
     /// Zoom's local recordings are the likeliest case (every meeting folder holds

@@ -28,8 +28,11 @@ struct ScreenshotScene: Codable, Equatable {
     var window: Size
     var appearance: Appearance
     var hideDebugChrome: Bool = true
-    /// An in-app state to open once the report is up: `settings:<pane>` or
-    /// `import:<platform>:<scenario>`. Nil leaves the window as is.
+    /// An in-app state to open once the report is up: `settings:<pane>`,
+    /// `import:<platform>:<scenario>`, `player`, `popover:<control>` (presses a toolbar control and
+    /// leaves its popover open) or `toolbar:<control>` (presses it, expects no popover). `<control>`
+    /// is `export`, or the control's accessibility label or help text as the app shows it.
+    /// Nil leaves the window as is.
     var open: String?
     /// Fixed provider statuses for the Settings board, keyed by provider id (`anthropic`,
     /// `openai`, `google`, `azure`, `local`), value `online` or `notSetUp`. Display only.
@@ -70,6 +73,9 @@ struct ScreenshotScene: Codable, Equatable {
         case cloudImport(platform: CloudPlatform, scenario: CloudImportScenario)
         /// Clicks the first playable timecode on the page, which opens the popout player.
         case player
+        /// Presses a toolbar control through its accessibility element, as VoiceOver would, so the
+        /// shot shows the shipped behaviour. `expectsPopover` makes the scene wait for the popover.
+        case toolbar(target: String, expectsPopover: Bool)
     }
 
     static let settingsPanes: Set<String> =
@@ -83,6 +89,11 @@ struct ScreenshotScene: Codable, Equatable {
             return .settings(pane: parts[1])
         case ("player", 1):
             return .player
+        case ("popover", _), ("toolbar", _):
+            let target = open.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+                .dropFirst().first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+            guard !target.isEmpty else { throw SceneError.invalid("open \(open)") }
+            return .toolbar(target: target, expectsPopover: parts[0] == "popover")
         case ("import", 3):
             guard let platform = CloudPlatform(rawValue: parts[1]),
                   let scenario = CloudImportScenario(rawValue: parts[2])
@@ -194,6 +205,17 @@ struct ScreenshotScene: Codable, Equatable {
                 }
             }
             return
+        case .toolbar(let target, let expectsPopover):
+            // Give the lens and its toolbar items time to appear (the Export popover's rows
+            // depend on the active tab), then press the real control and wait for the result.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                Task { @MainActor in
+                    await Self.pressToolbarControl(target: target, expectsPopover: expectsPopover)
+                    Self.settled = true
+                    completion?()
+                }
+            }
+            return
         case .cloudImport(let platform, let scenario):
             NotificationCenter.default.post(
                 name: .openCloudImportFixture,
@@ -282,6 +304,140 @@ struct ScreenshotScene: Codable, Equatable {
         return report
     }
 
+
+    // MARK: Native toolbar controls and their popovers
+
+    /// What the last toolbar press found, for `scene-ready.json` and `scene-windows.json`.
+    @MainActor static var toolbarReport: [String: Any]?
+
+    /// Whether an accessibility description names the control `target` asks for. `export` is the
+    /// Export button whatever the language (its help carries the shortcut); anything else matches
+    /// a label, title or help text exactly, or a help text that opens with it ("Tags (⌥⌘T)").
+    static func controlMatches(target: String, label: String?, title: String?, help: String?) -> Bool {
+        let want = target.lowercased()
+        let texts = [label, title, help].compactMap { $0?.lowercased() }
+        if want == "export" {
+            if let help, help.contains("\u{21E7}\u{2318}E") { return true }
+            return texts.contains("export")
+        }
+        return texts.contains { $0 == want || $0.hasPrefix(want + " (") }
+    }
+
+    private static let pressableRoles: Set<NSAccessibility.Role> =
+        [.button, .popUpButton, .menuButton, .checkBox, .radioButton, .disclosureTriangle]
+
+    /// The first pressable accessibility element under `window` that `controlMatches`. Walks the
+    /// window's whole frame view, so the toolbar (outside the content view) is included.
+    @MainActor
+    static func findControl(in window: NSWindow, target: String) -> NSObject? {
+        var visited = 0
+        func visit(_ node: Any, depth: Int) -> NSObject? {
+            guard depth < 40, visited < 50_000, let obj = node as? NSObject else { return nil }
+            visited += 1
+            if let acc = obj as? NSAccessibilityProtocol {
+                if let role = acc.accessibilityRole(), pressableRoles.contains(role),
+                   controlMatches(target: target, label: acc.accessibilityLabel(),
+                                  title: acc.accessibilityTitle(), help: acc.accessibilityHelp()) {
+                    return obj
+                }
+                for child in acc.accessibilityChildren() ?? [] {
+                    if let hit = visit(child, depth: depth + 1) { return hit }
+                }
+            }
+            if let view = obj as? NSView {
+                for sub in view.subviews { if let hit = visit(sub, depth: depth + 1) { return hit } }
+            }
+            return nil
+        }
+        return visit(window.contentView?.superview ?? window.contentView as Any, depth: 0)
+    }
+
+    /// Visible popover windows (`_NSPopoverWindow`, SwiftUI's `.popover` included).
+    @MainActor
+    static func popoverWindows() -> [NSWindow] {
+        NSApp.windows.filter { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
+    }
+
+    /// Every text an accessibility tree under `root` shows, deduplicated, in reading order.
+    @MainActor
+    static func visibleTexts(under root: Any?) -> [String] {
+        var out: [String] = []
+        var visited = 0
+        func visit(_ node: Any, depth: Int) {
+            guard depth < 40, visited < 5_000, let obj = node as? NSObject else { return }
+            visited += 1
+            if let acc = obj as? NSAccessibilityProtocol {
+                for t in [acc.accessibilityLabel(), acc.accessibilityTitle(),
+                          acc.accessibilityValue() as? String] {
+                    if let t, !t.isEmpty, !out.contains(t) { out.append(t) }
+                }
+                for child in acc.accessibilityChildren() ?? [] { visit(child, depth: depth + 1) }
+            }
+            if let view = obj as? NSView { for sub in view.subviews { visit(sub, depth: depth + 1) } }
+        }
+        if let root { visit(root, depth: 0) }
+        return out
+    }
+
+    /// Presses the control, then (for a popover) waits up to 5 s for it. Records what happened in
+    /// `toolbarReport`; a missing control or popover is reported, never faked.
+    @MainActor
+    static func pressToolbarControl(target: String, expectsPopover: Bool) async {
+        NSApp.activate(ignoringOtherApps: true)
+        let main = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain })
+        main?.makeKeyAndOrderFront(nil)
+        var report: [String: Any] = ["target": target, "expectsPopover": expectsPopover]
+        var control: NSObject?
+        for _ in 0..<10 {
+            if let main, let hit = findControl(in: main, target: target) { control = hit; break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        report["found"] = control != nil
+        if let control {
+            report["pressed"] = (control as? NSAccessibilityProtocol)?.accessibilityPerformPress() ?? false
+        }
+        toolbarReport = report
+        NSLog("screenshot scene: toolbar \(report)")
+        if expectsPopover {
+            for _ in 0..<10 {
+                if !popoverWindows().isEmpty { break }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+            // Let the popover finish its presentation animation and lay out its rows.
+            try? await Task.sleep(nanoseconds: 800_000_000)
+        }
+        NSLog("screenshot scene: toolbar popover \(String(describing: toolbarReportNow()?["popover"]))")
+    }
+
+    /// The report as it stands now: the popover is read live, so a capture can be refused if it
+    /// closed (a transient popover dismisses itself when the app loses focus).
+    @MainActor
+    static func toolbarReportNow() -> [String: Any]? {
+        guard var report = toolbarReport else { return nil }
+        let main = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain && !popoverWindows().contains($0) })
+        report["isKey"] = (main?.isKeyWindow ?? false) && NSApp.isActive
+        if let pop = popoverWindows().first, let main {
+            let p = pop.frame, m = main.frame
+            let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+            let union = p.union(m)
+            report["popover"] = [
+                "showing": true,
+                "class": String(describing: type(of: pop)),
+                // Points, origin at the main window's top-left, y down.
+                "frameInWindow": [p.minX - m.minX, m.maxY - p.maxY, p.width, p.height],
+                // Points, global display space (origin top-left of the primary screen, y down),
+                // the rectangle for `screencapture -R` that holds the window and its popover.
+                "captureRectGlobal": [union.minX, primaryHeight - union.maxY, union.width, union.height],
+                "mainFrameGlobal": [m.minX, primaryHeight - m.maxY, m.width, m.height],
+                "popoverFrameGlobal": [p.minX, primaryHeight - p.maxY, p.width, p.height],
+                "texts": visibleTexts(under: pop.contentView),
+            ] as [String: Any]
+        } else {
+            report["popover"] = ["showing": false]
+        }
+        return report
+    }
+
     /// Moves the pointer just below-left of `window`, on the same screen, so no hover state
     /// survives into the shot. Scene-only; the capture owns the machine while it runs.
     @MainActor
@@ -338,7 +494,8 @@ struct ScreenshotScene: Codable, Equatable {
     func writeOpenedWindows(excluding main: NSWindow?) {
         guard let path = ProcessInfo.processInfo.environment[Self.environmentKey] else { return }
         let dir = URL(fileURLWithPath: path).deletingLastPathComponent()
-        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.width > 200 }
+        let popovers = Self.popoverWindows()
+        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.width > 200 && !popovers.contains($0) }
         if let size = openSize, let w = others.first {
             var f = w.frame
             f.size = NSSize(width: size.width, height: size.height)
@@ -350,13 +507,20 @@ struct ScreenshotScene: Codable, Equatable {
             titles.append(w.title)
             writeShot(of: w, to: dir.appendingPathComponent("scene-shot-\(n).png"))
         }
+        if let pop = popovers.first {
+            writeShot(of: pop, to: dir.appendingPathComponent("scene-shot-popover.png"))
+        }
         // The scene's subject is the window it opened, else the main one. Make it key so the real
         // capture draws it active (coloured traffic lights); an inactive window draws grey.
         let subject = others.first ?? main
-        subject?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // An open popover is the subject's own: re-keying could dismiss it, and it is already key.
+        if popovers.isEmpty {
+            subject?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         var payload: [String: Any] = ["windows": titles, "key": subject?.title ?? ""]
         if let report = Self.playerReportNow() { payload["player"] = report }
+        if let report = Self.toolbarReportNow() { payload["toolbar"] = report }
         // Written after a beat so the key change has drawn before a script reads the file.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             if let data = try? JSONSerialization.data(withJSONObject: payload) {
@@ -378,6 +542,7 @@ struct ScreenshotScene: Codable, Equatable {
             "state": "spa-mounted",
         ]
         if let report = Self.playerReportNow() { payload["player"] = report }
+        if let report = Self.toolbarReportNow() { payload["toolbar"] = report }
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
             try? data.write(to: url, options: .atomic)
         }

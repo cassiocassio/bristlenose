@@ -142,5 +142,52 @@ final class ScreenshotSceneTests: XCTestCase {
     func testNoEnvironmentIsNil() {
         XCTAssertNil(ScreenshotScene.fromEnvironment([:]))
     }
+
+    func testOpenPopoverAndToolbarParse() throws {
+        XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("popover:export"))).parseOpen(),
+                       .toolbar(target: "export", expectsPopover: true))
+        XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("toolbar:Tags"))).parseOpen(),
+                       .toolbar(target: "Tags", expectsPopover: false))
+        // A label may itself contain a colon.
+        XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("toolbar:Heatmap: on"))).parseOpen(),
+                       .toolbar(target: "Heatmap: on", expectsPopover: false))
+    }
+    func testEmptyToolbarTargetIsRejected() {
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("popover:"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("toolbar"))))
+    }
+    func testControlMatching() {
+        let m = ScreenshotScene.controlMatches
+        XCTAssertTrue(m("export", "Export", nil, "Export (\u{21E7}\u{2318}E)"))
+        XCTAssertTrue(m("export", "Exportieren", nil, "Exportieren (\u{21E7}\u{2318}E)"))
+        XCTAssertFalse(m("export", "Export Report\u{2026}", nil, nil))
+        XCTAssertTrue(m("Tags", "Tags", nil, "Show Tags (\u{2325}\u{2318}T)"))
+        XCTAssertTrue(m("tags", nil, nil, "Tags (\u{2325}\u{2318}T)"))
+        XCTAssertFalse(m("Tags", "Show Tags", nil, nil))
+    }
+    /// The finder reaches a real accessibility button and presses it, as the scene does.
+    @MainActor
+    func testFindControlPressesAnAccessibleButton() {
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 120),
+                           styleMask: [.titled], backing: .buffered, defer: true)
+        win.isReleasedWhenClosed = false
+        var pressed = 0
+        let target = PressTarget { pressed += 1 }
+        let button = NSButton(title: "Export", target: target, action: #selector(PressTarget.fire))
+        button.frame = NSRect(x: 20, y: 40, width: 120, height: 30)
+        button.toolTip = "Export (\u{21E7}\u{2318}E)"
+        win.contentView?.addSubview(button)
+        let hit = ScreenshotScene.findControl(in: win, target: "export")
+        XCTAssertNotNil(hit)
+        XCTAssertNil(ScreenshotScene.findControl(in: win, target: "nothing like it"))
+        _ = (hit as? NSAccessibilityProtocol)?.accessibilityPerformPress()
+        XCTAssertEqual(pressed, 1)
+    }
+}
+
+final class PressTarget: NSObject {
+    let body: () -> Void
+    init(_ body: @escaping () -> Void) { self.body = body }
+    @objc func fire() { body() }
 }
 #endif

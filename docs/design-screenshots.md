@@ -305,3 +305,5 @@ Gaps this exposes: the native window sizes differ from each other and from the 1
 - A floor of about cap 20 px for the two anchors in a frame's hero window is what the submitted set supports; the measured figures and method are in the private text-inventory note.
 
 **Owner, 22 Dec: text floors agreed.** Measured from the 29 Nov submitted set and the site's images (cap height, flat-topped capitals): store, at least cap 20 px on the 2880x1800 canvas for the BN quote text and the macOS sidebar nav in a frame's hero window (about 6 px in the listing, an estimate); about page, quote text at least 8 CSS px at the slot width. Legal text and recessive windows are judged by eye. Register: `docs/screenshot-sizes.json`. The earlier 40 px guess had no source and is dropped. Compositor enforcement is not built yet.
+
+**Owner, 22 Dec: about page first, held back.** The about images are out of date, so the about set (light and dark pairs) is rebuilt now as a held-back version of the page, shot with the AppKit sidebar on. The store set is made at the next submission, from that binary; another rejection is expected. The 28 Dec freeze proposal is withdrawn.

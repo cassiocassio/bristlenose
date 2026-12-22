@@ -2026,7 +2026,8 @@ final class ProjectIndex: ObservableObject {
                 // detail pane counts in "6 files to analyse".
                 ingestableFileCount: state.ingestableFileCount,
                 discussionWanted: state.discussionWanted,
-                databaseForked: state.databaseForked
+                databaseForked: state.databaseForked,
+                changedSinceLastRun: state.changedSinceLastRun
             )
         }
 

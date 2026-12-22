@@ -79,6 +79,27 @@ struct UnanalysedState: Equatable {
     /// `discussionWanted`.
     var recodedSessionCount: Int = 0
 
+    /// Basenames of the files `run` would analyse whose bytes may have changed
+    /// since the last run started: their status-change time (`st_ctime`) is
+    /// later than that run's `started_at`. Empty before a first run.
+    ///
+    /// Read for one question: whether a file the last run **refused** is worth
+    /// trying again. A refusal (`unusableInput`) is refused by every run while
+    /// the file stays as it was, so Analyse is not offered for it (decision 1b,
+    /// 23 Oct 2026). But a recording analysed while it was still syncing is
+    /// refused as incomplete, and once the sync finishes the file is whole: the
+    /// next run reads it again (its fingerprint has moved), so Analyse retries it
+    /// and keeps everything else. Before 22 Dec 2026 the only route was
+    /// Re-analyse…, which discards the researcher's work.
+    ///
+    /// The status-change time, not the modification time: a Finder copy or a
+    /// Photos export over the file keeps the source's modification date, and
+    /// `st_ctime` moves whenever the bytes do. It also moves for a tag or a
+    /// permission change, which costs one Analyse that refuses the file again,
+    /// and that run's start then settles it. Defaulted for the same reason as
+    /// `discussionWanted`.
+    var changedSinceLastRun: Set<String> = []
+
     /// Whether the folder holds anything the pipeline would ingest. Derived, so
     /// the gate and the promised count cannot drift apart.
     var hasIngestableFiles: Bool { ingestableFileCount > 0 }
@@ -375,7 +396,8 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
                 && Self.discussionWanted(projectRoot: projectURL),
             databaseForked: snapshot.isForked,
             recodedSessionCount: Self.recodedSessionCount(
-                snapshot, previous: lastPublished?.recodedSessionCount ?? 0)
+                snapshot, previous: lastPublished?.recodedSessionCount ?? 0),
+            changedSinceLastRun: Self.changedSinceLastRun(readable, projectRoot: projectURL)
         )
         guard Self.shouldPublish(state, lastPublished: lastPublished) else { return }
         lastPublished = state
@@ -421,6 +443,39 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
             if let d = modified(file, fileManager), d > newest { newest = d }
         }
         return newest > recordDate
+    }
+
+    /// `UnanalysedState.changedSinceLastRun`: the files whose status changed
+    /// after the newest run in the events log started. No events log, or a tail
+    /// that will not decode, is no run to compare with: nothing has changed.
+    nonisolated static func changedSinceLastRun(_ files: [URL], projectRoot: URL) -> Set<String> {
+        let events = GetInfoFiles.bristlenoseDir(projectRoot: projectRoot)
+            .appendingPathComponent(EventLogReader.filename)
+        guard FileManager.default.fileExists(atPath: events.path),
+              let started = EventLogReader.tailEvent(at: events)
+                .flatMap({ EventLogReader.parseISO8601($0.startedAt) })
+        else { return [] }
+        return changed(files, since: started)
+    }
+
+    /// The basenames of `files` whose status changed after `since`, read with
+    /// `stat` rather than `URL.resourceValues`, whose cache can hold the value
+    /// the walk saw.
+    nonisolated static func changed(
+        _ files: [URL], since: Date,
+        statusChanged: (URL) -> Date? = statusChangeDate
+    ) -> Set<String> {
+        Set(files.compactMap { url in
+            guard let date = statusChanged(url), date > since else { return nil }
+            return url.lastPathComponent
+        })
+    }
+
+    nonisolated static func statusChangeDate(_ url: URL) -> Date? {
+        var st = stat()
+        guard stat(url.path, &st) == 0 else { return nil }
+        let t = st.st_ctimespec
+        return Date(timeIntervalSince1970: TimeInterval(t.tv_sec) + TimeInterval(t.tv_nsec) / 1e9)
     }
 
     private nonisolated static func modified(_ url: URL, _ fileManager: FileManager) -> Date? {

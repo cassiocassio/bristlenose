@@ -3032,12 +3032,31 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         // (`unusableInput`: a format declined, a recording with no speech, a
         // duplicate): every run refuses them again, so Analyse would change
         // nothing, for ever. A recording not fetched in time is not a refusal.
+        // Nor is a refused file that has changed since that run started: a
+        // recording analysed mid-sync, refused as incomplete and then finished
+        // in place, is read again by the next run (22 Dec 2026).
         case .completedPartial(let summary):
             if summary.allFailures.contains(where: { $0.cause.category != .unusableInput }) {
                 return true
             }
+            if refusedFileChanged(summary, data) { return true }
             return hasWorkToDo(data)
         default: return hasWorkToDo(data)
+        }
+    }
+
+    /// Whether a file the last run refused has changed since that run started
+    /// (`UnanalysedState.changedSinceLastRun`), matched by basename, as the
+    /// refusal names it. An unchanged one is refused again by every run, so it
+    /// is no work; a changed one may now be read.
+    nonisolated static func refusedFileChanged(
+        _ summary: PipelineSummary, _ data: UnanalysedState?
+    ) -> Bool {
+        guard let changed = data?.changedSinceLastRun, !changed.isEmpty else { return false }
+        return summary.allFailures.contains { failure in
+            guard failure.cause.category == .unusableInput,
+                  let file = failure.sourceFile else { return false }
+            return changed.contains(file)
         }
     }
 

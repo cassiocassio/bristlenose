@@ -188,7 +188,7 @@ struct ScreenshotScene: Codable, Equatable {
                     _ = try? await webView?.callAsyncJavaScript(
                         "document.querySelector('a.timecode[data-participant]')?.click()",
                         arguments: [:], in: nil, contentWorld: .page)
-                    await Self.parkPlayer(at: playerTimecode)
+                    await Self.parkPlayer(at: playerTimecode, hideControls: playerTimecode != nil)
                     Self.settled = true
                     completion?()
                 }
@@ -241,12 +241,24 @@ struct ScreenshotScene: Codable, Equatable {
         await until(() => v.readyState >= 2, 5000);
     }
     v.pause();
+    // A store still shows the picture, not the transport bar and volume pill WebKit draws on
+    // hover: drop the attribute and hide the pseudo-elements, so a pointer over the window
+    // cannot bring them back.
+    if (hideControls) {
+        v.controls = false;
+        v.removeAttribute('controls');
+        const st = document.createElement('style');
+        st.textContent = 'video::-webkit-media-controls, video::-webkit-media-controls-enclosure, ' +
+            'video::-webkit-media-controls-panel { display: none !important; -webkit-appearance: none; }';
+        document.head.appendChild(st);
+    }
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     // Stable means two readings 600 ms apart agree: nothing is advancing the clip.
     const first = v.currentTime;
     await new Promise(r => setTimeout(r, 600));
     const out = snap(v.paused && v.currentTime === first ? 'paused' : 'moving', v);
     out.wanted = seconds;
+    out.controlsHidden = !v.controls && !v.hasAttribute('controls');
     return out;
     """
 
@@ -254,10 +266,21 @@ struct ScreenshotScene: Codable, Equatable {
     /// capture can be judged without a screen. Nil for a scene with no player.
     @MainActor static var playerReport: [String: Any]?
 
+    /// Moves the pointer just below-left of `window`, on the same screen, so no hover state
+    /// survives into the shot. Scene-only; the capture owns the machine while it runs.
+    @MainActor
+    static func parkPointer(outside window: NSWindow) {
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
+        let x = max(screen.frame.minX + 4, window.frame.minX - 40)
+        let y = max(screen.frame.minY + 4, window.frame.minY - 40)
+        CGWarpMouseCursorPosition(CGPoint(x: x, y: primaryHeight - y))
+    }
+
     /// Finds the popout (up to 15 s), parks the player, then lets the window draw. Logs the
     /// outcome; a failure leaves the player as it was rather than blocking the scene.
     @MainActor
-    static func parkPlayer(at seconds: Double?) async {
+    static func parkPlayer(at seconds: Double?, hideControls: Bool = false) async {
         var player: WKWebView?
         for _ in 0..<30 {
             player = NSApp.windows.compactMap { $0.contentView as? PlayerWebView }.first
@@ -276,11 +299,12 @@ struct ScreenshotScene: Codable, Equatable {
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
         let result = try? await player.callAsyncJavaScript(
-            parkPlayerScript, arguments: ["seconds": seconds.map { $0 as Any } ?? NSNull()],
+            parkPlayerScript, arguments: ["seconds": seconds.map { $0 as Any } ?? NSNull(), "hideControls": hideControls],
             in: nil, contentWorld: .page)
         let report = (result as? [String: Any]) ?? ["outcome": "script-failed"]
         playerReport = report
         NSLog("screenshot scene: player \(report["outcome"] as? String ?? "?") \(report)")
+        if hideControls, let window = player.window { Self.parkPointer(outside: window) }
         // Let the compositor present the paused frame before any file says "ready".
         try? await Task.sleep(nanoseconds: 700_000_000)
     }

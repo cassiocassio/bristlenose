@@ -73,6 +73,13 @@ final class ScreenshotSceneTests: XCTestCase {
         XCTAssertEqual(player["outcome"] as? String, "paused")
         XCTAssertEqual(player["currentTime"] as? Double, 452.0)
     }
+    func testParkScriptHidesControlsOnlyWhenAsked() {
+        let s = ScreenshotScene.parkPlayerScript
+        XCTAssertTrue(s.contains("if (hideControls)"))
+        XCTAssertTrue(s.contains("v.controls = false"))
+        XCTAssertTrue(s.contains("-webkit-media-controls"))
+        XCTAssertTrue(s.contains("out.controlsHidden"))
+    }
     func testParkScriptWaitsForTheLoadedPageAndChecksStability() {
         // The first real capture ran the script on about:blank and got "no-video": it must wait
         // for the element, wait for real playback before pausing, and report whether it holds.

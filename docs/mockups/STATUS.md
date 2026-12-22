@@ -21,6 +21,9 @@ The corpus is **tracked mockups plus any gitignored one present on disk** — ni
 carry verbatim participant speech and so cannot be committed to a public repo, but
 they have a lifecycle worth recording and the gate requires a row for each. A file
 that is untracked and not ignored is work in flight and is deliberately exempt.
+The other side of that exemption: a row for a file you have not yet `git add`ed fails
+as "names a file that does not exist", so stage the new mockup before running the
+gate (found 4 Dec 2026).
 Note the gate can only check that second class on a machine that holds them: CI
 never checks out an ignored file.
 

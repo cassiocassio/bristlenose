@@ -311,3 +311,5 @@ Gaps this exposes: the native window sizes differ from each other and from the 1
 **Owner, 22 Dec: the AppKit sidebar is the only sidebar to show.** The SwiftUI sidebar (`LensRail` above a `List`) is deprecated; shipping it as the default was a mistake that came from the flag being default-off. Every screenshot shows the AppKit sidebar. The shipped builds still default to SwiftUI until the cutover (flag default on, SwiftUI path deleted) is done; that is a code change to scope and prove separately, and it affects the next binary.
 
 **Owner, 22 Dec: Mon 28 Dec stays as the working guess for the next release.** Not a hard freeze and not tied to the store submission date; it is when we might plausibly cut the next binary. Plans work back from it: the sidebar cutover and the about set should be ready by then if possible.
+
+**Owner, 22 Dec: no schedule.** No target dates, no freeze, no work-back plan. Apple's review is out of our hands and it is Christmas. The about set, the store set and the rest get done when they get done, in the order the owner points at; the 28 Dec guess is dropped as a driver.

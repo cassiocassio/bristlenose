@@ -618,8 +618,10 @@ def test_subscription_strings_go_only_with_their_flag(tmp_path, monkeypatch):
 
 def test_push_never_deletes_and_never_submits():
     src = SCRIPT.read_text(encoding="utf-8")
+    # The one delete is a screenshot, behind `shots --replace --apply --version`.
+    dels = [ln for ln in src.splitlines() if '"DELETE"' in ln]
+    assert len(dels) == 1 and "/v1/appScreenshots/" in dels[0], dels
     for forbidden in (
-        '"DELETE"',
         "reviewSubmission",
         "appStoreVersionSubmission",
         "submitForReview",
@@ -728,6 +730,13 @@ class FakeShots(FakeASC):
 
     def send(self, method, path, body):
         self.sent.append((method, path, body))
+        if method == "DELETE" and path.startswith("/v1/appScreenshots/"):
+            sid = path.split("/")[3]
+            del self.shots[sid]
+            for st in self.sets.values():
+                if sid in st["shots"]:
+                    st["shots"].remove(sid)
+            return {}
         a = body["data"].get("attributes", {})
         if path == "/v1/appScreenshotSets":
             sid = f"SET{len(self.sets)}"
@@ -843,6 +852,55 @@ def test_shots_never_replace_existing_screenshots(tmp_path, monkeypatch, capsys)
     assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 1
     assert fake.sent == [] and fake.puts == []
     assert "needs a delete, which this tool never does" in capsys.readouterr().out
+
+
+def _old_set(fake):
+    fake.sets["OLD"] = {"vl": "V-de", "shots": ["S-old"]}
+    fake.shots["S-old"] = {
+        "fileName": "someone-elses.png",
+        "sourceFileChecksum": "x",
+        "assetDeliveryState": {"state": "COMPLETE"},
+    }
+
+
+def test_shots_replace_dry_run_plans_and_touches_nothing(tmp_path, monkeypatch, capsys):
+    fake = FakeShots()
+    _old_set(fake)
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    assert run_shots(fake, shots, tmp_path, replace=True) == 0
+    assert fake.sent == [] and fake.puts == []
+    out = capsys.readouterr().out
+    assert "REPLACE de-DE" in out and "someone-elses.png" in out and "Dry run" in out
+
+
+def test_shots_replace_apply_swaps_without_duplicating(tmp_path, monkeypatch, capsys):
+    import json
+
+    fake = FakeShots()
+    _old_set(fake)
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    monkeypatch.setattr(asc.time, "sleep", lambda s: None)
+    assert run_shots(fake, shots, tmp_path, replace=True, apply=True, version="0.50.0") == 0
+    assert [fake.shots[s]["fileName"] for s in fake.sets["OLD"]["shots"]] == [
+        "de-DE-01.png",
+        "de-DE-02.png",
+        "de-DE-03.png",
+    ]
+    assert "S-old" not in fake.shots
+    receipt = json.loads(next((tmp_path / "snapshots").glob("shots-*.json")).read_text())
+    assert receipt["locales"][0]["removed"][0]["fileName"] == "someone-elses.png"
+    # a second run finds the same frames and does nothing
+    n = len(fake.sent)
+    assert run_shots(fake, shots, tmp_path, replace=True, apply=True, version="0.50.0") == 0
+    assert len(fake.sent) == n
+
+
+def test_shots_replace_never_deletes_without_apply_and_version(tmp_path, monkeypatch, capsys):
+    fake = FakeShots()
+    _old_set(fake)
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    assert run_shots(fake, shots, tmp_path, replace=True, apply=True) == 1
+    assert fake.sent == [] and "S-old" in fake.shots
 
 
 def test_shots_already_there_are_skipped(tmp_path, monkeypatch, capsys):

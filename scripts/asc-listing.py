@@ -13,9 +13,13 @@ Usage:
   scripts/asc-listing.py push   [--dir DIR] [--live DIR] [--only LOCALE] [--subscriptions]
                                 [--apply --version X.Y.Z]       dry run by default; --apply writes
                                                                 to the version you name, no other
-  scripts/asc-listing.py shots  [--shots DIR] [--only LOCALE] [--apply --version X.Y.Z]
+  scripts/asc-listing.py shots  [--shots DIR] [--only LOCALE] [--replace] [--apply --version X.Y.Z]
                                                                 upload submission-screenshots/<locale>/
-                                                                as each locale's Mac screenshot set
+                                                                as each locale's Mac screenshot set;
+                                                                --replace swaps a set that already holds
+                                                                other frames (deletes them first, after
+                                                                saving their names and checksums to a
+                                                                receipt); never without --apply
 
 push writes on top of the last pull only (it stops if the version or any live field changed
 since), refuses what App Store Connect's version state forbids (in review: promotional text
@@ -475,7 +479,7 @@ class Api:
     def get(self, path: str) -> dict:
         return self.request("GET", path)
 
-    def send(self, method: str, path: str, body: dict) -> dict:
+    def send(self, method: str, path: str, body: dict | None) -> dict:
         return self.request(method, path, body)
 
 
@@ -962,7 +966,7 @@ def local_shots(shots: Path, loc: str) -> list[Path]:
 
 
 def plan_shots(
-    api, snap: dict, shots: Path, locs: list[str]
+    api, snap: dict, shots: Path, locs: list[str], replace: bool = False
 ) -> tuple[list[dict], list[str], list[str]]:
     """Per locale: upload the frames into a new Mac screenshot set, skip a locale whose set
     already holds exactly these files, refuse anything that would need a delete."""
@@ -1003,6 +1007,18 @@ def plan_shots(
                 skipped.append(loc)
             elif not have:
                 plans.append({"locale": loc, "set": mac[0]["id"], "vl": vl, "files": files})
+            elif replace:
+                old = [
+                    {
+                        "id": x["id"],
+                        "fileName": x["attributes"].get("fileName"),
+                        "sourceFileChecksum": x["attributes"].get("sourceFileChecksum"),
+                    }
+                    for x in have
+                ]
+                plans.append(
+                    {"locale": loc, "set": mac[0]["id"], "vl": vl, "files": files, "replace": old}
+                )
             else:
                 refused.append(
                     f"{loc}: its Mac screenshot set already holds {len(have)} other screenshot(s); "
@@ -1092,11 +1108,13 @@ def cmd_shots(
     api=None,
     put: Putter | None = None,
     live: Path | None = None,
+    replace: bool = False,
 ) -> int:
     """Upload each locale's frames from submission-screenshots/<locale>/ as its Mac set.
 
     Dry run by default; --apply --version X.Y.Z uploads to that version only. en-GB (the
-    submitted set) and locales without frames are left alone; nothing is ever deleted."""
+    submitted set) and locales without frames are left alone; nothing is deleted unless --replace
+    is given, which swaps a locale's existing frames for these (and then only with --apply)."""
     c = conf()
     if api is None:
         need = ("BRISTLENOSE_ASC_KEY_ID", "BRISTLENOSE_ASC_ISSUER_ID", "BRISTLENOSE_ASC_APPLE_ID")
@@ -1115,17 +1133,26 @@ def cmd_shots(
         sorted(
             p.name
             for p in shots.iterdir()
-            if p.is_dir() and p.name != "en-GB" and (not only or p.name == only)
+            if p.is_dir()
+            and (p.name != "en-GB" or (replace and only == "en-GB"))
+            and (not only or p.name == only)
         )
         if shots.exists()
         else []
     )
-    plans, refused, skipped = plan_shots(api, snap, shots, locs)
+    plans, refused, skipped = plan_shots(api, snap, shots, locs, replace)
     v = snap["version"]
     print(f"version {v['versionString']} {v['state']}")
     for pl in plans:
         how = "new set" if pl["set"] is None else "empty set"
-        print(f"  UPLOAD {pl['locale']:8} {how}: {len(pl['files'])} frames")
+        if pl.get("replace"):
+            gone = ", ".join(str(o["fileName"]) for o in pl["replace"])
+            print(
+                f"  REPLACE {pl['locale']:8} delete {len(pl['replace'])} ({gone}), "
+                f"then upload {len(pl['files'])} frames"
+            )
+        else:
+            print(f"  UPLOAD {pl['locale']:8} {how}: {len(pl['files'])} frames")
     for loc in skipped:
         print(f"  same   {loc:8} already holds these frames")
     for r in refused:
@@ -1160,6 +1187,12 @@ def cmd_shots(
     out = out_dir / f"shots-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
     for pl in plans:
         try:
+            if pl.get("replace"):
+                # Save what is about to go, then delete, then upload: the receipt is the way back.
+                receipt["locales"].append({"locale": pl["locale"], "removed": pl["replace"]})
+                out.write_text(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+                for o in pl["replace"]:
+                    api.send("DELETE", f"/v1/appScreenshots/{o['id']}", None)
             probs = upload_set(api, put, pl)
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", "replace")[:300] if hasattr(e, "read") else ""
@@ -1221,6 +1254,7 @@ def main(argv: list[str]) -> int:
             apply="--apply" in rest,
             version=opt("--version", None),
             live=Path(live),
+            replace="--replace" in rest,
         )
     if cmd == "push":
         return cmd_push(

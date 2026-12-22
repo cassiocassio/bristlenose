@@ -212,6 +212,9 @@ Run `codesign -d --entitlements - "$APP"`:
     done
   ```
   (Not `xargs -I`: BSD xargs caps the substituted command at 255 bytes, and bundle paths overflow it.)
+  The repo's gate for this is `desktop/scripts/check-accelerate-imports.sh <App.app>`, which is row 6h ("Accelerate imports") of `desktop/scripts/check-pkg-shippable.sh <pkg>`. Run the script rather than retyping the loop above. It still fails the kept 7297 archive (`desktop/build/Bristlenose-7297-rejected.xcarchive`), and that is the quickest proof it has not gone soft.
+  **The 43 names Apple listed for 7297** (automated message, 1 Dec 2026): `_caxpy _ccopy _cgemm _cgemv _cswap _ctrsm _ctrsv _dasum _daxpy _dcabs1_ _dcopy _dgemm _dgemv _dnrm2 _dswap _dtrsm _dtrsv _dzasum _dznrm2 _icamax _idamax _isamax _izamax _lsame_ _sasum _saxpy _scasum _scnrm2 _scopy _sgemm _sgemv _snrm2 _sswap _strsm _strsv _xerbla_array__ _zaxpy _zcopy _zgemm _zgemv _zswap _ztrsm _ztrsv`. When Apple sends a list, match it against a build's imports by **exact name** (`nm -u` per Mach-O, then `grep -F -x -f list`). `grep -w` treats `$` as a word break, so numpy's public `_ccopy$NEWLAPACK$ILP64` falsely matches `_ccopy`. A list identical to a known build's set says which binary Apple scanned. Before rebuilding, read the build number and date on the message in App Store Connect: on 22 Dec 2026 the 1 Dec text, pasted again from the same submission thread, was taken at first for a new rejection.
+  **scipy, numba and llvmlite are in `.venv-sidecar` by design**, because mlx-whisper requires them. They are kept out of the bundle by the spec's `excludes` (`desktop/bristlenose-sidecar.spec`, "numba, llvmlite and scipy"). Their presence in the venv is not a finding. Their presence in the built bundle is.
   The fix is to drop the module (a wheel nobody imports at runtime), never to "update the library" as Apple's boilerplate suggests: the plain names are how those wheels are built.
 
 ## How you report
@@ -514,6 +517,7 @@ Ground truth from getting Bristlenose (a sandboxed macOS app wrapping a PyInstal
 **App Review automated pass (after a clean upload, before any human looks; arrives as an "automated message" in Resolution Center, so local checks and ASC processing both passed):**
 - 0.49.0 build 7297, 1 Dec 2026, 2.5.1: 43 plain BLAS/LAPACK symbols imported from Accelerate by scipy extension modules. Fixed by dropping scipy from the sidecar (`bf997b4e7`). Check: BOT § Mach-O sanity.
 - Same build, 2.4.5: `network.server` "does not appear to have matching functionality", because the listener lives in the `inherit` child, not the host. The key is needed; answered with a review-notes justification (§8).
+- 0.49.0 build 7349, 21 Dec 2026, **human** review, 2.4.5(i) only: "describe how and where the app uses" `network.server`, no new binary needed. The 1 Dec reply explained the mechanism but not where a reviewer sees it. 2.5.1 was not cited, so the scipy fix held. The second reply leads with the visible report and an `lsof` check (`-c` is a prefix match, so `-c bristlenose` finds `bristlenose-sidecar`).
 - Lesson for both: the automated pass scans every Mach-O for symbols, and judges entitlements against the host binary only. Run the Accelerate check and write the child-process entitlement notes before every submission, not after a rejection.
 
 **Deterministic config gates (fix in Release build settings before uploading):**

@@ -887,7 +887,7 @@ def test_shots_replace_apply_swaps_without_duplicating(tmp_path, monkeypatch, ca
         "de-DE-03.png",
     ]
     assert "S-old" not in fake.shots
-    receipt = json.loads(next((tmp_path / "snapshots").glob("shots-*.json")).read_text())
+    receipt = json.loads(next((tmp_path / "snapshots").glob("shots-*.json")).read_text(encoding="utf-8"))
     assert receipt["locales"][0]["removed"][0]["fileName"] == "someone-elses.png"
     # a second run finds the same frames and does nothing
     n = len(fake.sent)

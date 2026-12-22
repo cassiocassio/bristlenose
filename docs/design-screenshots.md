@@ -313,3 +313,5 @@ Gaps this exposes: the native window sizes differ from each other and from the 1
 **Owner, 22 Dec: Mon 28 Dec stays as the working guess for the next release.** Not a hard freeze and not tied to the store submission date; it is when we might plausibly cut the next binary. Plans work back from it: the sidebar cutover and the about set should be ready by then if possible.
 
 **Owner, 22 Dec: no schedule.** No target dates, no freeze, no work-back plan. Apple's review is out of our hands and it is Christmas. The about set, the store set and the rest get done when they get done, in the order the owner points at; the 28 Dec guess is dropped as a driver.
+
+**Owner, 22 Dec: the sequence.** (1) Bring the about page up to date as a HELD-BACK version, with lots of QA before that design and its images are deployed. (2) Be ready to build the complete new App Store set, in all languages, for exactly the version that ends up being re-submitted to Apple. (3) Keep going on automated screenshots, dark and light, in English, one for every docs page that deserves one. Order, not dates.

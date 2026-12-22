@@ -88,6 +88,8 @@ The bundled FastAPI/uvicorn report server bound to `127.0.0.1` still needs `com.
 
 **But App Review's automated pass cannot see that use, and rejects for it (2.4.5, build 7297, 1 Dec 2026):** "includes the com.apple.security.network.server entitlement but does not appear to have matching functionality". The scan reads the host executable, and the host never binds: the listener lives in the `inherit` child. Removing the key is wrong (the report dies). The answer is to justify it **before** submission, in App Review Information ▸ Notes, and in a Resolution Center reply if it is flagged anyway: which binary listens (path inside the bundle), that it binds `127.0.0.1` only, that it gets the key through `inherit`, what breaks without it (`deny network-bind`), and where the reviewer sees it working. The general rule: **every entitlement whose use lives in a child process, rather than in the host binary, needs a sentence in the review notes**, or the scanner reads it as unused.
 
+**A note alone did not hold (7349, 21 Dec 2026):** a human reviewer asked again for "how and where". For an entitlement used only by a child process, lead with what the reviewer can see and check: the user-visible feature it serves; a Terminal command that shows it (`lsof -nP +c 0 -a -c bristlenose -iTCP -sTCP:LISTEN 2>/dev/null`, one `bristlenose-sidecar … 127.0.0.1:<port> (LISTEN)` line per open project); a short screen recording of a sample project, never a real study; and one sentence on why it is the minimum. If that still fails, the fallback is a binary the scan can read: the host opens the 127.0.0.1 socket and hands it to the child (`posix_spawn` with `adddup2`, because Foundation `Process` passes only fds 0–2).
+
 ### 9. Runtime sandbox self-inflicted wounds (these crash on the *user's* machine, = §2.1)
 
 The sandbox strips the environment your dev machine had. Audit for:
@@ -516,7 +518,7 @@ Ground truth from getting Bristlenose (a sandboxed macOS app wrapping a PyInstal
 
 **App Review automated pass (after a clean upload, before any human looks; arrives as an "automated message" in Resolution Center, so local checks and ASC processing both passed):**
 - 0.49.0 build 7297, 1 Dec 2026, 2.5.1: 43 plain BLAS/LAPACK symbols imported from Accelerate by scipy extension modules. Fixed by dropping scipy from the sidecar (`bf997b4e7`). Check: BOT § Mach-O sanity.
-- Same build, 2.4.5: `network.server` "does not appear to have matching functionality", because the listener lives in the `inherit` child, not the host. The key is needed; answered with a review-notes justification (§8).
+- Same build, 2.4.5: `network.server` "does not appear to have matching functionality", because the listener lives in the `inherit` child, not the host. The key is needed; answered with a review-notes justification (§8). It was not enough: see the 21 Dec entry.
 - 0.49.0 build 7349, 21 Dec 2026, **human** review, 2.4.5(i) only: "describe how and where the app uses" `network.server`, no new binary needed. The 1 Dec reply explained the mechanism but not where a reviewer sees it. 2.5.1 was not cited, so the scipy fix held. The second reply leads with the visible report and an `lsof` check (`-c` is a prefix match, so `-c bristlenose` finds `bristlenose-sidecar`).
 - Lesson for both: the automated pass scans every Mach-O for symbols, and judges entitlements against the host binary only. Run the Accelerate check and write the child-process entitlement notes before every submission, not after a rejection.
 

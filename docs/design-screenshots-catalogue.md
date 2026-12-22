@@ -1,7 +1,7 @@
 ---
-status: working catalogue, proposed 12 Dec 2026; nothing built; drafted overnight by three research agents reading the docs pages and the UI strings, merged by hand. Treat every row as a proposal to react to.
-last-trued: 2026-12-12
-trued-against: bristlenose-website content/index.html and docs-src/*.md (12 Dec 2026), bristlenose/locales/en/*, design-screenshots.md
+status: working catalogue, proposed 12 Dec 2026, revised 22 Dec for agenda 3 (Part 0: every docs page that describes UI gets an image; supersedes the 'many pages need none' counts below); nothing built; drafted overnight by three research agents reading the docs pages and the UI strings, merged by hand. Treat every row as a proposal to react to.
+last-trued: 2026-12-22
+trued-against: bristlenose-website docs-src/*.md (all 40 pages, 22 Dec 2026), content/index.html (12 Dec), bristlenose/locales/en/*, design-screenshots.md (22 Dec agenda 3), desktop/Bristlenose/Bristlenose/ScreenshotScene.swift (22 Dec)
 ---
 
 # Screenshot catalogue: the homepage and every docs page
@@ -11,13 +11,13 @@ What each homepage row, carousel and docs page needs, defined from the text it i
 ## Counts
 
 - **Homepage:** 12 rows, 7 of them carousels, about 20 images today (all on the old IKEA data, no alt text).
-- **Docs, 40 pages:** **39 firm image shots** across the three groups below (group A 11, group B 14, group C 14), plus 4 conditional or deferred (1 in B, 3 in C), each a light and dark pair. Many pages need none: words suffice, or they reuse another page's shot by id.
+- **Docs, 40 pages (revised 22 Dec, see Part 0: 37 describe UI and all get an image; 53 firm shots, 43 pairs plus 10 text blocks):** the original 12 Dec count was **39 firm image shots** across the three groups below (group A 11, group B 14, group C 14), plus 4 conditional or deferred (1 in B, 3 in C), each a light and dark pair. Many pages need none: words suffice, or they reuse another page's shot by id.
 - **Terminal transcripts:** six, to publish as copyable text blocks, not images.
 - **Native vs web:** roughly 2 in 3 of the docs shots are native Mac window or sheet states; the rest are web report content a Playwright driver can reach.
 
 ## What the three groups agree on
 
-1. **Most pages deserve few shots.** The D1 ladder holds: of 40 pages, several need none (configuration, cloud-or-local, tag-for-meaning, codebook-frameworks, how-it-works, academic-sources, research-foundations, languages, redact-pii, set-up-other-providers).
+1. ~~**Most pages deserve few shots.**~~ **Superseded 22 Dec by agenda 3 (Part 0):** a page that describes UI always shows it at least once; the D1 ladder now decides *which* image and whether it is a reuse, not whether there is one. The 12 Dec text was: the D1 ladder holds: of 40 pages, several need none (configuration, cloud-or-local, tag-for-meaning, codebook-frameworks, how-it-works, academic-sources, research-foundations, languages, redact-pii, set-up-other-providers).
 2. **The five provider pages share one set** of Bristlenose-side shots (the LLM Provider pane, the out-of-credit notice), owned by set-up-claude and reused by id on the ChatGPT and Gemini pages. Everything on the provider's own site, billing and spend limits stays words.
 3. **Terminal output is text**, captured once from the frozen run and pasted in, not photographed.
 
@@ -58,6 +58,198 @@ From group C's list, widened by A and B: an observer session (`o1`); display nam
 
 ---
 
+## Part 0. Agenda 3: every page that describes UI shows it (22 Dec 2026)
+
+**Owner's rule (22 Dec):** browsing the docs should feel like using the app. A reader mid-task should recognise they are in the right place and have a picture of what they are about to do, so the picture sets expectations that words cannot. **Every docs page that talks about a piece of UI carries at least one image**, a light and dark pair, cropped by element (selector plus padding), native chrome only where the native part is the subject. English first.
+
+**This overrides every "No screenshot: words suffice" verdict, and the "many pages need none" count, in Part 2 below.** The old per-shot reasoning (state, crop, why) in Part 2 still stands for the shots it defines; what changed is which pages get a picture at all. A page with no UI says so in one line. The machine-readable twin of this part is `docs/private/screenshots-spike/docs/shots.docs.yaml` (private, gitignored); the tables here are generated from it.
+
+### Verdict
+
+- **40 docs pages; 37 describe UI and get at least one image.** Exempt, one line each: `academic-sources` (a bibliography), `research-foundations` (provenance prose), `cloud-or-local` (a decision page: the only UI it touches is the choice the setup pages show; it may cite `set-up-claude-llm-pane` for free, an owner call).
+- **Six pages have no Mac window to photograph** (`cli`, `set-up-other-providers`, `redact-pii`, `supported-files`, `output-files`, `the-pipeline`). Their hero is a **terminal transcript published as a text block**, which the site can style as a terminal panel. That is an owner ruling (O4 below): if a text block does not count as 'an image', these six pages need rendered terminal images in both themes and the terminal engine changes.
+- **53 firm shots (43 light/dark pairs = 86 image files, 10 text blocks), 34 of them heroes**; 5 deferred and 1 conditional on top. Earlier catalogue: 39 firm. The growth is the pages it had ruled 'no shot' (`languages`, `how-it-works`, `tag-for-meaning`, `codebook-frameworks`, `configuration`, `cli`, `supported-files`, `output-files`, `redact-pii`, `set-up-other-providers`, `windows`, `privacy`, `the-pipeline`) now getting a hero, most by **reusing an id**, not a new capture.
+- **Hero status across 37 pages:** 12 ready (capturable with the hook and driver as built, once the study is frozen and the web driver exists), 18 need a new scene-hook capability or terminal capture, 5 wait on study content, 2 are free reuse.
+- **Per release this is 86 images to re-shoot and pixel-diff** (plus 10 text blocks to re-run), on top of the store set and the home rows; the manifest status field is what the contact sheet reads.
+
+### Summary: every page
+
+Hero = the one image a reader must get. 'Scene needs' are the scene-hook capabilities (H*) the hero lacks; 'Blocked on' is everything else (W web driver, T terminal engine, F study content, O owner or text fix). Status: `ready` = capturable on today's hook and the planned web driver; `reuse` = no new capture.
+
+| Page | UI? | Hero shot id | Engine | Scene needs | Blocked on | Hero status |
+|---|---|---|---|---|---|---|
+| academic-sources | no | none (exempt) | — | — | — | exempt |
+| research-foundations | no | none (exempt) | — | — | — | exempt |
+| cloud-or-local | no | none (exempt) | — | — | — | exempt |
+| install | yes | `install-settings-transcription` | native | — | — | ready |
+| welcome | yes | `welcome-feedback-modal` | web | — | W2 | ready |
+| first-analysis | yes | `first-analysis-quotes-page` | web | — | F7 | ready |
+| run-an-analysis | yes | `run-an-analysis-sidebar-progress` | native | H3 | O3 | needs-hook |
+| windows | yes | `windows-file-menu` | menu | H10 | — | needs-hook |
+| cli | yes | `cli-help` | terminal (text) | — | T1, O4 | needs-hook |
+| configuration | yes | `set-up-claude-llm-pane` | native | H1 | O3 | needs-hook |
+| supported-files | yes | `supported-files-folder-tree` | terminal (text) | — | T1, O4 | needs-hook |
+| output-files | yes | `output-files-tree` | terminal (text) | — | T1, O4 | needs-hook |
+| the-pipeline | yes | `the-pipeline-cli-progress` | terminal (text) | — | T1, O4 | reuse |
+| import-recordings | yes | `import-recordings-list` | native | H2 | — | needs-hook |
+| recording-permissions | yes | `recording-permissions-status-column` | native | H2 | — | needs-hook |
+| teams-admin-approval | yes | `teams-admin-approval-copy-link` | native | H2 | O3 | needs-hook |
+| set-up-claude | yes | `set-up-claude-llm-pane` | native | H1 | O3 | needs-hook |
+| set-up-chatgpt | yes | `set-up-claude-llm-pane` | native | H1 | O3 | needs-hook |
+| set-up-gemini | yes | `set-up-claude-llm-pane` | native | H1 | O3 | needs-hook |
+| set-up-azure | yes | `set-up-azure-pane` | native | H1 | O3 | needs-hook |
+| set-up-ollama | yes | `set-up-ollama-model-chooser` | native | H7 | — | needs-hook |
+| set-up-other-providers | yes | `set-up-other-providers-configure` | terminal (text) | — | T1, O4 | needs-hook |
+| connect-an-agent | yes | `connect-an-agent-mcp-settings` | native | H8 | — | needs-hook |
+| anonymous-analytics | yes | `anonymous-analytics-settings-general` | native | — | — | ready |
+| privacy | yes | `anonymous-analytics-first-run-disclosure` | native | H5 | — | needs-hook |
+| languages | yes | `languages-settings-pane` | native | — | O1 | ready |
+| appearance | yes | `appearance-palette-edo` | web | — | W2 | ready |
+| keyboard-shortcuts | yes | `keyboard-shortcuts-focus-selection` | web | — | W2 | ready |
+| redact-pii | yes | `redact-pii-summary` | terminal (text) | — | T1, O4 | needs-hook |
+| read-transcripts | yes | `read-transcripts-transcript` | web | — | W2, F3 | needs-freeze |
+| how-it-works | yes | `how-it-works-quotes-overview` | web | — | — | ready |
+| tag-for-meaning | yes | `use-codebooks-tag-picker` | web | — | W2, F2 | needs-freeze |
+| use-codebooks | yes | `use-codebooks-left-panel` | web | — | F2 | needs-freeze |
+| codebook-frameworks | yes | `use-codebooks-browse` | web | — | F2, O3 | needs-freeze |
+| signals | yes | `signals-cards` | web | — | F5 | needs-freeze |
+| share-report | yes | `share-report-export-dialog` | web | — | W2 | ready |
+| export-quotes | yes | `export-quotes-menu-web` | web | — | W2, F7 | ready |
+| export-clips | yes | `export-clips-menu-web` | reuse | — | W2, F7 | reuse |
+| send-to-miro | yes | `send-to-miro-board-form-web` | web | — | W3, O3 | ready |
+| miro-app | yes | `miro-app-export-tab` | web | — | — | ready |
+
+### What the reader should see on arrival (hero, per page)
+
+The 'you should see this' moment for each hero. State, crop selector and pair live in the manifest; the detailed rationale for shots that existed before agenda 3 is in Part 2 under the shot's id.
+
+- **install** (`install-settings-transcription`): the Transcription pane as the reader meets it: the Whisper row with its Download Now button, so 'nothing happens until I press it' is understood before they press it.
+- **welcome** (`welcome-feedback-modal`): the five faces with Good chosen, the empty message box and the anonymous note: they know what 'pick a face, write a line, send' looks like before they click.
+- **first-analysis** (`first-analysis-quotes-page`): the Quotes page: a section heading and three quote cards from p1, p2, p3, one starred; 'this is what I get at the end'.
+- **run-an-analysis** (`run-an-analysis-sidebar-progress`): the sidebar row mid-run with its ring and 'Transcribing · 2 of 3 · ~1 min left', stop cross showing on hover.
+- **windows** (`windows-file-menu`): the File menu open on New Window ⌘⌥N; the reader sees the menu item they are about to use.
+- **cli** (`cli-help`): the command list that `bristlenose --help` prints, as the reader will see it in their own terminal.
+- **configuration** (`set-up-claude-llm-pane`): the Mac Settings pane the page's info box points at (Claude selected, Online); the CLI part below is text.
+- **supported-files** (`supported-files-folder-tree`): a three-line tree: p1.mp4 and p1.vtt are one session, p2.m4a another, p3.docx a third.
+- **output-files** (`output-files-tree`): the real bristlenose-output tree two levels deep, the hidden .bristlenose folder visible.
+- **the-pipeline** (`the-pipeline-cli-progress`): the progress a run prints, stage lines with checkmarks and the est. cost line.
+- **import-recordings** (`import-recordings-list`): the whole import window: Window and Filter at the top, seven columns, footer arithmetic, Import 3 Recordings enabled.
+- **recording-permissions** (`recording-permissions-status-column`): one list holding every 'can't fetch' state: an organiser's name where the checkbox would be, Needs access, Unavailable, Not recorded, and a normal row.
+- **teams-admin-approval** (`teams-admin-approval-copy-link`): 'Sign-in didn't finish' with Try Again and Copy Link for IT; the researcher's half of the page, in the app's own words.
+- **set-up-claude** (`set-up-claude-llm-pane`): Settings ▸ LLM Provider, Claude selected and Online, key masked; 'this is where the key goes and what success looks like'.
+- **set-up-chatgpt** (`set-up-claude-llm-pane`): the same pane, captioned 'shown with Claude; the pane is the same for each provider'.
+- **set-up-gemini** (`set-up-claude-llm-pane`): the same pane, captioned as above.
+- **set-up-azure** (`set-up-azure-pane`): the Azure pane with Endpoint, Deployment name and API version in the page's own example values.
+- **set-up-ollama** (`set-up-ollama-model-chooser`): the on-device model chooser with the recommended row marked and a too-big model dimmed, tuned to 32 GB.
+- **set-up-other-providers** (`set-up-other-providers-configure`): the configure prompt with hidden key entry, the 'Analysis: mistral:… via any-llm' first line and a doctor result, as copyable text.
+- **connect-an-agent** (`connect-an-agent-mcp-settings`): Settings ▸ MCP Agents: the Agent picker on Claude Desktop, one switch for Anonymise, Opholdsstue in the table, Install Plugin ready.
+- **anonymous-analytics** (`anonymous-analytics-settings-general`): the two Settings rows, news on and analytics off, with the wording the user will read at the switch.
+- **privacy** (`anonymous-analytics-first-run-disclosure`): the first-run AI Analysis sheet, the app's own Sent and Never sent lists.
+- **languages** (`languages-settings-pane`): the Language row in Settings ▸ Appearance with its 'report content is not translated' legend.
+- **appearance** (`appearance-palette-edo`): the same three quote cards in the Edo palette, light and dark; the default palette and Focus Mode off/on beside it.
+- **keyboard-shortcuts** (`keyboard-shortcuts-focus-selection`): four cards in two columns, one with the cursor, two selected, one starred: three looks the tables name but never show.
+- **redact-pii** (`redact-pii-summary`): a pii_summary excerpt (Timecode, Type, Original, Replaced with, Score) with fictional values, as text.
+- **read-transcripts** (`read-transcripts-transcript`): a transcript with its sticky header, journey chain, muted moderator turn, knocked-back context and a margin annotation.
+- **how-it-works** (`how-it-works-quotes-overview`): the Quotes lens grouped into sections and themes: the structures the page names, in one picture.
+- **tag-for-meaning** (`use-codebooks-tag-picker`): the tag picker open on a quote with coloured group headers; where the method turns into a keypress.
+- **use-codebooks** (`use-codebooks-left-panel`): the Codebooks lens: Default auto-tags, Manual tags, Frameworks, Norman on with a pending count, a second framework off.
+- **codebook-frameworks** (`use-codebooks-browse`): the Codebook Library cards: title, author, size, one installed, one not.
+- **signals** (`signals-cards`): two signal cards with chips, three metrics, voices count and evidence, one carrying a flag.
+- **share-report** (`share-report-export-dialog`): the Export report dialog with 'Remove participant names from labels' unchecked and its hint.
+- **export-quotes** (`export-quotes-menu-web`): the Export menu open: Copy Quotes, Save as Spreadsheet, Extract Video Clips…, with All / Selected / Starred counts.
+- **export-clips** (`export-clips-menu-web`): the Extract Video Clips group alone: burn-subtitles checkbox and the three scope rows.
+- **send-to-miro** (`send-to-miro-board-form-web`): the connected board form: account and team named, Board name, Sticky colours, Create board.
+- **miro-app** (`miro-app-export-tab`): the Miro app tab stack: Once / either / or / then.
+
+### New shots agenda 3 adds (not in Part 2)
+
+| id | Page | State | Crop | Engine | Cost |
+|---|---|---|---|---|---|
+| `windows-file-menu` | windows | File menu open on New Window (⌘⌥N), and as a second crop the sidebar context menu on Open in New Window | menu bar region, tight on the open menu | menu | H10: a menu cannot be shot by window id; region capture on the host preflight Space |
+| `languages-settings-pane` | languages | Settings ▸ Appearance, Language row only (picker closed) | the Language row plus its legend, pad 12 | native | none: `settings:appearance` exists; crop to the row so the 8-vs-2 palette question is not in frame |
+| `appearance-settings-pane` | appearance | Settings ▸ Appearance whole pane | pane | native | owner: the picker lists eight palettes, the page two (O1) |
+| `how-it-works-quotes-overview` | how-it-works | Quotes lens grouped by theme: the same capture as store frame 1 | the Quotes lens content, no chrome | web | free once store frame 1's scene exists |
+| `cli-help` | cli | `bristlenose --help` | the whole listing | terminal | T1; no key, no LLM |
+| `redact-pii-summary` | redact-pii | `pii_summary.txt` excerpt from a `--redact-pii` pass over a synthetic transcript | the file's layout, five rows | terminal | T1; local Presidio only; values from a synthetic transcript, never a real run |
+| `set-up-other-providers-configure` | set-up-other-providers | `bristlenose configure any-llm`, hidden key, first run line, doctor | the whole exchange | terminal | T1; fake key; check configure does not validate against the network |
+
+### Reuse by id (one capture, several pages)
+
+- `set-up-claude-llm-pane` serves **set-up-claude, set-up-chatgpt, set-up-gemini, configuration** (and optionally cloud-or-local), captioned 'shown with Claude'. `set-up-claude-out-of-credit-notice` serves the first three.
+- `anonymous-analytics-first-run-disclosure` serves **anonymous-analytics** and **privacy**.
+- `export-quotes-menu-web` serves **export-quotes**, and `export-clips-menu-web` is a crop of the same scene. `export-quotes-popover-mac` serves **export-quotes, share-report, how-it-works** (the Anonymise switch).
+- `use-codebooks-tag-picker` serves **use-codebooks** and **tag-for-meaning**; `use-codebooks-browse` serves **use-codebooks** and **codebook-frameworks**.
+- `first-analysis-cli-run` is also **the-pipeline-cli-progress** (one transcript). `run-an-analysis-sidebar-progress` is also cited by the-pipeline.
+
+### New scene-hook capabilities needed, ranked
+
+Read from `ScreenshotScene.swift` on 22 Dec: it has `open` (`settings:<pane>`, `import:<platform>:<scenario>`, `player`), `llmStatuses`, `openSize`, `playerTimecode`, `lens`, `place`, appearance, window. Ranked by how many pages need the capability for any shot, then by how many for the hero. Deferred shots do not count.
+
+| Rank | Capability | Pages (any shot) | Pages (hero) | What |
+|---|---|---|---|---|
+| 1 | **H10 open-popover-or-menu** | 9 | 1 | open: a named toolbar popover (export, switchSession) or app menu (File, Help) or sidebar context menu, with optional web pre-steps (press keys to select/star quotes) so the popover shows scope rows; menus need a region capture, not -l |
+| 2 | **H1 llm-pane-state** | 6 | 5 | Settings > LLM Provider with a chosen provider selected, a masked placeholder key, a pinned default model and a pinned 'Last verified' line; Azure's three fields filled. llmStatuses exists; the selection, key and model underneath are still the owner's real ones |
+| 3 | **H2 cloud-import-scenarios** | 3 | 3 | New import scenarios beside storeScreenshot: docsList (Zoom, all seven columns, Opholdsstue titles, an Instant meeting, an Expires value), midBatch (one imported, one 62 percent, one queued, one short-read failure with Retry), mixedStatus (organiser name, Needs access, Unavailable, Not recorded on one list), signInAdminApproval (sign-in incomplete with the admin link) |
+| 4 | **H4 provider-problem** | 3 | 0 | scene field providerProblem: outOfCredit + provider; sets ProviderProblemModel.debugForced from the scene, and an open step for its popover |
+| 5 | **H3 run-state-frozen** | 2 | 1 | A project row held mid-run (stage, N of M, ETA) with no live run, plus a hover step so the stop cross shows |
+| 6 | **H5 ai-consent-sheet** | 2 | 1 | open: aiConsent forces the first-run AI Analysis sheet in memory (today the capture passes -aiConsentVersion 99 to skip it) |
+| 7 | **H7 ollama-pins** | 1 | 1 | scene field ollama {phase, ramGB, installed[], bytes} replacing the BRISTLENOSE_DEBUG_OLLAMA_* env vars, with the RAM figure and byte counts pinned |
+| 8 | **H8 mcp-agents-seed** | 1 | 1 | Agent Access on for the project, a shared-but-not-open second project (antenna pale), Claude Desktop probe forced 'not installed' so the button reads Install Plugin, no token or handshake on screen |
+| 9 | **H12 low-disk-pin** | 1 | 0 | pin free disk space under 10 GB so the Transcription pane shows the low-disk Whisper row |
+| 10 | **H6 empty-index** | 1 | 0 | a scene with no project (empty projects index, nothing selected) landing on the empty main window; validate() currently requires a project |
+| 11 | **H9 reanalyse-sheet** | 1 | 0 | open: reanalyse opens the Re-analyse confirmation over the window; needs the authored-work study variant (F4) |
+| — | H11 multi-window | 1 (deferred) | 0 | two windows at fixed offsets; P3, drop unless wanted |
+
+Everything else a shot needs that is **not** a hook change:
+
+- **Web driver (B0 and W2/W3).** A second Playwright fixture path over the frozen study, element crops, key presses (`j x s t z`), hover, reduced motion, palette switch, and a `page.route` stub for `miro/status`. every one of the web shots (and the 13 ready hero pages) rides on it; it is design-screenshots.md step 1.2.
+- **Terminal engine (T1).** A pty run in a clean config with a fake key, ANSI stripped, times and paths masked, deny-list swept, written as text. 10 text blocks, 6 hero pages. Check first whether a cached re-run of `bristlenose run` prints its stage lines without an LLM call; if not, the run transcript is captured once at the freeze.
+- **Study content (F).** F2 Norman and AutoCode frozen in (one paid call, owner approval) gates 3 pages; F3 observer, journeys, video thumbnails gate the Sessions grid and transcript; F5 a signal flag (add a session, never edit output); F4 an authored-work copy of the study for the Re-analyse sheet; F6 two empty projects for the antenna.
+- **Owner and text (O).** O1 palettes; O2 `welcome.subtitle` (only if the empty Welcome window is shot); O3 page-text drift (13 pages: LLM tab, 7 of 8, Browse Library, Colour stickies by and the rest, listed above in 'Where the docs disagree'); O4 whether a text transcript counts as the image on CLI pages.
+
+### Realistic count
+
+- **37 pages, 53 firm shots: 43 pairs (86 files) and 10 text blocks.** Genuinely new captures after reuse: about 51 scenes, since two firm entries are pure reuse (`export-clips-menu-web`, `the-pipeline-cli-progress`).
+- Deferred, not counted: `windows-two-windows`, `read-transcripts-follow-along`, `send-to-miro-board-form-mac`, `miro-app-result-board`, `languages-report-content-de`; conditional: `keyboard-shortcuts-quote-edit`; manual retake: `miro-app-panel-retake` (the stale Miro panel).
+- Not counted either: per-language docs (English first), the home rows (§1) and the store set.
+
+### Order of work
+
+**The ten pages whose hero is cheapest and most valuable first**, all `ready` (no new hook; they need only the frozen study and the web driver, plus `settings:` panes that exist). Ordered by how early a reader meets the page, then by reuse:
+
+1. **first-analysis** (`first-analysis-quotes-page`): the first page a new user follows; one web crop.
+2. **export-quotes** (`export-quotes-menu-web`): the most-visited task page; the same capture gives `export-clips` its crop free.
+3. **install** (`install-settings-transcription`): the first page everyone reads; `settings:transcription` exists (default row now, low-disk variant later with H12).
+4. **keyboard-shortcuts** (`keyboard-shortcuts-focus-selection`): three looks the tables name and never show; key presses only.
+5. **share-report** (`share-report-export-dialog`): a privacy default the reader should see before they send a report.
+6. **welcome** (`welcome-feedback-modal`): the invitation page for friends; one dialog.
+7. **appearance** (`appearance-palette-edo`): four captures of one three-card scene; pane shot waits on O1.
+8. **anonymous-analytics** (`anonymous-analytics-settings-general`): `settings:general` exists; a trust page that shows the real switch wording.
+9. **how-it-works** (`how-it-works-quotes-overview`): a crop of the capture the store set already needs.
+10. **miro-app** (`miro-app-export-tab`): offline of Miro, no stub; also shows the fish heading the stale panel image lacks.
+
+Next in the same ready tranche: `export-clips` (free from 2), `languages` (`settings:appearance`, Language row only), `send-to-miro` (needs only the route stub). That is 13 hero pages from the first tranche.
+
+**Then, in this order:**
+
+1. **H1 llm-pane-state**: one capability, six hero pages (the three provider pages, azure, configuration), and cloud-or-local if the owner wants it, and the biggest cluster of 'LLM tab' text fixes (O3) lands with it.
+2. **Freeze content F2, F3, F5, F7** (one paid AutoCode call, needs the owner's approval): `use-codebooks`, `tag-for-meaning`, `codebook-frameworks`, `read-transcripts`, `signals` heroes, 5 pages.
+3. **H2 cloud-import scenarios**: `import-recordings`, `recording-permissions`, `teams-admin-approval` heroes (one fixture file, three pages).
+4. **H10 open-popover-or-menu**: unlocks nine pages' second shots (Export popover on three pages, Switch Session, out-of-credit, Ollama download, windows menu) and the `windows` hero.
+5. **T1 terminal engine**: 10 text blocks, 6 hero pages in one afternoon once the engine runs.
+6. **H3, H5, H4, H7, H8, H6, H9, H12**, one page each (H5 also gives `privacy`, H3 `the-pipeline`).
+7. **Owner-blocked and deferred last:** O1, `appearance-settings-pane`, the Miro retake, `cli-pipeline-stage` (its symbols have no legend), the five deferred shots.
+
+### Rulings for the owner
+
+1. **O4:** does a text transcript, styled as a terminal panel, count as 'an image' on CLI-only pages? Recommended yes (copyable, no theme pair, cannot drift). If no, those six pages need a rendered terminal image in both themes.
+2. **O1:** which of the eight palettes are public. Until then the Settings ▸ Appearance pane is shot cropped to the Language row only.
+3. **`cloud-or-local`:** show `set-up-claude-llm-pane` (free) or keep it image-free as a pure decision page.
+4. **Approval for the one paid AutoCode run** at the freeze (F2). Everything else here is free.
+
+
+---
+
 ## 1. Homepage (`content/index.html`): the feature rows and their carousels
 
 Twelve feature rows, in page order. Today each image is a hand-made PNG in `assets/shots/` (IKEA data), shown through a fixed **slot** (669 px wide on a 1531 px viewport) with a per-image pan and zoom recorded in `assets/shots/framing.json` (`fx`, `fy` focus point in %, `z` zoom). Carousels are `.shot-carousel` groups; none of the images has alt text today (the markup has no `alt`, only a group `aria-label`). **Every image below is to be re-shot on Opholdsstue, light and dark, with its framing re-recorded.**
@@ -88,7 +280,7 @@ Also on the page, not images: the "Also in Bristlenose" list and the hero (`hero
 
 # Part 2. Docs pages
 
-Group A: install, first analysis, running, importing, files and the pipeline. Group B: provider set-up, agents, privacy, languages, appearance, shortcuts. Group C: transcripts, tagging and codebooks, signals, sharing and export, Miro. Heading levels are as the three authors wrote them, one level down.
+**Read Part 0 first: its verdicts override the 'No screenshot: words suffice' lists in these three groups.** Group A: install, first analysis, running, importing, files and the pipeline. Group B: provider set-up, agents, privacy, languages, appearance, shortcuts. Group C: transcripts, tagging and codebooks, signals, sharing and export, Miro. Heading levels are as the three authors wrote them, one level down.
 
 ## Screenshot needs, group A (14 pages)
 

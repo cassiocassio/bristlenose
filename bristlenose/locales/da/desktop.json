@@ -897,7 +897,7 @@
     "searchShortcut": "Søg (⌘F)",
     "searchClear": "Ryd søgning",
     "export": "Eksportér",
-    "exportShortcut": "Eksportér (⌘⇧E)"
+    "exportShortcut": "Eksportér (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Konti",

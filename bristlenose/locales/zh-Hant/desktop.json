@@ -869,7 +869,7 @@
     "searchShortcut": "搜尋（⌘F）",
     "searchClear": "清除搜尋",
     "export": "輸出",
-    "exportShortcut": "輸出（⌘⇧E）"
+    "exportShortcut": "輸出（⇧⌘E）"
   },
   "settingsTabs": {
     "accounts": "\u5e33\u6236",

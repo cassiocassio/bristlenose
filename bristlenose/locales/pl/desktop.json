@@ -953,7 +953,7 @@
     "searchShortcut": "Szukaj (⌘F)",
     "searchClear": "Wyczyść wyszukiwanie",
     "export": "Eksportuj",
-    "exportShortcut": "Eksportuj (⌘⇧E)"
+    "exportShortcut": "Eksportuj (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Konta",

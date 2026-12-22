@@ -387,7 +387,7 @@
     "searchShortcut": "検索 (⌘F)",
     "searchClear": "検索をクリア",
     "export": "書き出す",
-    "exportShortcut": "書き出す (⌘⇧E)"
+    "exportShortcut": "書き出す (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "\u30a2\u30ab\u30a6\u30f3\u30c8",

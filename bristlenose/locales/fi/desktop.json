@@ -897,7 +897,7 @@
     "searchShortcut": "Haku (⌘F)",
     "searchClear": "Tyhjennä haku",
     "export": "Vie",
-    "exportShortcut": "Vie (⌘⇧E)"
+    "exportShortcut": "Vie (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Tilit",

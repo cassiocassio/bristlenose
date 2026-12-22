@@ -897,7 +897,7 @@
     "searchShortcut": "Cerca (⌘F)",
     "searchClear": "Annulla la ricerca",
     "export": "Esporta",
-    "exportShortcut": "Esporta (⌘⇧E)"
+    "exportShortcut": "Esporta (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Account",

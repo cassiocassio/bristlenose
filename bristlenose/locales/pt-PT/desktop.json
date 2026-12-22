@@ -897,7 +897,7 @@
     "searchShortcut": "Procurar (⌘F)",
     "searchClear": "Limpar procura",
     "export": "Exportar",
-    "exportShortcut": "Exportar (⌘⇧E)"
+    "exportShortcut": "Exportar (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Contas",

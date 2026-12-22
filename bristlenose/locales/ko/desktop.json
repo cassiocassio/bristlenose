@@ -869,7 +869,7 @@
     "searchShortcut": "검색 (⌘F)",
     "searchClear": "검색 지우기",
     "export": "내보내기",
-    "exportShortcut": "내보내기 (⌘⇧E)"
+    "exportShortcut": "내보내기 (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "\uacc4\uc815",

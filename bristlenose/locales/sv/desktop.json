@@ -897,7 +897,7 @@
     "searchShortcut": "Sök (⌘F)",
     "searchClear": "Rensa sökning",
     "export": "Exportera",
-    "exportShortcut": "Exportera (⌘⇧E)"
+    "exportShortcut": "Exportera (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Konton",

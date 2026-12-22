@@ -897,7 +897,7 @@
     "searchShortcut": "Ara (⌘F)",
     "searchClear": "Aramayı temizle",
     "export": "Dışa Aktar",
-    "exportShortcut": "Dışa Aktar (⌘⇧E)"
+    "exportShortcut": "Dışa Aktar (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Hesaplar",

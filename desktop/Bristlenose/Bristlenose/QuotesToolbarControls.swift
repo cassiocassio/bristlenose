@@ -105,7 +105,7 @@ struct QuotesSearchEcho {
 
     /// True when `echo` is an earlier value of this field's own that the report is only now
     /// answering, and the field has moved on: leave the text alone. Anything else (the echo of
-    /// what is typed now, or a change the store made itself: ⌘E, find next, All Quotes) settles
+    /// what is typed now, or a change the store made itself: ⌘E, Clear All Filters) settles
     /// what was outstanding and reaches the field as before.
     mutating func isStaleOwnEcho(_ echo: String, typed: String) -> Bool {
         if echo != typed, let i = outstanding.firstIndex(of: echo) {
@@ -119,7 +119,7 @@ struct QuotesSearchEcho {
 
 /// Expanding search: a magnifier button that reveals an inline search field.
 /// The field auto-expands when the store pushes a non-empty query (Cmd+E "Use
-/// Selection for Find", findNext) so the user always sees what the report is
+/// Selection for Find", a token) so the user always sees what the report is
 /// filtered by. Input is debounced 150ms before crossing the bridge, matching
 /// the SPA SearchBox the native field replaced.
 struct QuotesSearchToolbarControl: View {
@@ -131,8 +131,8 @@ struct QuotesSearchToolbarControl: View {
     @State private var echo = QuotesSearchEcho()
     @FocusState private var focused: Bool
     /// The next expand takes the caret: set by the magnifier and ⌘F, the two
-    /// ways the researcher asks to type. An expand the store causes (⌘E, find
-    /// next, a lens switch back to a filtered Quotes) shows the term and leaves
+    /// ways the researcher asks to type. An expand the store causes (⌘E, a
+    /// token, a lens switch back to a filtered Quotes) shows the term and leaves
     /// focus where it was, as Safari's ⌘E does.
     @State private var focusOnExpand = false
     /// The suggestions row ↩ would choose, by id (a row's position moves as
@@ -179,13 +179,16 @@ struct QuotesSearchToolbarControl: View {
                 .disabled(!onQuotes)
             }
         }
-        // Surface store-originated query changes (Cmd+E, findNext, All Quotes
-        // reset): expand the field and mirror the text so the user sees the term.
+        // Surface store-originated query changes (Cmd+E, Clear All Filters):
+        // expand the field and mirror the text so the user sees the term.
         // Guarded so the SPA echo of the user's own typing never clobbers it.
+        // A store clear folds a field that isn't being typed in: ⌘E opens it
+        // without the caret, so the blur fold below would never fire.
         .onChange(of: bridgeHandler.quotesSearchQuery) { _, newValue in
             if !newValue.isEmpty { expanded = true }
             if echo.isStaleOwnEcho(newValue, typed: text) { return }
             seed(newValue)
+            if !focused { collapseIfEmpty() }
         }
         // A typed code becomes a token ("p3 " → said by p3) and leaves the
         // text. When the store's query was already empty it does not change, so
@@ -193,6 +196,7 @@ struct QuotesSearchToolbarControl: View {
         .onChange(of: bridgeHandler.quotesSearchTokens) { _, tokens in
             seed(bridgeHandler.quotesSearchQuery)
             if !tokens.isEmpty { expanded = true }
+            if !focused { collapseIfEmpty() }
             if let s = selectedToken, !tokens.contains(where: { $0.subject == s }) { selectedToken = nil }
         }
         // New rows keep the highlighted row while it is still offered; a re-post

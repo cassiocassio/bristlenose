@@ -902,7 +902,7 @@
     "searchShortcut": "Search (⌘F)",
     "searchClear": "Clear search",
     "export": "Export",
-    "exportShortcut": "Export (⌘⇧E)"
+    "exportShortcut": "Export (⇧⌘E)"
   },
   "settingsTabs": {
     "accounts": "Accounts",

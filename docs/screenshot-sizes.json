@@ -1,0 +1,17 @@
+{
+  "_about": "Register of screenshot sizes (owner, 22 Dec 2026: not left to chance). Points are app points; pixels are at 2x. 'status' is 'set' (fixed on purpose, repeatable) or 'default' (whatever the app gives; a size is owed). Checked against real PNGs by docs/private/screenshots-spike/kit/sizecheck.py. Change a size here and in the scene together.",
+  "destinations": {
+    "store-canvas": {"pixels": [2880, 1800], "note": "Mac App Store, composed; Apple accepts 1280x800, 1440x900, 2560x1600, 2880x1800; we use 2880x1800"},
+    "about-slot": {"pixels": [2880, 1800], "note": "website home slides, 16:10, light and dark pair"},
+    "docs": {"pixels": null, "note": "element crop at 2x, light and dark; follows content, no fixed canvas"}
+  },
+  "text_floor": {"status": "proposed, awaiting owner yes", "canvas_pixels": 40, "note": "smallest text a viewer must read is at least 40 px on the 2880x1800 canvas; compositor to enforce"},
+  "capture_display": {"scaled_mode": [1496, 967], "note": "16-inch built-in; keeps app menus clear of the notch; set by hand in System Settings"},
+  "raws": {
+    "web-viewport": {"points": [1440, 900], "scale": 2, "pixels": [2880, 1800], "status": "set", "where": "Playwright WebKit shoot scripts", "used_by": ["store 1,3,4,6", "about shots"]},
+    "main-window": {"points": [1440, 900], "status": "set", "where": "scene 'window'; app default is 1000x700", "used_by": ["native main-window shots (none yet)"]},
+    "teams-import": {"points": [949, 560], "scale": 2, "window_pixels": [1898, 1120], "file_pixels": [2122, 1344], "status": "set", "where": "scene 'openSize'; narrowed by owner 16 Dec", "used_by": ["store 8", "about H9"]},
+    "settings-llm": {"points": [660, 558], "scale": 2, "window_pixels": [1320, 1116], "file_pixels": [1544, 1340], "status": "default", "where": "the pane's own size", "used_by": ["store 7", "about H5"]},
+    "popout-player": {"points": [720, 512], "scale": 2, "window_pixels": [1440, 1024], "file_pixels": [1532, 1116], "status": "default", "where": "the popout sizes itself", "used_by": ["store 2", "about H2 slide 2"]}
+  }
+}

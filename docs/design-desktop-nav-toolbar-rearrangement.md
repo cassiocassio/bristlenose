@@ -120,8 +120,8 @@ It stays a **visible trailing toolbar `Menu`** (a researcher's primary output). 
 **Leading, unchanged:** the lens's left-panel toggle (`list.bullet`) near the left web panel, then the back/forward group with its current behaviour, then title + subtitle.
 
 **Trailing: one actions capsule, then Search on its own.**
-- **The actions capsule, as today:** Export first, then the lens's own buttons. Quotes: Export · Starred · Tags. Codebook: Export · Library. Signals: Export · Heatmap. Project and Sessions: Export alone.
-- **Search is always the rightmost item, on its own.** In a wide window it has room for a real input field; in a narrow window it is still its own control, and focusing it expands it there. Multi-lens search is next, so search's prominence will only grow.
+- **The actions capsule, as today:** Export first, then the lens's own buttons. Quotes: Export · Starred · Display · Tags. Codebook: Export · Library. Signals: Export · Heatmap. Project and Sessions: Export alone.
+- **Search is always the rightmost item, on its own.** In a wide window it has room for a real input field; in a narrow window it is still its own control, and focusing it expands it there. Multi-lens search is next, so search's prominence will only grow. _(As built, 16 Dec 2026, d75998cb2: the field takes the caret only when the researcher asks — the magnifier or ⌘F. A store-pushed expand (⌘E, a token, coming back to a filtered Quotes) shows the term and leaves focus where it was, as Safari's ⌘E does. An empty field folds back to the magnifier on blur, as Mail's does, and on a store clear (View ▸ Clear All Filters) when it isn't being typed in; Esc and ↩ fold it too. The clear button has a 20 pt hit area and a tooltip, the field carries the search-field trait for VoiceOver, and the magnifier's tooltip is `toolbar.searchShortcut`.)_
 
 The tag inspector keeps `sidebar.right`, deliberately not a tag glyph, because the Codebook lens owns `tag`.
 
@@ -138,13 +138,13 @@ The tag inspector keeps `sidebar.right`, deliberately not a tag glyph, because t
 
 The wiring stays as it is today:
 - typing is debounced 150 ms, then sent with `setQuotesSearch`;
-- a query pushed from the store is mirrored into the field;
+- a query pushed from the store is mirrored into the field, which expands without taking focus (16 Dec 2026);
 - ⌘F focuses the field (`requestSearchFocus`).
 
 **By lens, today:**
 - **Quotes:** live.
-- **Sessions, Codebook, Signals:** the control is present but does not respond yet, and its placeholder stays "Search". This replaces the disabled `SearchComingSoonButton`; the owner accepted it on 3 Oct 2026 because multi-lens search is next. An interim placeholder ("Search isn't available in this view yet", the deleted button's tooltip) was proposed in the plan review and **rejected the same day**: alpha, no interim redesign. Only `desktop.toolbar.searchComingSoon` loses its reader and is deleted (`searchClear` stays read by the control). **Revised 3 Dec 2026 (owner):** off Quotes the magnifier is now `.disabled`, as Edit ▸ Find already was; same item and size on every lens, and each lens lights up as its search lands.
-- **Project:** no search, unchanged. It gets one when project-wide search (⌥⌘F) ships.
+- **Sessions, Codebook, Signals:** _(superseded 3 Dec 2026 by the revision at the end of this bullet: the magnifier is dimmed and the field never opens off Quotes.)_ The control is present but does not respond yet, and its placeholder stays "Search". This replaces the disabled `SearchComingSoonButton`; the owner accepted it on 3 Oct 2026 because multi-lens search is next. An interim placeholder ("Search isn't available in this view yet", the deleted button's tooltip) was proposed in the plan review and **rejected the same day**: alpha, no interim redesign. Only `desktop.toolbar.searchComingSoon` loses its reader and is deleted (`searchClear` stays read by the control). **Revised 3 Dec 2026 (owner):** off Quotes the magnifier is now `.disabled`, as Edit ▸ Find already was; same item and size on every lens, and each lens lights up as its search lands.
+- **Project:** no search, unchanged. It gets one when project-wide search ships. _(This said "(⌥⌘F)"; that chord is View ▸ Focus Mode now, so project-wide search needs another.)_
 
 ### 4.5 Title — *trued 3 Oct 2026*
 The project name is `.navigationTitle` and the subtitle is `.navigationSubtitle`, both on the detail column. The custom `.navigation` title `ToolbarItem` and `WindowTitleManager` described here in rev 2 were removed on 23 Jun 2026; having both was what produced the duplicate title. The subtitle is already per lens: the SPA sends each lens's subtitle over the bridge (`lensSubtitle`), and Sessions computes its own count. An in-flight run outranks the subtitle, and a name clash prefixes the folder (`WindowSubtitle.swift`). Rev 3 changes nothing here.

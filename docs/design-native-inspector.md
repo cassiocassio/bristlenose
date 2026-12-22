@@ -18,7 +18,7 @@ Same HTML, same CSS, same React component — different wiring underneath. The n
 | Panel | User-facing name | Location | Shortcut | Notes |
 |-------|-----------------|----------|----------|-------|
 | Right panel (native, tags) | **Tag Inspector** | SwiftUI `.inspector()` | `Cmd+Opt+I` | Rename to just "Inspector" when more tabs land |
-| Bottom panel (web, Signals lens) | **Heatmap** | Web content, unchanged | None (toolbar only) | `Cmd+Opt+D` is system-reserved (Dock) |
+| Bottom panel (web, Signals lens) | **Heatmap** | Web content, unchanged | No chord: a View-menu Show/Hide row, the toolbar button and the report's bare `m` (22 Dec 2026) | `Cmd+Opt+D` is system-reserved (Dock) |
 | Left web panel (sections/themes) | **Navigator** | Web content | existing | Xcode precedent. Per-tab content: Contents / Codes / Signals |
 | Left native panel (projects) | **Projects Sidebar** | `NavigationSplitView` | `Cmd+Opt+S` | System-provided toggle |
 
@@ -235,7 +235,7 @@ Close the popout automatically. Channel is scoped to project ID — old channel 
 When the Tag Inspector ships:
 - View menu "Show Tags" → rename to "Show Tag Inspector", change shortcut from `Cmd+Opt+T` to `Cmd+Opt+I` (Xcode inspector convention). Toggles `bridgeHandler.showTagInspector` (native state), not `toggleRightPanel` (web bridge message). Frees `Cmd+Opt+T` for system Show/Hide Toolbar duty
   - *Superseded in part, 7 Dec 2026 (owner):* nothing is owed to Show/Hide Toolbar. `Cmd+Opt+T` stays on Tags, and the View menu has no toolbar item. Panel shortcuts stay on letters because brackets can't be pressed on German or French Macs. See `design-keyboard-shortcuts.md`, Design decisions §5. Moving Tags to `Cmd+Opt+I` remains an option when the inspector ships.
-- Toolbar button `sidebar.right` on `ContentView.swift:425` → writes to `showTagInspector`
+- Toolbar button `sidebar.right` (the Tags button in `ContentView`'s Quotes toolbar group; its tooltip says Show or Hide from the `panel-state` mirror since 16 Dec 2026) → writes to `showTagInspector`
 - Embedded mode suppresses web tag sidebar: SidebarLayout skips columns 5+6 when `isEmbedded()`
 
 ## Multi-Project / Multi-Window

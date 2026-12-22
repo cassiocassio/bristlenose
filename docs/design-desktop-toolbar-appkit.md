@@ -21,7 +21,7 @@ We wanted what Photos and NetNewsWire do when the toolbar is tight: the search f
 | 1 | Search is the trailing item in its own glass | Yes — `ToolbarSpacer(.fixed)` on 26+, own `ToolbarItem` | none |
 | 2 | When tight, the tools fold to `»` and the open field stays | Yes — `ToolbarItemPriority(.user)` probe | none |
 | 3 | The chevron sits before the magnifier | **No** — `»` is drawn at the trailing edge; search sits to its left | AppKit special-cases `NSSearchToolbarItem` |
-| 4 | An empty field collapses to a button and expands in place | Yes, hand-rolled (`expanded` state in `QuotesSearchToolbarControl`) | none, but it is our code, not the system's |
+| 4 | An empty field collapses to a button and expands in place | Yes, hand-rolled (`expanded` state in `QuotesSearchToolbarControl`; the fold on blur added 16 Dec 2026 — until then only Esc and ↩ folded it) | none, but it is our code, not the system's |
 
 ## Measurements, dated 3 Oct 2026, macOS 27, this Mac
 
@@ -75,7 +75,7 @@ Nothing here is "stealing": these are public AppKit APIs and an MIT source. What
 
 **What it buys:** `NSSearchToolbarItem` (properties 3 and 4 as system behaviour; no probe, no hand-rolled expand/collapse); `visibilityPriority` on every item as a plain property; `NSTrackingSeparatorToolbarItem` so the toolbar sections follow the split's columns; and, per `docs/sidebar-column-diagnosis.md` option F, the window's minimum following the split's minimums automatically — the property whose absence in SwiftUI produced the 20 Sep overflow and forced `DetailFloor`'s "declare no minimum, decide ourselves" design.
 
-**What it costs (from option F, still current):** the whole `.toolbar` in `ContentView` rehomed — leading: sidebar toggle (system), list toggle / sessions switcher, back/forward `ControlGroup`, title + subtitle (become `window.title`/`subtitle`, simpler); trailing: Export popover, Starred toggle, Tags, Library, Heatmap, search; the three `.status` pills with `withoutSharedBackground()`; the sidebar's `+⌄` `Menu`. `focusedSceneValue` plumbing through hosting views (should hold, unmeasured). The `SidebarFitHarnessTests` / `SidebarFitSPAHarnessTests` rewritten against an `NSSplitViewController`. The "keep `.toolbar` on child columns" rule (June Finding 27) becomes moot.
+**What it costs (from option F, still current):** the whole `.toolbar` in `ContentView` rehomed — leading: sidebar toggle (system), list toggle / sessions switcher, back/forward `ControlGroup`, title + subtitle (become `window.title`/`subtitle`, simpler); trailing: Export popover, Starred toggle, Display menu, Tags, Library, Heatmap, search; the three `.status` pills with `withoutSharedBackground()`; the sidebar's `+⌄` `Menu`. `focusedSceneValue` plumbing through hosting views (should hold, unmeasured). The `SidebarFitHarnessTests` / `SidebarFitSPAHarnessTests` rewritten against an `NSSplitViewController`. The "keep `.toolbar` on child columns" rule (June Finding 27) becomes moot.
 
 **Two things unmeasured, which decide whether the move is worth it** (option F's own list): (1) does AppKit re-expand a resize-collapsed sidebar item when the window widens, or leave that to the app as Mail may — if the app must, `SidebarAutoCollapse`'s ownership rules survive the migration; (2) does a `minimumThickness` change *without* a resize (a panel opening) collapse the sidebar in AppKit, or overflow as SwiftUI did. Both are a 30-line spike in the existing test host (`SidebarFitHarnessView`), and should run **before** choosing the move.
 
@@ -83,7 +83,7 @@ Nothing here is "stealing": these are public AppKit APIs and an MIT source. What
 
 ## What ships meanwhile, and what to leave alone
 
-- `QuotesSearchToolbarControl` — own `.primaryAction` item after `searchSeparator` (`ToolbarSpacer(.fixed)`, 26+), no fill of its own, clear button always laid out (the first-character width jump), shown on Quotes/Sessions/Codebook/Signals and inert off Quotes, push decision in `QuotesSearchPush.shouldPush` (tested).
+- `QuotesSearchToolbarControl` — own `.primaryAction` item after `searchSeparator` (`ToolbarSpacer(.fixed)`, 26+), no fill of its own, clear button always laid out (the first-character width jump), shown on Quotes/Sessions/Codebook/Signals with its magnifier dimmed off Quotes (since 3 Dec 2026; it was inert, not dimmed, when this was written), push decision in `QuotesSearchPush.shouldPush` (tested).
 - `ToolbarItemPriority(.user)` — leave the re-apply hooks in; they are why the priority survives a lens switch.
 - `SidebarFitTrace.noteToolbar` — the per-item line; costs nothing when the flag is off.
 - Do not add a width threshold, a popover, a `.status` placement, or `.searchable` back. Each is in this file with its measurement.

@@ -2,6 +2,7 @@
 status: partial
 last-trued: 2026-10-15
 trued-against: HEAD@main on 2026-10-15 (64a2b36a)
+last-trued-sections: [desktop-only table + divergence table + decision 5 post-script + Mac toolbar tooltips (2026-12-22, HEAD 18f6e7773)]
 ---
 
 # Design: Platform-Aware Keyboard Shortcuts & Discoverability
@@ -144,15 +145,18 @@ The macOS desktop app (SwiftUI shell wrapping the React SPA in WKWebView) has ad
 
 | Action | Shortcut | Menu location | Handler |
 |--------|----------|---------------|---------|
-| Hide/Show Projects (project sidebar) | `⌘⌥S` | View | Flips the NavigationSplitView `columnVisibility` binding via `.toggleProjectsSidebar` (dynamic **Hide/Show Projects** label; was `toggleSidebar`/responder-chain until 2026-07-25) |
-| Toggle navigation panel | `⌘⌥L` | View | `bridgeHandler.menuAction("toggleLeftPanel")` |
-| Toggle tag sidebar | `⌘⌥T` | View | `bridgeHandler.menuAction("toggleRightPanel")` |
+| Hide/Show Projects (project sidebar) | `⌥⌘S` | View | Flips the NavigationSplitView `columnVisibility` binding via `.toggleProjectsSidebar` (dynamic **Hide/Show Projects** label; was `toggleSidebar`/responder-chain until 2026-07-25) |
+| Toggle navigation panel | `⌥⌘L` | View | `bridgeHandler.menuAction("toggleLeftPanel")`. On the Sessions lens the same chord is **Switch Session** instead (`.showSessionsSwitcher`, `docs/design-sessions-popover-navigation.md`) |
+| Toggle tag sidebar | `⌥⌘T` | View | `bridgeHandler.menuAction("toggleRightPanel")` |
+| Show/Hide Heatmap | — | View | `bridgeHandler.menuAction("toggleInspectorPanel")`, lenses with a heatmap only. No menu chord; the report's bare `m` toggles it |
+| Show/Hide All Sidebars | `⌥⌘\` | View | `AllSidebars` — native columns and both web panels together. Can't be pressed on German-type layouts (decision 5 post-script); `⌘.` and the bare `\` / `§` are the web-layer aliases |
+| Focus Mode | `⌥⌘F` | View | Quotes and Signals (`docs/design-focus-mode.md`) |
 | Switch to tab 1–5 | `⌘1`–`⌘5` | View | `bridgeHandler.switchToTab()` |
 | Back | `⌘[` | toolbar | `bridgeHandler.goBack()` |
 | Forward | `⌘]` | toolbar | `bridgeHandler.goForward()` |
-| Find | `⌘F` | Edit | `bridgeHandler.menuAction("find")` |
-| Find Next | `⌘G` | Edit | `bridgeHandler.menuAction("findNext")` |
-| Find Previous | `⇧⌘G` | Edit | `bridgeHandler.menuAction("findPrevious")` |
+| Find | `⌘F` | Edit | `bridgeHandler.requestSearchFocus()` — native end to end since 12 Sep 2026, never crosses the bridge; Quotes only (`canSearch`) |
+| ~~Find Next~~ | ~~`⌘G`~~ | — | Withdrawn 12 Sep 2026: search filters the grid, so there is no next (`docs/design-desktop-menu-actions.md` § Retired actions) |
+| ~~Find Previous~~ | ~~`⇧⌘G`~~ | — | Withdrawn with Find Next |
 | Use Selection for Find | `⌘E` | Edit | `bridgeHandler.menuAction("useSelectionForFind")` |
 | Export Report | `⇧⌘E` | File | `bridgeHandler.menuAction("exportReport")` |
 | Settings | `⌘,` | app | native Settings scene |
@@ -194,9 +198,9 @@ The web (browser-based serve mode) and desktop app intentionally handle some sho
 
 | Shortcut | Web (browser) | Desktop (native app) | Why |
 |----------|--------------|---------------------|-----|
-| `⌘F` | Browser's native find bar | React search/filter bar via `menuAction("find")` | Desktop reclaims ⌘F because the native menu system intercepts it before WKWebView |
-| `⌘⌥S` | Not available | Toggle project sidebar (native NavigationSplitView) | Project sidebar only exists in the desktop app |
-| `⌘⌥L` | Not available | Toggle navigation panel | Menu-level shortcut; web uses `[` for TOC toggle |
+| `⌘F` | Browser's native find bar | The native toolbar search field (`requestSearchFocus()`; it used to be `menuAction("find")`, which reached nothing in embedded mode) | Desktop reclaims ⌘F because the native menu system intercepts it before WKWebView |
+| `⌥⌘S` | Not available | Toggle project sidebar (native NavigationSplitView) | Project sidebar only exists in the desktop app |
+| `⌥⌘L` | Not available | Toggle navigation panel | Menu-level shortcut; web uses `[` for TOC toggle |
 | `⌘1`–`⌘5` | Not available (browser uses for tab switching) | Switch Bristlenose tabs | Desktop menu system intercepts; browser reserves for its own tabs |
 | `[` / `]` / `\` | TOC / tags / both toggle | Same (the keys pass through to WKWebView) | Matched on the character, so a layout that types it with ⌥ or AltGr (German ⌥5) works too; ⌘ and plain Ctrl chords don't (decision 5) |
 
@@ -218,6 +222,8 @@ The web (browser-based serve mode) and desktop app intentionally handle some sho
    - **⌥⌘T is Show/Hide Toolbar in Apple's standard table** (HIG, Keyboards), but adoption is patchy: Finder and Mail have the item, Safari and Notes don't. People want the sidebar out of the way far more than a few toolbar buttons, so ⌥⌘T stays on Tags. `CommandGroup(replacing: .toolbar)` keeps the View menu free of Show/Hide Toolbar. The ⌥⌘I move in `design-native-inspector.md` is a future option, not owed.
    - **Survey of where ⌥⌘[ and ⌥⌘] are already taken:** Notes (previous/next note), Pages/Keynote/Numbers (character spacing), VS Code (fold), Illustrator/InDesign (select below/above). ⌥⌘\ is autofill in iWork and a symbolic breakpoint in Xcode. Figma desktop doesn't use them. Those uses are app-specific and didn't decide this; the layouts did.
    - **What changed in code:** the bare `[ ] \` keys in the report now accept the character when a layout types it with ⌥ or AltGr. They were unreachable on these keyboards before (`useKeyboardShortcuts.ts`, `typedChar`).
+   - **Post-script, 22 Dec 2026:** decision 3's `⌥⌘\` was not only a fallback: it already shipped, on 3 Aug 2026, as **View ▸ Show/Hide All Sidebars**. So one live panel chord is unpressable on these layouts, by the measurement above. It has aliases that are (`⌘.`, and the bare `\` via `typedChar`), so nothing is out of reach, but the advertised chord is. Back and Forward's `⌘[` / `⌘]` (`ContentView.swift`, the toolbar `ControlGroup`) are in the same position; the toolbar buttons still work. Not decided yet; recorded so the next reopening starts from it.
+   - **Mac toolbar tooltips (16 Dec 2026, d75998cb2):** the toolbar's tooltip strings are hand-typed in `desktop.json`, so they carry the shortcut glyphs themselves. All 21 locales now write the modifiers in HIG order (⌥⌘T, ⇧⌘E — Option before Command, Shift before Command; the Export one was fixed 22 Dec). Tags and Heatmap say **Hide** while their panel is open and **Show** while it is closed, from the `panel-state` mirror (`toolbar.hideTags` / `hideHeatmap`); the search magnifier's is `toolbar.searchShortcut` (⌘F). `docs/design-keycaps.md` is the plan to stop typing glyphs into strings at all.
 
 ## Rendering approach
 
@@ -243,7 +249,7 @@ Text modifier labels with `+` separator. Matches Microsoft Style Guide. The `+` 
 
 Keys shown with a modifier are uppercased: `⇧J` not `⇧j`, `Shift+J` not `Shift+j`. Standalone keys stay lowercase: `j`, `k`, `x`. This matches VS Code, Figma, Slack, and macOS menus — you're physically pressing Shift+J, so the display reflects that.
 
-## Custom tooltips (Phase 3 — future)
+## Custom tooltips (Phase 3 — shipped; see § Phase 3 below)
 
 ### Why non-native
 

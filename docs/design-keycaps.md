@@ -26,7 +26,7 @@ Telling a user "press Option-Command-L" in prose is slow to parse and platform-f
 | **SPA** (React) — help modal, tooltips | `help-overlay.css` `<kbd>`, flat-bottom shadow. _Since 10 Jul 2026 (3f49d170) the help modal is gone; the SPA's caps are the footer hint (`atoms/footer.css`, mono, micro, 400) and tooltip keys (`atoms/tooltip.css`, body font, 500)._ | Shared, refined cap |
 | **Public web docs** — manual on bristlenose.app | nothing | Same cap, one CSS file |
 | **CLI** — terminal help output | nothing | Bare glyph, no chrome |
-| **Native macOS** — custom/teaching UI | glyph strings typed into `desktop.json` (`"…(⌘⌥L)"`) | SwiftUI cap + SF Symbols |
+| **Native macOS** — custom/teaching UI | glyph strings typed into `desktop.json` (`"…(⌥⌘L)"`; written `⌘⌥L` until 16 Dec 2026) | SwiftUI cap + SF Symbols |
 
 The goal: **one glyph map, one set of skins, rendered natively per surface** — solved once so we stop re-deriving it.
 
@@ -209,7 +209,7 @@ The extraction the shortcuts doc anticipated (`design-keyboard-shortcuts.md` lin
 2. _(`ShortcutsSection.tsx` and its `KeyCombo` model were deleted with the help modal in 3f49d170.)_ **React `Kbd` component** wrapping `.cap`, driven by the existing `KeyCombo` model in `ShortcutsSection.tsx`, `isMac()`/`isDesktop()`-aware. Docs site imports the same CSS.
 3. ~~**Swift `Keycap` view** — graduate `KeycapGalleryView.swift`'s primitive out of `#if DEBUG` into a shipping helper for teaching UI; the gallery stays as the harness.~~ ✅ **Done 20 Aug 2026** — `Keycap.swift`, Skin A only (add further skins when a surface actually needs one, not speculatively). Gallery primitive renamed `GalleryKeycap` and retained. Inline flow via `KeycapInline` + `ImageRenderer`; see the changelog entry above for why rasterising beats a flow layout here.
 4. **CLI helper** — a tiny formatter mapping the glyph map to bare glyphs for terminal help.
-5. **Kill the hand-typed glyph strings** in `desktop.json` (`"…(⌘⌥L)"`) once native menu items carry real `keyboardShortcut`s + the shared formatter — removes the 20-locale drift risk.
+5. **Kill the hand-typed glyph strings** in `desktop.json` (`"…(⌥⌘L)"`) once native menu items carry real `keyboardShortcut`s + the shared formatter — removes the 21-locale drift risk. _(22 Dec 2026: the menu items do carry real `keyboardShortcut`s now; what is still hand-typed is the toolbar `.help()` tooltips. The drift this step predicts has happened: every locale wrote the modifiers Command-first until d75998cb2 (16 Dec), the Korean Tags tooltip still said "(])" after the bracket keys went, and the Export tooltip kept ⌘⇧E until 22 Dec.)_
 
 ## Cross-references
 

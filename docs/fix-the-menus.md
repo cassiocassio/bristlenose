@@ -69,8 +69,9 @@ Items that look fully active (no dimming) but do nothing when clicked.
   and take focus. A counter, not a `Bool` — ⌘F must work twice in a row.
   The whole Find family is now lens-scoped:
   `canSearch = canDispatch && activeTab == .quotes`
-  (`MenuCommands.swift:765`), because search exists only on Quotes and the
-  other three lenses carry `SearchComingSoonButton`. `canDispatch` as well as
+  (`FindMenuContent`), because search exists only on Quotes. _(The other
+  three lenses carried `SearchComingSoonButton` then; since 3 Oct they carry
+  the same control, its magnifier dimmed off Quotes since 3 Dec.)_ `canDispatch` as well as
   the lens, because `currentPath` survives an in-place reload — `activeTab` can
   still say `.quotes` over a freshly-loaded status page.
 - [x] **Edit ▸ Jump to Selection** (`jumpToSelection`, ⌘J) — **withdrawn**
@@ -254,6 +255,7 @@ Locate, Stop, Miro, Welcome, AI & Privacy, etc.) reach one.
 > This audit's method — *does a `case` exist for the action?* — cannot see that
 > class. Every group-A entry above was found by asking whether a handler
 > exists; none of them would have caught ⌘F. Treat the counts here as a
-> statement about wiring, not about behaviour — and see the open Find Next /
-> Find Previous / Use Selection for Find entry in group A for three actions the
-> method still passes today.
+> statement about wiring, not about behaviour. _(This pointed at an open Find Next /
+> Find Previous / Use Selection for Find entry in group A; Find Next and Find
+> Previous were withdrawn on 12 Sep, see the closed section above, so there is no
+> such entry now.)_

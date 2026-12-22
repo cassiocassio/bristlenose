@@ -1,6 +1,6 @@
 # Sessions lens — native popover navigation
 
-**Status:** decided, building · **Scope:** embedded (macOS) only · **Mockup:** [`docs/mockups/sessions-popover-navigation.html`](mockups/sessions-popover-navigation.html) · **Review log:** 49 findings, plan-review 14 Aug 2026
+**Status:** shipped 14 Aug 2026 ("sessions popover 3/3: remove the embedded sessions sidebar and dropdown"; status line trued 22 Dec 2026, the body below is the plan as written) · **Scope:** embedded (macOS) only · **Mockup:** [`docs/mockups/sessions-popover-navigation.html`](mockups/sessions-popover-navigation.html) · **Review log:** 49 findings, plan-review 14 Aug 2026
 
 ## What this is
 

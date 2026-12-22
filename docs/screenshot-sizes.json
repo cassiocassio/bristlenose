@@ -21,9 +21,26 @@
     }
   },
   "text_floor": {
-    "status": "proposed, awaiting owner yes",
-    "canvas_pixels": 40,
-    "note": "smallest text a viewer must read is at least 40 px on the 2880x1800 canvas; compositor to enforce"
+    "status": "agreed (owner 22 Dec 2026)",
+    "store": {
+      "cap_px_on_canvas": 20,
+      "canvas": [
+        2880,
+        1800
+      ],
+      "anchors": [
+        "BN quote text",
+        "macOS sidebar nav item (13 pt)"
+      ],
+      "applies_to": "the hero window of each frame; legal text and recessive or background windows may fall below, judged by eye",
+      "note": "cap height = height of a flat-topped capital; about 6 px in the listing (listing scale ~0.30 is an estimate); native 2x reference: sidebar nav cap 19, quote cap 22"
+    },
+    "about": {
+      "quote_text_css_px": 8,
+      "note": "quote text at least 8 CSS px on the page at the slot width in framing.json (669); today's site median is 8.4; framings at z 1.1 fall short and need about z 1.4"
+    },
+    "measured_from": "docs/private/screenshots-spike/text-inventory.md (22 Dec 2026), the 29 Nov submitted set and the site images; supersedes the unsourced 40 px guess",
+    "enforcement": "compositor to warn below the floor: not built yet"
   },
   "capture_display": {
     "scaled_mode": [

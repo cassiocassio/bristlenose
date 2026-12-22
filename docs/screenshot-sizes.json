@@ -130,11 +130,11 @@
         1024
       ],
       "file_pixels": [
-        1532,
-        1116
+        1664,
+        1248
       ],
       "status": "set",
-      "where": "scene openSize (add to the player scenes at the next shot); owner 22 Dec: take as fixed",
+      "where": "scene openSize 720x512 (applied 22 Dec); file includes shadow margin. Earlier 1532x1116 file was the un-sized popout (about 766x558 incl shadow)",
       "used_by": [
         "store 2",
         "about H2 slide 2"

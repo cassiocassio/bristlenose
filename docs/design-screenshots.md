@@ -297,3 +297,9 @@ Gaps this exposes: the native window sizes differ from each other and from the 1
 - The park script disables every text track (and any added later): the viewer's subtitle setting had attached one in the dark run. `player.captionsHidden` reports it.
 - The last step of the park is now activating the app and `makeKeyAndOrderFront` on the popout, after the pause, the pointer move and a compositor wait. `player.isKey` (`isKeyWindow && NSApp.isActive`) is read when each ready file is written, not remembered, so a capture can refuse an inactive shot. If a shot is still grey with `isKey: true`, the cause is outside the hook (the capture tool taking focus).
 - Checked in headless WebKit: `captionsHidden: true`, paused. Not checked: key state in the app.
+
+### 22 Dec 2026: how big the app's own text is in what we published (measured, no decision)
+
+- Cap height on the 2880x1800 canvas, submitted store set: sidebar nav 21 to 22 in frame 04 (13 to 14 in the recessive background window of frame 05); Quotes-view text 52, 42 to 43 and about 55 in frames 01 to 03, 24 in 04, 20 in 09, 18 to 19 in 06. On the listing (about 0.30x, estimated) the nav is about 6 px.
+- About page: a 22 px cap in the 2880 raws reaches the reader at 5.6 to 8.2 CSS px for the new set (z 1.1 to 1.6) and 7.3 to 12.9 for the images served today, at the 669 px slot. No macOS sidebar appears in any about image.
+- A floor of about cap 20 px for the two anchors in a frame's hero window is what the submitted set supports; the measured figures and method are in the private text-inventory note.

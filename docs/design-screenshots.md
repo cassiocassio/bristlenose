@@ -309,3 +309,5 @@ Gaps this exposes: the native window sizes differ from each other and from the 1
 **Owner, 22 Dec: about page first, held back.** The about images are out of date, so the about set (light and dark pairs) is rebuilt now as a held-back version of the page, shot with the AppKit sidebar on. The store set is made at the next submission, from that binary; another rejection is expected. The 28 Dec freeze proposal is withdrawn.
 
 **Owner, 22 Dec: the AppKit sidebar is the only sidebar to show.** The SwiftUI sidebar (`LensRail` above a `List`) is deprecated; shipping it as the default was a mistake that came from the flag being default-off. Every screenshot shows the AppKit sidebar. The shipped builds still default to SwiftUI until the cutover (flag default on, SwiftUI path deleted) is done; that is a code change to scope and prove separately, and it affects the next binary.
+
+**Owner, 22 Dec: Mon 28 Dec stays as the working guess for the next release.** Not a hard freeze and not tied to the store submission date; it is when we might plausibly cut the next binary. Plans work back from it: the sidebar cutover and the about set should be ready by then if possible.

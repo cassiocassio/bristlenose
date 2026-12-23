@@ -602,11 +602,25 @@ def create_app(
     # a 404 there was a console error on every route (BR-21). Registered for the
     # whole origin, not the report mount, so the no-report and bundle-missing
     # pages answer it too. A link tag in index.html is no answer: the
-    # single-file export has no server to serve it and must not make a request.
-    # The logo is a PNG, which every browser accepts at this path.
+    # single-file export has no server to serve it and must not make a request
+    # (it carries the SVG as a data URI instead, routes/export.py). Both icons
+    # are the website's own files: the SVG, which index.html links and which
+    # turns light blue in dark mode, and the .ico for a browser that wants it.
     @app.get("/favicon.ico", include_in_schema=False)
     def serve_favicon() -> FileResponse:
-        return _logo_response(dark=False)
+        return FileResponse(
+            _FAVICON_ICO,
+            media_type="image/x-icon",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
+    @app.get("/favicon.svg", include_in_schema=False)
+    def serve_favicon_svg() -> FileResponse:
+        return FileResponse(
+            _FAVICON_SVG,
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
 
     # Serve the report SPA from the Vite build output
     if project_dir is not None:
@@ -795,6 +809,11 @@ def _player_page_response() -> Response:
         _jinja_env.get_template("player.html").render(),
         headers={"Cache-Control": "no-store"},
     )
+
+
+#: The tab icons, the website's own (bristlenose.app's favicon.ico and favicon.svg).
+_FAVICON_SVG = Path(__file__).resolve().parent.parent / "data" / "favicon.svg"
+_FAVICON_ICO = _FAVICON_SVG.with_name("favicon.ico")
 
 
 #: The header and footer logos the SPA asks for, by the name it asks with.

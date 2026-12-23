@@ -77,7 +77,8 @@
     align-items: baseline;
 }
 
-/* Tiny footer fish logo */
+/* Tiny footer fish: the website's brand fish, as in the report header
+   (atoms/logo.css .report-fish), one drawing per appearance. */
 .footer-logo-picture {
     display: inline-flex;
     align-items: baseline;
@@ -87,15 +88,15 @@
 .footer-logo {
     width: 14px;
     height: auto;
-    opacity: 0.5;
-    transform: scaleX(-1);
     position: relative;
     top: 0.15em;
-    transition: opacity var(--bn-transition-normal);
 }
-
-.footer-logo:hover {
-    opacity: 0.8;
+.footer-logo-dark { display: none; }
+[data-theme="dark"] .footer-logo-light { display: none; }
+[data-theme="dark"] .footer-logo-dark { display: inline; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .footer-logo-light { display: none; }
+    :root:not([data-theme="light"]) .footer-logo-dark { display: inline; }
 }
 
 /* Feedback links — hidden by default, shown by JS when feature flag is true */

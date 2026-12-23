@@ -7,7 +7,8 @@
  */
 
 import { useTranslation } from "react-i18next";
-import { getExportData, isExportMode } from "../utils/exportData";
+import fishLight from "../assets/brand-fish-light.svg";
+import fishDark from "../assets/brand-fish-dark.svg";
 import {
   DEFAULT_GITHUB_ISSUES_URL,
   type HealthResponse,
@@ -25,24 +26,14 @@ export function Footer({ health, onOpenFeedback, onToggleHelp }: FooterProps) {
   const githubIssuesUrl =
     health?.links.github_issues_url ?? DEFAULT_GITHUB_ISSUES_URL;
   const feedbackEnabled = health?.feedback.enabled ?? true;
-  const exportLogos = isExportMode() ? getExportData()?.logos : undefined;
-  const lightSrc = exportLogos?.light ?? "/report/assets/bristlenose-logo.png";
-  const darkSrc = exportLogos?.dark ?? "/report/assets/bristlenose-logo-dark.png";
 
   return (
     <footer className="report-footer">
       <div className="footer-left">
-        <picture className="footer-logo-picture">
-          <source
-            srcSet={darkSrc}
-            media="(prefers-color-scheme: dark)"
-          />
-          <img
-            className="footer-logo"
-            src={lightSrc}
-            alt=""
-          />
-        </picture>
+        <span className="footer-logo-picture">
+          <img className="footer-logo footer-logo-light" src={fishLight} alt="" />
+          <img className="footer-logo footer-logo-dark" src={fishDark} alt="" />
+        </span>
         <span className="footer-logotype">Bristlenose</span>{" "}
         <a
           className="footer-version"

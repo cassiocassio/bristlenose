@@ -224,6 +224,7 @@ STAYS_IN_THE_APP: dict[str, set[tuple[str, str]]] = {
     },
     "the server's own furniture: an icon and its API description, no study content": {
         ("GET", "/favicon.ico"),
+        ("GET", "/favicon.svg"),
         ("GET", "/openapi.json"),
         ("GET", "/api/docs"),
         ("GET", "/docs/oauth2-redirect"),

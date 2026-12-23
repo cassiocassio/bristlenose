@@ -207,12 +207,19 @@ class TestLogoIsThePackages:
         assert resp.status_code == 200
         assert resp.content == self._package_logo(name)
 
-    def test_favicon_is_the_logo_not_a_404(self, client: TestClient) -> None:
+    def test_favicon_is_the_website_icon_not_a_404(self, client: TestClient) -> None:
         """Browsers ask for /favicon.ico on every load; a 404 was a console error (BR-21)."""
+        import bristlenose
+
+        data = Path(bristlenose.__file__).parent / "data"
         resp = client.get("/favicon.ico")
         assert resp.status_code == 200
-        assert resp.headers["content-type"] == "image/png"
-        assert resp.content == self._package_logo("bristlenose-logo.png")
+        assert resp.headers["content-type"] == "image/x-icon"
+        assert resp.content == (data / "favicon.ico").read_bytes()
+        resp = client.get("/favicon.svg")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("image/svg+xml")
+        assert resp.content == (data / "favicon.svg").read_bytes()
 
     def test_favicon_answers_with_no_report_mounted(self, tmp_path: Path) -> None:
         """Not tied to the report mount: a project with no output dir still has one."""

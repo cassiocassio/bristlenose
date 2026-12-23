@@ -444,6 +444,12 @@ def _drop_hidden_quotes(endpoints: dict[str, Any]) -> None:
 _LOGOS_DIR = Path(__file__).resolve().parent.parent.parent / "theme" / "images"
 
 
+def _favicon_data_uri() -> str:
+    """The website's favicon.svg, base64-encoded, for the export's tab icon."""
+    svg = _LOGOS_DIR.parent.parent / "data" / "favicon.svg"
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.read_bytes()).decode("ascii")
+
+
 def _build_logo_data_uris() -> dict[str, str]:
     """Return base64 data URIs for the light and dark logos.
 
@@ -536,6 +542,8 @@ def _build_export_html(
         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n',
         '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700'
         '&display=swap" rel="stylesheet">\n',
+        # The tab icon as a data URI: an export opened from disk has no server.
+        '<link rel="icon" type="image/svg+xml" href="' + _favicon_data_uri() + '">\n',
         "<title>Bristlenose Report</title>\n",
         # Theme CSS (tokens/atoms) + the SPA's own bundled CSS, both inlined.
         "<style>\n",

@@ -279,7 +279,7 @@ def test_every_report_and_media_route_is_gated(app, client):
 
 def test_every_get_route_is_gated_or_explicitly_public(app, client):
     """A new token-bearing page cannot silently appear outside the gate."""
-    public_exact = {"/api/health", "/api/docs", "/openapi.json", "/favicon.ico"}
+    public_exact = {"/api/health", "/api/docs", "/openapi.json", "/favicon.ico", "/favicon.svg"}
     public_prefixes = ("/static/", "/assets/")
     seen = set()
 

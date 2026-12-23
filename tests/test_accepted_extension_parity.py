@@ -116,3 +116,18 @@ def test_man_page_lists_exactly_what_the_pipeline_reads(canonical: set[str]) -> 
     after = man.split("accepts any mix of audio, video, subtitle, and transcript files", 1)[1]
     block = after.split("\n.nf\n", 1)[1].split("\n.fi\n", 1)[0]
     assert set(_DOTTED.findall(block)) == canonical
+
+
+def test_folder_watcher_pairs_teams_files_by_the_pipelines_pattern() -> None:
+    """The watcher strips Teams' tail with ingest's own regex, copied verbatim.
+
+    If the two part, a Teams recording and its transcript become one session in
+    `run` but two files to the watcher, and the transcript reads "+1 unanalysed"
+    with an Analyse that changes nothing (the 22 Dec 2026 badge bug's Teams half).
+    """
+    from bristlenose.stages.s01_ingest import _TEAMS_SUFFIX_RE
+
+    text = (SWIFT / "ProjectFolderWatcher.swift").read_text(encoding="utf-8")
+    match = re.search(r'static let teamsSuffixPattern = #"(.*?)"#', text)
+    assert match, "teamsSuffixPattern not found in ProjectFolderWatcher.swift"
+    assert match.group(1) == _TEAMS_SUFFIX_RE.pattern

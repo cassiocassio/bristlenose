@@ -222,6 +222,23 @@ struct ProjectFolderWatcherNewFilesTests {
         #expect(new(["a.mp4", "a.vtt"], ingested: []) == ["a.mp4", "a.vtt"])
     }
 
+    /// Teams names the recording "<title>-<stamp>-Meeting Recording" and the
+    /// transcript "<title>"; `_normalise_stem` pairs them. Both real specimens
+    /// from `s01_ingest.py` (personal tenant with UTC, business without).
+    @Test func aTeamsTranscriptBesideItsAnalysedRecordingIsNotUnanalysed() {
+        let personal = "Meeting with Sam Lee-20260719_142007UTC-Meeting Recording.mp4"
+        let business = "Meeting with Sam Lee-20260815_200732-Meeting Recording.mp4"
+        for recording in [personal, business] {
+            #expect(new([recording, "Meeting with Sam Lee.vtt"],
+                        ingested: [recording]).isEmpty)
+            // Recorded the other way round, the recording is the sibling.
+            #expect(new([recording, "Meeting with Sam Lee.vtt"],
+                        ingested: ["Meeting with Sam Lee.vtt"]).isEmpty)
+        }
+        // A different meeting's transcript is still news.
+        #expect(new([personal, "Weekly sync.vtt"], ingested: [personal]) == ["Weekly sync.vtt"])
+    }
+
     /// N57: `source_files` is matched by basename, so a recording that shares its
     /// name with an analysed one in another folder is read as already analysed.
     /// Zoom's local recordings are the likeliest case (every meeting folder holds

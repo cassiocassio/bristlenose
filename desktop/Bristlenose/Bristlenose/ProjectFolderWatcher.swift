@@ -558,16 +558,19 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
     /// `interview.vtt` and `interview.mp4` one session, and only the `.mp4` is
     /// recorded. Before 22 Dec 2026 each top-level file stood alone, so the
     /// transcript beside an analysed recording read "+1 unanalysed" with an
-    /// Analyse that changed nothing (seen on 0.49.0 (7349)). Platform suffixes
-    /// `_normalise_stem` strips (Teams' "-meeting transcript") are not mirrored:
-    /// such a pair still reads as one new file. Names, not paths: a recorded
-    /// path goes stale on every folder rename (`missingIngestedFiles`).
+    /// Analyse that changed nothing (seen on 0.49.0 (7349)). Teams' tail
+    /// ("-20260719_142007UTC-Meeting Recording") is stripped too, by the
+    /// pipeline's own pattern (`teamsSuffixPattern`), so a Teams recording and
+    /// its plain-named `.vtt` are one session here as they are in `run`. The
+    /// other platform rules in `_normalise_stem` (Zoom, Meet, `_transcript`)
+    /// are not mirrored. Names, not paths: a recorded path goes stale on every
+    /// folder rename (`missingIngestedFiles`).
     static func newFiles(
         readable: [URL], root: URL, ingested: Set<String>, known: Set<String>
     ) -> [URL] {
         let rootPath = root.standardizedFileURL.path
         func folder(_ url: URL) -> String { url.deletingLastPathComponent().standardizedFileURL.path }
-        func stem(_ url: URL) -> String { url.deletingPathExtension().lastPathComponent.lowercased() }
+        func stem(_ url: URL) -> String { sessionKey(url.deletingPathExtension().lastPathComponent) }
         let ingestedReadable = readable.filter { ingested.contains($0.lastPathComponent) }
         let analysedFolders = Set(ingestedReadable.filter { folder($0) != rootPath }.map(folder))
         let analysedTopLevelStems = Set(ingestedReadable.filter { folder($0) == rootPath }.map(stem))
@@ -579,6 +582,21 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
         }
         // Sorted for stable Equatable comparison and stable display order.
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// `_TEAMS_SUFFIX_RE` in `bristlenose/stages/s01_ingest.py`, character for
+    /// character; `tests/test_accepted_extension_parity.py` fails if they part.
+    static let teamsSuffixPattern = #"[\s-]+\d{8}_\d{6}(utc)?-(meeting recording|meeting transcript)$"#
+    private static let teamsSuffix = try! NSRegularExpression(
+        pattern: teamsSuffixPattern, options: [.caseInsensitive])
+
+    /// The key a top-level file is paired on: its name before the extension,
+    /// lowercased, with Teams' timestamp-and-kind tail removed.
+    static func sessionKey(_ stem: String) -> String {
+        let lower = stem.lowercased()
+        let range = NSRange(lower.startIndex..., in: lower)
+        return teamsSuffix.stringByReplacingMatches(in: lower, range: range, withTemplate: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Which ingested files are genuinely gone.

@@ -151,15 +151,16 @@ final class ServeFleet: ObservableObject {
         store.onStopAutoCode = { [weak self] project, framework in
             self?.stopAutoCode(project: project, frameworkID: framework)
         }
-        memoryPressure?.start { [weak self] in self?.memoryPressureRose() }
+        memoryPressure?.start { [weak self] level in self?.memoryPressureRose(level) }
     }
 
-    /// The system is short of memory: stop every window-less study server now rather than at
-    /// the end of its grace. `ServeReaping.verdict` decides, and under pressure it reaps a busy
-    /// server too ("a warm cache, and a busy job, are not worth a swap storm"); a study a window
-    /// shows is kept whatever the pressure.
-    func memoryPressureRose() {
-        sweep(shownProjects: currentlyShown(), memoryPressure: true)
+    /// The system is short of memory: stop window-less study servers now rather than at the
+    /// end of their grace. `ServeReaping.verdict` decides by level: a warning stops idle ones
+    /// only, and a server with paid or unrecoverable work in flight is held as it would be
+    /// without pressure; critical stops busy ones too. A study a window shows is kept whatever
+    /// the pressure.
+    func memoryPressureRose(_ level: ServeReaping.MemoryPressure) {
+        sweep(shownProjects: currentlyShown(), memoryPressure: level)
     }
 
     /// Stop `project`'s running AutoCode pass on `frameworkID` (the row ring's hover × and its
@@ -324,12 +325,27 @@ final class ServeFleet: ObservableObject {
     /// so a run that ended while no window was visible leaves its line on the row (Phase 5a
     /// review). The read is bounded by the request's 5 s timeout; a study that regained a window
     /// meanwhile is not reaped. A server with no token (never booted, or a test's) goes at once.
-    private func reap(_ id: UUID) {
+    ///
+    /// `askingIfBusy` is for a memory warning's reap of a server that read idle: the busy flag is
+    /// from the last 20 s poll, and a warning skips the 90 s grace that made that staleness
+    /// harmless, so an AutoCode pass started a moment ago would be cut off. The server is asked
+    /// once more; if it is busy now it is kept, and swept again without pressure so its grace
+    /// timer runs (review, 23 Dec 2026).
+    private func reap(_ id: UUID, askingIfBusy: Bool = false) {
         guard let manager = managers[id], manager.runningPort != nil, manager.authToken != nil else {
             discard(id, forgettingAgentActivity: false)
             return
         }
         Task { @MainActor [weak self] in
+            if askingIfBusy {
+                await manager.pollBackgroundWork()
+                if manager.instance.backgroundBusy {
+                    guard let self, self.managers[id] === manager else { return }
+                    log.notice("kept a window-less study's server through a memory warning: work in flight")
+                    self.sweep(shownProjects: self.currentlyShown())
+                    return
+                }
+            }
             await manager.pollAutoCode(force: true)
             guard let self, self.managers[id] === manager, !self.lastShown.contains(id) else { return }
             self.discard(id, forgettingAgentActivity: false)
@@ -360,7 +376,7 @@ final class ServeFleet: ObservableObject {
     /// `.onDisappear` delays an answer by one sweep instead of stranding a
     /// sidecar forever — which a paired acquire/release cannot promise, and a
     /// tab merged into another window may not fire at all.
-    func sweep(shownProjects: Set<UUID>, memoryPressure: Bool = false,
+    func sweep(shownProjects: Set<UUID>, memoryPressure: ServeReaping.MemoryPressure? = nil,
                grace: Duration = ServeReaping.defaultGrace,
                busyCeiling: Duration = ServeReaping.busyCeiling,
                busyRecheck: Duration = ServeReaping.busyRecheck) {
@@ -402,7 +418,7 @@ final class ServeFleet: ObservableObject {
             switch verdict {
             case .reapNow:
                 busySince[id] = nil
-                reap(id)
+                reap(id, askingIfBusy: memoryPressure == .warning && busyFor[id] == nil)
             case .keepWhileBusy:
                 if busySince[id] == nil {
                     busySince[id] = now

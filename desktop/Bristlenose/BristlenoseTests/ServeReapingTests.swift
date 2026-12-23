@@ -42,15 +42,17 @@ struct ServeReapingTests {
 
     /// A warm cache is not worth a swap storm.
     @Test func memoryPressureSkipsGrace() {
-        #expect(ServeReaping.verdict(
-            project: Self.a, shownProjects: [], unshownFor: nil,
-            memoryPressure: true) == .reapNow)
+        for level: ServeReaping.MemoryPressure in [.warning, .critical] {
+            #expect(ServeReaping.verdict(
+                project: Self.a, shownProjects: [], unshownFor: nil,
+                memoryPressure: level) == .reapNow)
+        }
     }
 
     @Test func memoryPressureStillKeepsAProjectSomeoneIsLookingAt() {
         #expect(ServeReaping.verdict(
             project: Self.a, shownProjects: [Self.a], unshownFor: nil,
-            memoryPressure: true) == .keep)
+            memoryPressure: .critical) == .keep)
     }
 
     /// The property that makes a missed `.onDisappear` survivable: the verdict

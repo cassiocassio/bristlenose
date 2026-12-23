@@ -31,19 +31,21 @@ struct ServeFleetLifecycleTests {
         let fleet = ServeFleet()
         fleet.manager(for: Self.a).instance.state = .running(port: 5000)
 
-        fleet.sweep(shownProjects: [], memoryPressure: true)
+        fleet.sweep(shownProjects: [], memoryPressure: .warning)
 
         #expect(fleet.managers[Self.a] == nil)
     }
 
-    /// A memory-pressure source a test can fire.
+    /// A memory-pressure source a test can fire, at either level.
     private final class FiredPressure: MemoryPressureSignal {
-        private var onPressure: (@MainActor () -> Void)?
-        func start(_ onPressure: @escaping @MainActor () -> Void) { self.onPressure = onPressure }
-        func fire() { onPressure?() }
+        private var onPressure: (@MainActor (ServeReaping.MemoryPressure) -> Void)?
+        func start(_ onPressure: @escaping @MainActor (ServeReaping.MemoryPressure) -> Void) {
+            self.onPressure = onPressure
+        }
+        func fire(_ level: ServeReaping.MemoryPressure = .warning) { onPressure?(level) }
     }
 
-    /// The system's event, not a test calling `sweep(memoryPressure: true)` itself: until
+    /// The system's event, not a test calling `sweep(memoryPressure:)` itself: until
     /// 23 Dec 2026 nothing passed that flag, so the path above was tested and never ran, and
     /// sixteen scripted closes held 2,962 MB through their grace.
     @Test func aMemoryPressureEventReapsAWindowlessServeInsideItsGrace() {
@@ -54,10 +56,33 @@ struct ServeFleetLifecycleTests {
         fleet.sweep(shownProjects: [Self.b])
         #expect(fleet.runningProjects == [Self.a, Self.b], "inside its grace, A should still run")
 
-        pressure.fire()
+        pressure.fire(.warning)
 
         #expect(fleet.managers[Self.a] == nil, "pressure left a window-less serve running")
         #expect(fleet.runningProjects == [Self.b], "pressure reaped a serve a window shows")
+    }
+
+    /// The level travels from the event to the verdict: a warning (routine on an 8 GB Mac, and
+    /// raised by our own Whisper run) leaves a window-less server with AutoCode or Signals in
+    /// flight running; critical stops it. Found by review, 23 Dec 2026: every warning reaped
+    /// paid work.
+    @Test func aWarningEventKeepsABusyWindowlessServeAndCriticalReapsIt() {
+        let pressure = FiredPressure()
+        let fleet = ServeFleet(memoryPressure: pressure, currentlyShown: { [] })
+        let busy = fleet.manager(for: Self.a)
+        busy.instance.state = .running(port: 5000)
+        busy.instance.noteBackgroundBusy(true)
+        fleet.manager(for: Self.b).instance.state = .running(port: 5001)   // idle
+        fleet.sweep(shownProjects: [])
+
+        pressure.fire(.warning)
+
+        #expect(fleet.managers[Self.b] == nil, "a warning left an idle window-less serve running")
+        #expect(fleet.managers[Self.a] != nil, "a warning reaped a serve with paid work in flight")
+
+        pressure.fire(.critical)
+
+        #expect(fleet.managers[Self.a] == nil, "critical left a busy window-less serve running")
     }
 
     /// A reap frees the sidecar, not the record that an agent asked about the
@@ -74,7 +99,7 @@ struct ServeFleetLifecycleTests {
         fleet.refreshAppLevelFacts()
         #expect(fleet.lastAgentCallAt[Self.a] == asked)
 
-        fleet.sweep(shownProjects: [], memoryPressure: true)   // reaped
+        fleet.sweep(shownProjects: [], memoryPressure: .warning)   // reaped
 
         #expect(fleet.managers[Self.a] == nil)
         #expect(fleet.lastAgentCallAt[Self.a] == asked, "a reaped study was still asked about")
@@ -97,7 +122,7 @@ struct ServeFleetLifecycleTests {
         fleet.manager(for: Self.a).instance.state = .running(port: 5000)
         fleet.manager(for: Self.b).instance.state = .running(port: 5001)
 
-        fleet.sweep(shownProjects: [Self.a, Self.b], memoryPressure: true)
+        fleet.sweep(shownProjects: [Self.a, Self.b], memoryPressure: .critical)
 
         #expect(fleet.runningProjects == [Self.a, Self.b])
     }

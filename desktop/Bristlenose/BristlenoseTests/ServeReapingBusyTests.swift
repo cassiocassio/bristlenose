@@ -15,7 +15,8 @@ struct ServeReapingBusyTests {
     private static let ceiling = ServeReaping.busyCeiling
 
     private func verdict(shown: Set<UUID> = [], unshownFor: Duration? = .seconds(120),
-                         memoryPressure: Bool = false, busyFor: Duration? = nil) -> ServeReaping.Verdict {
+                         memoryPressure: ServeReaping.MemoryPressure? = nil,
+                         busyFor: Duration? = nil) -> ServeReaping.Verdict {
         ServeReaping.verdict(project: Self.a, shownProjects: shown, unshownFor: unshownFor,
                              memoryPressure: memoryPressure, busyFor: busyFor)
     }
@@ -41,8 +42,26 @@ struct ServeReapingBusyTests {
         #expect(verdict(busyFor: Self.ceiling) == .reapNow)   // a wedged job must not hold a server for ever
     }
 
-    @Test func memoryPressureBeatsBusy() {
-        #expect(verdict(memoryPressure: true, busyFor: .zero) == .reapNow)
+    @Test func criticalMemoryPressureBeatsBusy() {
+        #expect(verdict(memoryPressure: .critical, busyFor: .zero) == .reapNow)
+        #expect(verdict(unshownFor: nil, memoryPressure: .critical, busyFor: .zero) == .reapNow)
+    }
+
+    /// A warning is routine on an 8 GB Mac, and our own Whisper run can raise one: it must not
+    /// stop AutoCode or Signals mid-pass (paid or unrecoverable, `busy.py`). A busy study is
+    /// judged as it would be without pressure.
+    @Test func aMemoryWarningLeavesABusyStudyAsWithoutPressure() {
+        #expect(verdict(memoryPressure: .warning, busyFor: .zero) == .keepWhileBusy)
+        #expect(verdict(unshownFor: nil, memoryPressure: .warning, busyFor: .zero) == .reapAfterGrace)
+        #expect(verdict(unshownFor: .seconds(10), memoryPressure: .warning, busyFor: .zero)
+                == .reapAfterGrace)
+        #expect(verdict(memoryPressure: .warning, busyFor: Self.ceiling) == .reapNow,
+                "a wedged job is still reaped at the ceiling")
+    }
+
+    @Test func aMemoryWarningReapsAnIdleStudyInsideItsGrace() {
+        #expect(verdict(unshownFor: nil, memoryPressure: .warning) == .reapNow)
+        #expect(verdict(unshownFor: .seconds(10), memoryPressure: .warning) == .reapNow)
     }
 
     @Test func aWindowBeatsBusy() {
@@ -96,14 +115,51 @@ struct ServeReapingBusyTests {
         #expect(fleet.managers[Self.a] == nil)
     }
 
-    @Test func memoryPressureReapsABusyServe() {
+    @Test func criticalMemoryPressureReapsABusyServe() {
         let fleet = ServeFleet()
         let manager = fleet.manager(for: Self.a)
         manager.instance.state = .running(port: 5000)
         manager.instance.noteBackgroundBusy(true)
 
-        fleet.sweep(shownProjects: [], memoryPressure: true)
+        fleet.sweep(shownProjects: [], memoryPressure: .critical)
         #expect(fleet.managers[Self.a] == nil)
+    }
+
+    /// The busy flag is from the last 20 s poll, and a warning skips the grace that made that
+    /// harmless: a pass started since must not be cut off. The reap asks once more first.
+    @Test func aMemoryWarningAsksAServeThatReadIdleBeforeReapingIt() async throws {
+        let fleet = ServeFleet(currentlyShown: { [] })
+        let manager = fleet.manager(for: Self.a)
+        manager.instance.state = .running(port: 5000)
+        manager.instance.authToken = "tok"
+        manager.autoCodeJobsReader = { _ in nil }
+        manager.backgroundWorkReader = { _ in ["busy": true, "kinds": ["autocode"], "progress": 0] }
+
+        fleet.sweep(shownProjects: [], memoryPressure: .warning)
+        for _ in 0..<200 where !manager.instance.backgroundBusy {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(100))   // as long as a reap would take to land
+        #expect(fleet.managers[Self.a] === manager, "a warning reaped a pass that had just started")
+
+        // Idle when asked: the warning reaps it.
+        manager.instance.noteBackgroundBusy(false)
+        manager.backgroundWorkReader = { _ in ["busy": false, "kinds": [], "progress": 0] }
+        fleet.sweep(shownProjects: [], memoryPressure: .warning)
+        for _ in 0..<200 where fleet.managers[Self.a] != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(fleet.managers[Self.a] == nil, "an idle server outlived a memory warning")
+    }
+
+    @Test func aMemoryWarningKeepsABusyServe() {
+        let fleet = ServeFleet()
+        let manager = fleet.manager(for: Self.a)
+        manager.instance.state = .running(port: 5000)
+        manager.instance.noteBackgroundBusy(true)
+
+        fleet.sweep(shownProjects: [], memoryPressure: .warning)
+        #expect(fleet.managers[Self.a] != nil, "a warning stopped a server with paid work in flight")
     }
 
     @Test func aStudyThatRegainsAWindowIsNotHeldOrReaped() {

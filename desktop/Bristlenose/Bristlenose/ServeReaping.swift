@@ -39,6 +39,19 @@ enum ServeReaping {
         case keepWhileBusy
     }
 
+    /// How short of memory the system says it is (`MemoryPressureSignal`).
+    ///
+    /// The two levels are judged apart because a busy server's work is paid or unrecoverable
+    /// (`bristlenose/server/busy.py`): an AutoCode or Signals pass reaped mid-flight is money
+    /// spent and a job to start again. A warning is routine on an 8 GB Mac (our own Whisper run
+    /// can raise one), so it costs a warm cache only: idle window-less servers go without their
+    /// grace, busy ones are held as they would be anyway. Critical is the system about to swap
+    /// or kill, and there a busy server goes too (found by review, 23 Dec 2026).
+    enum MemoryPressure: Equatable {
+        case warning
+        case critical
+    }
+
     /// How often to look again at a study held for being busy.
     static let busyRecheck: Duration = .seconds(60)
 
@@ -71,8 +84,9 @@ enum ServeReaping {
     ///   - unshownFor: how long it has had no window, or nil if it still has one
     ///     or has only just lost it.
     ///   - grace: the period before reaping.
-    ///   - memoryPressure: true under system memory pressure — grace is skipped,
-    ///     because a warm cache is not worth a swap storm.
+    ///   - memoryPressure: nil when the system is not short of memory. At `.warning` an idle
+    ///     window-less server skips its grace (a warm cache is not worth a swap), and a busy one
+    ///     is judged as without pressure; at `.critical` every window-less server goes now.
     ///   - busyFor: nil when the server reports no work in flight; otherwise how long it has been
     ///     held for being busy without progress (`stalledFor`; zero at the first hold). Past
     ///     `busyCeiling` it is reaped anyway.
@@ -80,11 +94,15 @@ enum ServeReaping {
                         shownProjects: Set<UUID>,
                         unshownFor: Duration?,
                         grace: Duration = defaultGrace,
-                        memoryPressure: Bool = false,
+                        memoryPressure: MemoryPressure? = nil,
                         busyFor: Duration? = nil,
                         busyCeiling: Duration = ServeReaping.busyCeiling) -> Verdict {
         if shownProjects.contains(project) { return .keep }
-        if memoryPressure { return .reapNow }   // a warm cache, and a busy job, are not worth a swap storm
+        switch memoryPressure {
+        case .critical: return .reapNow                    // not even a busy job is worth a swap storm
+        case .warning where busyFor == nil: return .reapNow  // a warm cache is not worth a swap
+        case .warning, nil: break                          // a busy job is held, as without pressure
+        }
         guard let unshownFor else { return .reapAfterGrace }
         guard unshownFor >= grace else { return .reapAfterGrace }
         if let busyFor, busyFor < busyCeiling { return .keepWhileBusy }
@@ -97,7 +115,7 @@ enum ServeReaping {
     static func sweep(running: [UUID: Duration?],
                       shownProjects: Set<UUID>,
                       grace: Duration = defaultGrace,
-                      memoryPressure: Bool = false,
+                      memoryPressure: MemoryPressure? = nil,
                       busyFor: [UUID: Duration] = [:],
                       busyCeiling: Duration = ServeReaping.busyCeiling) -> [UUID: Verdict] {
         running.reduce(into: [:]) { out, entry in

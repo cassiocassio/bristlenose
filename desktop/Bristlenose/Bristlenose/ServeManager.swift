@@ -1682,7 +1682,8 @@ final class ServeManager: ObservableObject {
     /// Does this serve have paid or unrecoverable work in flight? Behind the bearer (health is
     /// auth-exempt and publishes nothing about when the researcher is working). The fleet's reap
     /// decision reads the answer from `instance.backgroundBusy`; the 90 s grace is longer than this
-    /// poll's 20 s, so the answer it reads is never stale by more than a cycle. A failed reading
+    /// poll's 20 s, so the answer it reads is never stale by more than a cycle. A memory warning
+    /// skips the grace, so its reap asks once more first (`ServeFleet.reap(_:askingIfBusy:)`). A failed reading
     /// changes nothing: a server that is really gone is `handleTermination`'s to report.
     func pollBackgroundWork() async {
         guard case .running(let port) = state, let token = authToken,

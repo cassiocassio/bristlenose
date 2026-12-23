@@ -3,7 +3,8 @@
  "how": "the uploaded commit's own bristlenose/ tree, its init_db on an empty file, then synthetic rows in every column (seed)",
  "tags": [
   "v0.50.0",
-  "v0.50.1"
+  "v0.50.1",
+  "v0.51.0"
  ],
  "uploads": [
   {

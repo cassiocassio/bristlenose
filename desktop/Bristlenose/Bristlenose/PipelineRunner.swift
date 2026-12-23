@@ -3709,13 +3709,16 @@ final class PipelineRunner: ObservableObject {
         // "model" / "whisper" matches accidentally fire on unrelated output.
         if matches(tail, #"output directory already exists"#) { return .outputExists }
         // No provider the run could use. The setup check prints it in its table
-        // ("✗ API key  No Anthropic API key") and exits before the run's
+        // ("✗ API key  No Claude API key") and exits before the run's
         // lifecycle opens, so no terminus carries a cause. A healthy row names
         // the key instead ("✓ API key  Claude (sk-…)"), so "no … api key" is
-        // only ever the failure.
+        // only ever the failure. The provider is any one or two words, not a
+        // list: a project named "Claude" is stripped from the tail above and
+        // leaves "no  api key", an any-llm provider prints "No Mistral API key",
+        // and the rows named the companies until 0.50.2 ("No Anthropic API key").
         if matches(
             tail,
-            #"no (anthropic|openai|azure openai|google gemini) api key|no azure openai (endpoint|deployment name)|no ai provider configured"#
+            #"\bno +([a-z]+ +){0,2}api key|no azure openai (endpoint|deployment name)|no ai provider configured"#
         ) {
             return .providerNotSetUp
         }

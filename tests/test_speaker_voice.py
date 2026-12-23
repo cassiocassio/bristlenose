@@ -567,7 +567,7 @@ class TestPipelineRecord:
 
 class TestDoctor:
     def _check(self, monkeypatch, *, on=True, installed=True, cached=None, snap=False,
-               load_reason=""):
+               load_reason="", no_fetch=False):
         from bristlenose.config import BristlenoseSettings
         from bristlenose.doctor import check_voice
 
@@ -579,7 +579,30 @@ class TestDoctor:
             patch.object(voice, "cached_voice_model", return_value=cached),
             patch.object(voice, "load_voice_model", return_value=load_reason),
         ):
-            return check_voice(BristlenoseSettings())
+            return check_voice(BristlenoseSettings(no_fetch=no_fetch))
+
+    @pytest.mark.parametrize("no_fetch", [False, True])
+    def test_the_fetch_command_reads_whole_at_80_columns(self, monkeypatch, no_fetch) -> None:
+        """The row as the terminal prints it, at the CLI's 80-column cap.
+
+        On a snap (23 Dec 2026) the uncached row ran to 98 columns, so the
+        command fell to a second line at column 0, under the icons.
+        """
+        from rich.console import Console
+
+        import bristlenose.cli as cli
+        from bristlenose.doctor import DoctorReport
+
+        result = self._check(monkeypatch, snap=True, no_fetch=no_fetch)
+        buf = io.StringIO()
+        with patch.object(cli, "console", Console(width=80, file=buf, no_color=True)):
+            cli._format_doctor_table(DoctorReport(results=[result]))
+        lines = buf.getvalue().splitlines()
+        assert len(lines) == 1, lines
+        assert "`bristlenose doctor --fetch`" in lines[0]
+        # Two columns spare, so a one-word copy edit or a double-width icon
+        # does not wrap it again.
+        assert len(lines[0].rstrip()) <= 78, len(lines[0].rstrip())
 
     def test_a_cached_model_that_will_not_load_is_a_warning_not_cached(self, monkeypatch) -> None:
         from bristlenose.doctor import CheckStatus

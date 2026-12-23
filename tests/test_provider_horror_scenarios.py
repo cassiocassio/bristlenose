@@ -280,7 +280,7 @@ class TestWrongProviderSelected:
         User set OPENAI_API_KEY but ran `bristlenose run ./interviews` (default Claude).
 
         They'll see:
-            No Anthropic API key
+            No Claude API key
 
             bristlenose needs an API key to analyse transcripts.
             Get a Claude API key from platform.claude.com, then:
@@ -309,7 +309,7 @@ class TestWrongProviderSelected:
         User set ANTHROPIC_API_KEY but ran `bristlenose run ./interviews --llm chatgpt`.
 
         They'll see:
-            No OpenAI API key
+            No ChatGPT API key
 
             bristlenose needs an API key to analyse transcripts.
             Get a ChatGPT API key from platform.openai.com, then:
@@ -346,7 +346,7 @@ class TestInvalidApiKeys:
         User's Claude key is invalid (typo, revoked, etc).
 
         They'll see:
-            Anthropic key rejected (401 Unauthorized)
+            Claude key rejected (401 Unauthorized)
 
             Your Claude API key was rejected. Check it at platform.claude.com/settings/keys.
         """
@@ -370,7 +370,7 @@ class TestInvalidApiKeys:
         User's ChatGPT key is invalid.
 
         They'll see:
-            OpenAI key rejected (401 Unauthorized)
+            ChatGPT key rejected (401 Unauthorized)
 
             Your ChatGPT API key was rejected. Check it at platform.openai.com/api-keys.
         """
@@ -394,7 +394,7 @@ class TestInvalidApiKeys:
         User's account is suspended or key has restricted permissions.
 
         They'll see:
-            Anthropic key rejected (403 Forbidden)
+            Claude key rejected (403 Forbidden)
         """
         settings = _settings(
             llm_provider="anthropic",
@@ -426,7 +426,7 @@ class TestNoCreditOrRateLimited:
         The pipeline handles this with a warning message after the checkmark.
 
         doctor check passes because 402/429 mean "key is valid":
-            API key        ok   Anthropic (sk-ant-...xyz)
+            API key        ok   Claude (sk-ant-...xyz)
         """
         settings = _settings(
             llm_provider="anthropic",
@@ -448,7 +448,7 @@ class TestNoCreditOrRateLimited:
         User hit OpenAI rate limits.
 
         Pre-flight passes (429 means key is valid):
-            API key        ok   OpenAI (sk-...xyz)
+            API key        ok   ChatGPT (sk-...xyz)
         """
         settings = _settings(
             llm_provider="openai",
@@ -716,7 +716,7 @@ class TestReturningUserStaleConfig:
         User ran bristlenose a month ago, now their trial key expired.
 
         They'll see:
-            Anthropic key rejected (401 Unauthorized)
+            Claude key rejected (401 Unauthorized)
 
             Your Claude API key was rejected. Check it at platform.claude.com/settings/keys.
         """
@@ -738,7 +738,7 @@ class TestReturningUserStaleConfig:
         User had key in their shell but opened a new terminal without it.
 
         This looks identical to "no key" case:
-            No Anthropic API key
+            No Claude API key
         """
         settings = _settings(
             llm_provider="anthropic",
@@ -812,7 +812,7 @@ class TestNetworkIssues:
         Network is flaky during key validation — we assume key is OK.
 
         They'll see:
-            API key        ok   Anthropic (sk-ant-...xyz) (could not validate: timeout)
+            API key        ok   Claude (sk-ant-...xyz) (could not validate: timeout)
 
         We don't fail pre-flight for temporary network issues during validation.
         """
@@ -843,7 +843,7 @@ class TestMixedKeyStates:
         User has both keys, using Claude (valid).
 
         They'll see:
-            API key        ok   Anthropic (sk-ant-...xyz)
+            API key        ok   Claude (sk-ant-...xyz)
         """
         settings = _settings(
             llm_provider="anthropic",
@@ -857,14 +857,14 @@ class TestMixedKeyStates:
             result = check_api_key(settings)
 
         assert result.status == CheckStatus.OK
-        assert "Anthropic" in result.detail
+        assert "Claude" in result.detail
 
     def test_both_keys_set_anthropic_selected_but_invalid(self) -> None:
         """
         User has both keys, using Claude (invalid), but OpenAI would work.
 
         They'll see:
-            Anthropic key rejected (401 Unauthorized)
+            Claude key rejected (401 Unauthorized)
 
             Your Claude API key was rejected. Check it at platform.claude.com/settings/keys.
 
@@ -889,7 +889,7 @@ class TestMixedKeyStates:
         User has Anthropic key, but ran --llm chatgpt without OpenAI key.
 
         They'll see:
-            No OpenAI API key
+            No ChatGPT API key
 
             ...
             To use Claude instead:  bristlenose run <input> --llm claude

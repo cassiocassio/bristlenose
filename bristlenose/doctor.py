@@ -605,11 +605,12 @@ def check_voice(settings: BristlenoseSettings) -> CheckResult:
                            detail="model downloads on first analysis (40 MB)")
     if settings.no_fetch:
         return CheckResult(status=CheckStatus.SKIP, label=label,
-                           detail="model not cached, and no-fetch is set: the voice pass "
-                                  "will be skipped (`bristlenose doctor --fetch`)")
+                           # One line at the CLI's 80 columns: a longer detail wraps
+                           # to column 0, under the icons (snap, 23 Dec 2026).
+                           detail="model not cached (no-fetch): `bristlenose doctor --fetch`")
     return CheckResult(
         status=CheckStatus.SKIP, label=label,
-        detail="model not cached (40 MB download on first run, or `bristlenose doctor --fetch`)",
+        detail="first run downloads 40 MB, or `bristlenose doctor --fetch`",
     )
 
 
@@ -626,7 +627,7 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail="No Anthropic API key",
+                detail="No Claude API key",
                 fix_key="api_key_missing_anthropic",
             )
         masked = f"sk-ant-...{key[-3:]}" if len(key) > 10 else "(set)"
@@ -638,7 +639,7 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail=f"Anthropic key rejected ({err})",
+                detail=f"Claude key rejected ({err})",
                 fix_key="api_key_invalid_anthropic",
             )
         if valid is None:
@@ -646,12 +647,12 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.OK,
                 label="API key",
-                detail=f"Anthropic ({masked}){source_label} (could not validate: {err})",
+                detail=f"Claude ({masked}){source_label} (could not validate: {err})",
             )
         return CheckResult(
             status=CheckStatus.OK,
             label="API key",
-            detail=f"Anthropic ({masked}){source_label}",
+            detail=f"Claude ({masked}){source_label}",
         )
 
     if provider == "openai":
@@ -660,7 +661,7 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail="No OpenAI API key",
+                detail="No ChatGPT API key",
                 fix_key="api_key_missing_openai",
             )
         masked = f"sk-...{key[-3:]}" if len(key) > 10 else "(set)"
@@ -671,19 +672,19 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail=f"OpenAI key rejected ({err})",
+                detail=f"ChatGPT key rejected ({err})",
                 fix_key="api_key_invalid_openai",
             )
         if valid is None:
             return CheckResult(
                 status=CheckStatus.OK,
                 label="API key",
-                detail=f"OpenAI ({masked}){source_label} (could not validate: {err})",
+                detail=f"ChatGPT ({masked}){source_label} (could not validate: {err})",
             )
         return CheckResult(
             status=CheckStatus.OK,
             label="API key",
-            detail=f"OpenAI ({masked}){source_label}",
+            detail=f"ChatGPT ({masked}){source_label}",
         )
 
     if provider == "azure":
@@ -753,7 +754,7 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail="No Google Gemini API key",
+                detail="No Gemini API key",
                 fix_key="api_key_missing_google",
             )
         masked = f"AIza...{key[-3:]}" if len(key) > 10 else "(set)"
@@ -2130,8 +2131,10 @@ def run_all(settings: BristlenoseSettings) -> DoctorReport:
         check_disk_space(settings),
         check_serve_deps(),
         check_auth_token_env(),
-        # Homebrew does not exist on Windows; a SKIP row there is only noise.
-        *([check_brew_tap_trust()] if sys.platform != "win32" else []),
+        # Only on a Homebrew formula install: a snap, pip or pipx user (and a
+        # pip install into Homebrew's Python, which makes no keg) would read a
+        # row about a package manager they never used (snap, 23 Dec 2026).
+        *([check_brew_tap_trust()] if _is_brew_formula_install() else []),
     ])
 
 

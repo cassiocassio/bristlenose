@@ -128,13 +128,32 @@ struct ProviderNotSetUpTests {
     @Test("Each provider's missing-key and Azure's missing-config rows")
     func everyProvidersMissingRow() {
         for detail in [
-            "No OpenAI API key", "No Azure OpenAI API key", "No Google Gemini API key",
+            "No Claude API key", "No ChatGPT API key", "No Gemini API key",
+            // The company-named rows doctor printed until 0.50.2.
+            "No Anthropic API key", "No OpenAI API key", "No Google Gemini API key",
+            "No Azure OpenAI API key", "No Mistral API key: set MISTRAL_API_KEY",
             "No Azure OpenAI endpoint", "No Azure OpenAI deployment name",
         ] {
             let lines = ["Checking your setup", " ✗ API key         \(detail)"]
             #expect(PipelineRunner.categoriseFailure(lines: lines, exitStatus: 1)
                     == .providerNotSetUp, "\(detail)")
         }
+    }
+
+    @Test("A project named after the provider still reads as 'not set up'")
+    func projectNamedAfterTheProvider() {
+        // categoriseFailure strips the project name from the tail, which turns
+        // "no claude api key" into "no  api key".
+        let lines = ["Checking your setup", " ✗ API key         No Claude API key"]
+        #expect(PipelineRunner.categoriseFailure(
+            lines: lines, exitStatus: 1, projectName: "Claude") == .providerNotSetUp)
+    }
+
+    @Test("A sentence that only mentions an API key is not 'not set up'")
+    func proseAboutAKeyIsNotMatched() {
+        let lines = ["Bristlenose no longer needs an API key for transcription",
+                     "Error: disk full while writing transcripts"]
+        #expect(PipelineRunner.categoriseFailure(lines: lines, exitStatus: 1) == .disk)
     }
 
     @Test("A healthy key row never reads as 'not set up'")

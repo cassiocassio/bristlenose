@@ -396,11 +396,26 @@ def test_a_config_file_key_store_is_not_called_secure(monkeypatch: pytest.Monkey
         assert f"stores it ({label})" in buf.getvalue() or secure, label
 
 
-@pytest.mark.parametrize(("platform", "shown"), [("win32", False), ("darwin", True), ("linux", True)])
-def test_doctor_shows_the_homebrew_row_only_where_homebrew_exists(
-    monkeypatch: pytest.MonkeyPatch, platform: str, shown: bool,
+_KEG = "/opt/homebrew/Cellar/bristlenose/0.50.1/libexec"
+_VENV = "C:\\Users\\someone\\pipx\\venvs\\bristlenose"
+
+
+@pytest.mark.parametrize(
+    ("platform", "prefix", "shown"),
+    [
+        ("win32", _VENV, False),
+        ("darwin", "/Users/someone/.local/pipx/venvs/bristlenose", False),
+        ("linux", "/snap/bristlenose/x1", False),
+        ("darwin", _KEG, True),
+        ("linux", "/home/linuxbrew/.linuxbrew/Cellar/bristlenose/0.50.1/libexec", True),
+    ],
+)
+def test_doctor_shows_the_homebrew_row_only_on_a_homebrew_install(
+    monkeypatch: pytest.MonkeyPatch, platform: str, prefix: str, shown: bool,
 ) -> None:
-    """A Windows doctor printed "Homebrew  not a Homebrew formula install"."""
+    """A Windows doctor printed "Homebrew  not a Homebrew formula install", and
+    so did the Ubuntu snap (23 Dec 2026). The gate reads only ``sys.prefix``: the
+    platform is set to show that no OS brings the row back on its own."""
     import bristlenose.doctor as doctor
 
     for name in [n for n in dir(doctor) if n.startswith("check_")]:
@@ -409,6 +424,7 @@ def test_doctor_shows_the_homebrew_row_only_where_homebrew_exists(
             lambda *a, _n=name, **k: doctor.CheckResult(status=doctor.CheckStatus.OK, label=_n),
         )
     monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(sys, "prefix", prefix)
     labels = [r.label for r in doctor.run_all(settings=None).results]  # type: ignore[arg-type]
     assert ("check_brew_tap_trust" in labels) is shown
 

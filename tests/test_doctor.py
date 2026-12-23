@@ -851,6 +851,65 @@ class TestCheckWhisperModel:
 
 
 class TestCheckApiKey:
+    @pytest.mark.parametrize(
+        ("provider", "product", "validator"),
+        [
+            ("anthropic", "Claude", "_validate_anthropic_key"),
+            ("openai", "ChatGPT", "_validate_openai_key"),
+            ("google", "Gemini", "_validate_google_key"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "verdict", [None, (True, ""), (False, "401 Unauthorized"), (None, "timeout")]
+    )
+    def test_the_row_names_the_product_not_the_company(
+        self, provider: str, product: str, validator: str, verdict: tuple | None
+    ) -> None:
+        """House rule: researchers know Claude and ChatGPT, not Anthropic and OpenAI.
+
+        Seen on the 0.50.1 snap (23 Dec 2026): "No Anthropic API key".
+        """
+        key = "sk-ant-api03-abcdefghijklmnop" if verdict else ""
+        settings = _settings(llm_provider=provider, **{f"{provider}_api_key": key})
+        with patch(f"bristlenose.doctor.{validator}", return_value=verdict or (True, "")):
+            result = check_api_key(settings)
+        assert product in result.detail, result.detail
+        for company in ("Anthropic", "OpenAI", "Google"):
+            assert company not in result.detail, result.detail
+
+    def test_every_missing_key_row_is_one_the_mac_app_reads_as_not_set_up(self) -> None:
+        """categoriseFailure matches the missing-key rows by their words; read that
+        pattern from PipelineRunner.swift, so renaming a row (as 0.50.2 did, from the
+        company to the product name) cannot quietly turn "not set up" into "unknown"."""
+        import re
+
+        swift = (
+            Path(__file__).resolve().parent.parent
+            / "desktop" / "Bristlenose" / "Bristlenose" / "PipelineRunner.swift"
+        ).read_text(encoding="utf-8")
+        m = re.search(
+            r'matches\(\s*tail,\s*#"([^"]*api key[^"]*)"#\s*\)\s*\{\s*return \.providerNotSetUp',
+            swift,
+        )
+        assert m, "the .providerNotSetUp classifier in PipelineRunner.swift moved; update this test"
+        missing = [
+            check_api_key(_settings(llm_provider=p, **{f"{p}_api_key": ""}))
+            for p in ("anthropic", "openai", "google")
+        ] + [
+            check_api_key(_settings(llm_provider="azure", azure_endpoint="", azure_api_key="")),
+            check_api_key(_settings(
+                llm_provider="azure", azure_endpoint="https://x.openai.azure.com",
+                azure_api_key="",
+            )),
+            check_api_key(_settings(
+                llm_provider="azure", azure_endpoint="https://x.openai.azure.com",
+                azure_api_key="k" * 20, azure_deployment="",
+            )),
+        ]
+        for result in missing:
+            assert result.status == CheckStatus.FAIL, result
+            assert re.search(m.group(1), result.detail.lower()), result.detail
+
     def test_anthropic_key_present(self) -> None:
         settings = _settings(
             llm_provider="anthropic",
@@ -859,7 +918,7 @@ class TestCheckApiKey:
         with patch("bristlenose.doctor._validate_anthropic_key", return_value=(True, "")):
             result = check_api_key(settings)
         assert result.status == CheckStatus.OK
-        assert "Anthropic" in result.detail
+        assert "Claude" in result.detail
 
     def test_anthropic_key_missing(self) -> None:
         settings = _settings(llm_provider="anthropic", anthropic_api_key="")
@@ -903,7 +962,7 @@ class TestCheckApiKey:
         with patch("bristlenose.doctor._validate_openai_key", return_value=(True, "")):
             result = check_api_key(settings)
         assert result.status == CheckStatus.OK
-        assert "OpenAI" in result.detail
+        assert "ChatGPT" in result.detail
 
     def test_openai_key_missing(self) -> None:
         settings = _settings(llm_provider="openai", openai_api_key="")
@@ -1673,15 +1732,56 @@ class TestRunAll:
             patch("bristlenose.doctor.check_ffprobe") as m12,
             # The any-llm row shows only where it is installed or chosen.
             patch("bristlenose.doctor._anyllm_present", return_value=True),
+            # The Homebrew row shows only on a Homebrew formula install.
+            patch("bristlenose.doctor._is_brew_formula_install", return_value=True),
         ):
             for m in (m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12):
                 m.return_value = CheckResult(status=CheckStatus.OK, label="test")
             report = run_all(settings)
 
-        # Thirteen checks; Windows leaves out the Homebrew one, which has no
-        # meaning there.
-        assert len(report.results) == (12 if sys.platform == "win32" else 13)
+        assert len(report.results) == 13
         assert not report.has_failures
+
+    @pytest.mark.parametrize(
+        ("prefix", "shown"),
+        [
+            ("/snap/bristlenose/x1", False),                         # the snap
+            ("/home/someone/.local/pipx/venvs/bristlenose", False),  # pipx
+            ("/opt/homebrew", False),                    # pip into Homebrew's Python
+            ("/opt/homebrew/Cellar/bristlenose/0.50.1/libexec", True),
+            ("/home/linuxbrew/.linuxbrew/Cellar/bristlenose/0.50.1/libexec", True),
+        ],
+    )
+    def test_homebrew_row_only_on_a_formula_install(
+        self, monkeypatch: pytest.MonkeyPatch, prefix: str, shown: bool
+    ) -> None:
+        """A snap or pip user is never told about a package manager they never used.
+
+        Seen on the 0.50.1 snap on Ubuntu (23 Dec 2026): the last row read
+        "Homebrew  not a Homebrew formula install".
+        """
+        ok = CheckResult(status=CheckStatus.OK, label="test")
+        others = [
+            "check_ffmpeg", "check_ffprobe", "check_backend", "check_whisper_model",
+            "check_api_key", "check_network", "check_pii", "check_voice",
+            "check_disk_space", "check_serve_deps", "check_auth_token_env",
+        ]
+        proc = MagicMock(returncode=0, stdout='{"taps": ["cassiocassio/bristlenose"]}', stderr="")
+        with ExitStack() as stack:
+            for name in others:
+                stack.enter_context(patch(f"bristlenose.doctor.{name}", return_value=ok))
+            stack.enter_context(patch("bristlenose.doctor._anyllm_present", return_value=False))
+            stack.enter_context(patch("sys.prefix", prefix))
+            stack.enter_context(
+                patch("bristlenose.doctor.shutil.which", return_value="/opt/homebrew/bin/brew"))
+            run = stack.enter_context(
+                patch("bristlenose.doctor.subprocess.run", return_value=proc))
+            report = run_all(_settings())
+
+        labels = [r.label for r in report.results]
+        assert ("Homebrew" in labels) is shown, labels
+        if not shown:
+            run.assert_not_called()
 
 
 class TestRunPreflight:

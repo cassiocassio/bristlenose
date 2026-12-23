@@ -269,7 +269,7 @@ Checking your setup
   FFmpeg          ok
   Transcription   ok   faster-whisper 1.2.1
   Whisper model   --   large-v3-turbo not cached (will download ~1.5 GB on first run)
-  API key         !!   No Anthropic API key
+  API key         !!   No Claude API key
   Network         ok
 
 bristlenose needs an API key to analyse transcripts.
@@ -314,7 +314,7 @@ Checking your setup
   FFmpeg          ok
   Transcription   ok   faster-whisper 1.2.1
   Whisper model   ok   large-v3-turbo cached (1.5 GB)
-  API key         !!   No Anthropic API key
+  API key         !!   No Claude API key
   Network         ok
 
 bristlenose needs an API key to analyse transcripts.

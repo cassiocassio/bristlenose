@@ -67,6 +67,26 @@ or the averages will slowly describe how fast the maintainer answers questions.
 
 ---
 
+## 0.51.0 — 23 Dec 2026 · Tier 1 (minor — agents connect from the Snap and Fedora packages; the command line behaves as Linux users expect)
+
+**What shipped.** 88 commits since 0.50.1 (CHANGELOG: 11 bullets). Tag `v0.51.0` on `c198e0729`, pushed 22:08 GMT, on PyPI 23:42 after one rerun (item 3). TestFlight 0.51.0 (7952), delivery `c83fc451-43ad-4b7d-b0ad-9f8432fbae5f`. The owner typed the version for the first attempt at 18:10, then left ("you have my permision to release"); a Claude session resumed it with `release.sh run 0.51.0 --bump minor --yes`, which skips the typed confirmation by design when the version is on the command line. Held out: the discussion-labels fix (`411db2d66`, reverted in `38e3b4486`, kept on `after-pypi/0.51.0-discussion-labels`).
+
+**Builds and gates, every stop.**
+1. Before the run, strict CI on `5ea9d66a` took seven reruns (13:48 to 17:51) because GitHub had no macOS arm64 runner for most cells. No test failed.
+2. `ci-green` ✗ twice (18:42, 19:23) on the bump commit's strict run (51403762892): every macOS cell refused a runner at 18:46, two still refused at 19:34; attempt 8's 3.12 cell "failed" only because GitHub shut the runner down mid-job ("The runner has received a shutdown signal"). Green on attempt 9 at 21:59, after eight reruns. The gate then passed in 6 s.
+3. The tag's `release.yml` run (51449709590) ✗ on `frontend-lint-type-test`: `KeylineLab.test.tsx` timed out at 5 s (green on the same commit in the strict run), plus `test (3.14, macos-latest)` cancelled for want of a runner. `gh run rerun --failed`, green on attempt 2 at 23:41, then publish. The job log's red `npm audit` lines are the soft step (`continue-on-error`), not the failure. **Third occurrence of the KeylineLab timeout** (0.49.0 item 4, 0.50.1 item 2).
+
+**Run times (measured, GMT, 23 Dec).** driver started 18:10 · preflight 164 s · build-all 687 s · build-dmg 564 s · strict-CI gate: 18:33 to 22:00, waiting on GitHub runners, not on a human · TestFlight 349 s · dmg 130 s (one attempt, no SSH block this time) · tag 4 s at 22:08 · snap edge dispatched · tag run to PyPI 94 min including one rerun. Pipeline time without the runner wait: about 35 min.
+
+**Tricky things.**
+- **A missing GitHub runner reads as a red gate.** The gate stops on the first job that isn't success, and a cancelled cell isn't. The tell: the job has no test output at all, or "The runner has received a shutdown signal". Rerun the cancelled cells only; stop on a real test failure.
+- **A rerun loop must treat a runner shutdown as a cancellation, not a failure**, but only after reading the job log: the conclusion field says `failure` either way.
+- **A `pgrep -f` waiter matched itself** (the CLAUDE.md gotcha): the first "wait for release.sh to exit" loop could never end, because its own command line held the pattern. Wait on the pid with `kill -0`.
+
+**Phase 8.** Corpus labelled for v0.51.0 (`a9e1b2b59`, same schema as v0.50.x). `release.sh verify`: 8 of 9 channels before the website deploy; Snap edge and Copr already on 0.51.0; winget follows at 0.36.0.
+
+**Owed.** Fix the `KeylineLab` timeout (third occurrence; it is a missing gate). A self-hosted Tart runner for the macOS cells, or another answer to GitHub's macOS capacity (owner's decision, not during a release). Raise the Windows cell's step timeout. Prove a real Whisper download in the release (approved 23 Dec, after this release: the guest walk presses Download Now; the TestFlight walk checks Background Assets). Snap edge to stable is the owner's, on the dashboard. `release.sh verify` calls `after-pypi/0.51.0-discussion-labels` deletable because `main` holds its commit, but `main` also holds the revert: cherry-pick it, don't delete it.
+
 ## 0.50.1 — 21 Dec 2026 · Tier 1 (patch — 0.50.0 reaches PyPI; the `.dmg` no longer asks to work on a copy for a 0.49.0 study)
 
 **What shipped.** 0.50.0's changes to the command line (its PyPI publish never ran), and `released_revisions.py` with migrations 030 and 031, so the `.dmg` upgrades a 0.49.0 study without the "work on a copy?" question. Tag `v0.50.1` on `f475331e2`, pushed 03:24 GMT, on PyPI 04:35 (after one rerun, item 4), on the owner's word ("you can go tonight"). Run by a Claude session; the owner was asleep from ~01:30. TestFlight 0.50.1 (7864), delivery `f79551d8-5e09-433f-b7ba-75ed81028d25`.

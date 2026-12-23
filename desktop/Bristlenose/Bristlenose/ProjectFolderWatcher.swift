@@ -215,6 +215,18 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
     /// look analysable.
     static let companionExtensions: Set<String> = ["txt"]
 
+    /// The transcript kinds `classify_file` reads: `SUBTITLE_SRT_EXTENSIONS`,
+    /// `SUBTITLE_VTT_EXTENSIONS` and `DOCX_EXTENSIONS` in `bristlenose/models.py`.
+    /// `newFiles` pairs top-level files by kind with these and `audioExtensions`;
+    /// every other readable extension is video. Both pinned by
+    /// `tests/test_accepted_extension_parity.py`.
+    static let transcriptExtensions: Set<String> = ["srt", "vtt", "docx"]
+
+    /// `AUDIO_EXTENSIONS` in `bristlenose/models.py`, without the dot.
+    static let audioExtensions: Set<String> = [
+        "wav", "mp3", "m4a", "flac", "ogg", "wma", "aac", "aiff", "aif", "caf",
+    ]
+
     // MARK: - NSFilePresenter contract
 
     /// The folder as the coordinator last told us it is. Starts as the lease's
@@ -565,6 +577,25 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
     /// other platform rules in `_normalise_stem` (Zoom, Meet, `_transcript`)
     /// are not mirrored. Names, not paths: a recorded path goes stale on every
     /// folder rename (`missingIngestedFiles`).
+    ///
+    /// **A recording is never hidden by an analysed recording of its own kind**
+    /// (review, 23 Dec 2026). The key alone is too coarse: a recurring Teams
+    /// meeting strips to one key every week (`Interview-20260719_…-Meeting
+    /// Recording.mp4`, then `…20260801…`), and `p1.mov` shares one with an
+    /// analysed `p1.mp4`, so pairing by key alone hid next week's interview as
+    /// "analysed" with no Analyse offered. A wrong "+1" costs a no-op Analyse; a
+    /// wrong "analysed" hides a recording. So kinds are paired as stage 2 pairs
+    /// them (transcript, audio, video): a transcript beside any analysed file
+    /// of its key is part of that session (two transcripts are one to `run`
+    /// too), and a recording beside an analysed file of ANOTHER kind is part of
+    /// it (`p1.mp4` + `p1.m4a`, "the everyday pair"; and a recording beside an
+    /// analysed transcript, because `source_files` records `files[0]`, the
+    /// earliest file, which can be the transcript). Two recordings of one kind
+    /// are news. (`run` itself puts two same-kind recordings of one key in one
+    /// session and sets the second aside as `duplicate_recording`, so it is
+    /// stated there, not analysed: a separate finding, not this function's.)
+    /// Known gap: when the recorded file is the transcript, every recording of
+    /// its key is hidden, so a second same-kind week still hides behind it.
     static func newFiles(
         readable: [URL], root: URL, ingested: Set<String>, known: Set<String>
     ) -> [URL] {
@@ -573,11 +604,23 @@ final class ProjectFolderWatcher: NSObject, NSFilePresenter, @unchecked Sendable
         func stem(_ url: URL) -> String { sessionKey(url.deletingPathExtension().lastPathComponent) }
         let ingestedReadable = readable.filter { ingested.contains($0.lastPathComponent) }
         let analysedFolders = Set(ingestedReadable.filter { folder($0) != rootPath }.map(folder))
-        let analysedTopLevelStems = Set(ingestedReadable.filter { folder($0) == rootPath }.map(stem))
+        func kind(_ url: URL) -> String {
+            let ext = url.pathExtension.lowercased()
+            if transcriptExtensions.contains(ext) { return "transcript" }
+            return audioExtensions.contains(ext) ? "audio" : "video"
+        }
+        var analysedKinds: [String: Set<String>] = [:]   // key → kinds analysed under it
+        for url in ingestedReadable where folder(url) == rootPath {
+            analysedKinds[stem(url), default: []].insert(kind(url))
+        }
         return readable.filter { url in
             let base = url.lastPathComponent
             if ingested.contains(base) || known.contains(base) { return false }
-            if folder(url) == rootPath { return !analysedTopLevelStems.contains(stem(url)) }
+            if folder(url) == rootPath {
+                guard let kinds = analysedKinds[stem(url)] else { return true }
+                let k = kind(url)
+                return !(k == "transcript" || kinds.contains { $0 != k })
+            }
             return !analysedFolders.contains(folder(url))
         }
         // Sorted for stable Equatable comparison and stable display order.

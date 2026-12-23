@@ -239,6 +239,33 @@ struct ProjectFolderWatcherNewFilesTests {
         #expect(new([personal, "Weekly sync.vtt"], ingested: [personal]) == ["Weekly sync.vtt"])
     }
 
+    /// A recurring Teams meeting strips to one key every week. Next week's
+    /// recording beside last week's analysed one must read "+1", not
+    /// "analysed": a wrong "+1" costs a no-op Analyse, a wrong "analysed" hides
+    /// an interview (review, 23 Dec 2026).
+    @Test func aSecondRecordingWithAnAnalysedRecordingsKeyIsUnanalysed() {
+        let lastWeek = "Interview-20260719_142007UTC-Meeting Recording.mp4"
+        let thisWeek = "Interview-20260801_142007UTC-Meeting Recording.mp4"
+        #expect(new([lastWeek, thisWeek], ingested: [lastWeek]) == [thisWeek])
+        #expect(new(["p1.mp4", "p1.mov"], ingested: ["p1.mp4"]) == ["p1.mov"])
+        #expect(new(["p1.m4a", "p1.wav"], ingested: ["p1.m4a"]) == ["p1.wav"])
+        // The transcript of the analysed one is still part of its session.
+        #expect(new([lastWeek, thisWeek, "Interview.vtt"], ingested: [lastWeek]) == [thisWeek])
+    }
+
+    /// A video and an audio file of one name are one session that stage 2 uses
+    /// whole (the video plays, the audio is transcribed), whichever was recorded.
+    @Test func aVideoAndAnAudioOfOneNameAreNotUnanalysed() {
+        #expect(new(["p1.mp4", "P1.m4a"], ingested: ["p1.mp4"]).isEmpty)
+        #expect(new(["p1.mp4", "P1.m4a"], ingested: ["P1.m4a"]).isEmpty)
+    }
+
+    /// Two transcripts of one key are one session to `run`, which reads one and
+    /// states the other: no recording can hide behind that pairing.
+    @Test func aSecondTranscriptBesideAnAnalysedOneIsNotUnanalysed() {
+        #expect(new(["a.vtt", "a.docx"], ingested: ["a.vtt"]).isEmpty)
+    }
+
     /// N57: `source_files` is matched by basename, so a recording that shares its
     /// name with an analysed one in another folder is read as already analysed.
     /// Zoom's local recordings are the likeliest case (every meeting folder holds

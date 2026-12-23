@@ -131,3 +131,36 @@ def test_folder_watcher_pairs_teams_files_by_the_pipelines_pattern() -> None:
     match = re.search(r'static let teamsSuffixPattern = #"(.*?)"#', text)
     assert match, "teamsSuffixPattern not found in ProjectFolderWatcher.swift"
     assert match.group(1) == _TEAMS_SUFFIX_RE.pattern
+
+
+def test_folder_watcher_transcript_kinds_are_the_pipelines() -> None:
+    """The watcher pairs a top-level file with an analysed one by kind.
+
+    A recording is hidden as "analysed" only by an analysed transcript of its
+    key. If `transcriptExtensions` gained a recording kind, a new recording
+    beside an analysed one would vanish from the count; if it lost a transcript
+    kind, that transcript would read "+1 unanalysed" after every run.
+    """
+    from bristlenose.models import (
+        DOCX_EXTENSIONS,
+        SUBTITLE_SRT_EXTENSIONS,
+        SUBTITLE_VTT_EXTENSIONS,
+    )
+
+    expected = {
+        e.lstrip(".")
+        for e in SUBTITLE_SRT_EXTENSIONS | SUBTITLE_VTT_EXTENSIONS | DOCX_EXTENSIONS
+    }
+    watched = _swift_string_set(SWIFT / "ProjectFolderWatcher.swift", "transcriptExtensions")
+    assert watched == expected
+
+
+def test_folder_watcher_audio_kinds_are_the_pipelines() -> None:
+    """Stage 2 uses a video and an audio file of one session together, and sets a
+    second of either kind aside; the watcher pairs by the same split. An audio kind
+    missing here would make `p1.mp4` + `p1.<it>` read "+1 unanalysed" after every run.
+    """
+    from bristlenose.models import AUDIO_EXTENSIONS
+
+    watched = _swift_string_set(SWIFT / "ProjectFolderWatcher.swift", "audioExtensions")
+    assert watched == {e.lstrip(".") for e in AUDIO_EXTENSIONS}

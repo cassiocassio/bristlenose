@@ -2,6 +2,30 @@
 
 All notable changes to Bristlenose are documented here. See also the [README](README.md) for the latest releases.
 
+**0.51.0** — _23 Dec 2026_
+
+Agents can connect to a report from the Snap and Fedora packages, and the command line behaves as Linux users expect.
+
+**New**
+
+- **Agent access in the Snap and Fedora packages.** `bristlenose serve` prints the details for connecting an AI agent, as it does for a pip install with the `mcp` extra.
+
+**Improved**
+
+- **On Linux, `bristlenose serve` prints the report link instead of opening a browser.** On Ubuntu it opened the report in Text Editor. macOS and Windows still open your browser.
+- **`bristlenose doctor` names Claude, ChatGPT and Gemini,** and shows its Homebrew row only on a Homebrew install.
+
+**Fixed**
+
+- **The report link was cut short in a narrow terminal,** so the copied link didn't open. It now prints whole, as do the agent connection lines and the key line `configure` prints.
+- **A recording refused while it was still syncing left its study "partly analysed" for good.** Analyse offers it again once the file has changed.
+- **A study moved to another drive while it was open could reopen empty, as "not analysed".**
+- **On a Mac short of memory, closed studies kept their memory for a minute and a half.** It is now freed straight away.
+- **A Teams transcript beside its analysed recording read "+1 unanalysed".**
+- **A tag name with an accent could become two tags,** depending on how the accent was typed.
+- **A project named from a folder with a slash in its name showed a colon.**
+- **Clear All Filters left an empty search field open,** and the Export tooltip showed its shortcut out of Mac order.
+
 **0.50.1** — _21 Dec 2026_
 
 0.50.0's upload to PyPI didn't run, so this release brings everything in 0.50.0 to the command line. It carries one fix for the Mac download.

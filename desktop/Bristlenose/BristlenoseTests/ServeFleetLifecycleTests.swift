@@ -36,6 +36,30 @@ struct ServeFleetLifecycleTests {
         #expect(fleet.managers[Self.a] == nil)
     }
 
+    /// A memory-pressure source a test can fire.
+    private final class FiredPressure: MemoryPressureSignal {
+        private var onPressure: (@MainActor () -> Void)?
+        func start(_ onPressure: @escaping @MainActor () -> Void) { self.onPressure = onPressure }
+        func fire() { onPressure?() }
+    }
+
+    /// The system's event, not a test calling `sweep(memoryPressure: true)` itself: until
+    /// 23 Dec 2026 nothing passed that flag, so the path above was tested and never ran, and
+    /// sixteen scripted closes held 2,962 MB through their grace.
+    @Test func aMemoryPressureEventReapsAWindowlessServeInsideItsGrace() {
+        let pressure = FiredPressure()
+        let fleet = ServeFleet(memoryPressure: pressure, currentlyShown: { [Self.b] })
+        fleet.manager(for: Self.a).instance.state = .running(port: 5000)
+        fleet.manager(for: Self.b).instance.state = .running(port: 5001)
+        fleet.sweep(shownProjects: [Self.b])
+        #expect(fleet.runningProjects == [Self.a, Self.b], "inside its grace, A should still run")
+
+        pressure.fire()
+
+        #expect(fleet.managers[Self.a] == nil, "pressure left a window-less serve running")
+        #expect(fleet.runningProjects == [Self.b], "pressure reaped a serve a window shows")
+    }
+
     /// A reap frees the sidecar, not the record that an agent asked about the
     /// study. Settings ▸ MCP Agents prints that record, and the reap went
     /// through `discard`, which clears it, so ninety seconds after the window

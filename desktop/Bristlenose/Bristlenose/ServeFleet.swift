@@ -127,17 +127,39 @@ final class ServeFleet: ObservableObject {
     /// The one pre-booted sidecar a study can take instead of paying for a boot.
     let standby = StandbyPool()
 
+    /// Where a sweep the fleet starts itself (the grace timer, a memory-pressure event) reads
+    /// which projects a window shows. `WindowRoster.shared` in the app; a test passes its own.
+    private let currentlyShown: @MainActor () -> Set<UUID>
+
+    /// The system's "short of memory" events, held so they keep arriving. Nil for a fleet a
+    /// test or the review gallery makes, which must not hear the real ones.
+    private let memoryPressure: MemoryPressureSignal?
+
     /// `screenReading` defaults to a fresh store that persists nothing: the app passes `.shared`,
     /// whose ended AutoCode lines live in the app's own defaults, so a fleet made by a test never
-    /// writes there (desktop/CLAUDE.md § Testing; Phase 5a review).
+    /// writes there (desktop/CLAUDE.md § Testing; Phase 5a review). `memoryPressure` is the same
+    /// shape: nil by default, and the app passes `SystemMemoryPressure()`.
     init(screenReading: ScreenReadingStore? = nil,
+         memoryPressure: MemoryPressureSignal? = nil,
+         currentlyShown: @escaping @MainActor () -> Set<UUID> = { WindowRoster.shared.shownProjects },
          makeManager: @escaping @MainActor () -> ServeManager = { ServeManager() }) {
         let store = screenReading ?? ScreenReadingStore()
         self.screenReading = store
         self.makeManager = makeManager
+        self.currentlyShown = currentlyShown
+        self.memoryPressure = memoryPressure
         store.onStopAutoCode = { [weak self] project, framework in
             self?.stopAutoCode(project: project, frameworkID: framework)
         }
+        memoryPressure?.start { [weak self] in self?.memoryPressureRose() }
+    }
+
+    /// The system is short of memory: stop every window-less study server now rather than at
+    /// the end of its grace. `ServeReaping.verdict` decides, and under pressure it reaps a busy
+    /// server too ("a warm cache, and a busy job, are not worth a swap storm"); a study a window
+    /// shows is kept whatever the pressure.
+    func memoryPressureRose() {
+        sweep(shownProjects: currentlyShown(), memoryPressure: true)
     }
 
     /// Stop `project`'s running AutoCode pass on `frameworkID` (the row ring's hover × and its
@@ -413,7 +435,7 @@ final class ServeFleet: ObservableObject {
                 // Re-read the roster rather than replaying the snapshot: a study
                 // that regained a window during the grace period must not be
                 // reaped out from under it.
-                self.sweep(shownProjects: WindowRoster.shared.shownProjects, grace: grace,
+                self.sweep(shownProjects: self.currentlyShown(), grace: grace,
                            busyCeiling: busyCeiling, busyRecheck: busyRecheck)
             }
         }

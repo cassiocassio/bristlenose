@@ -107,4 +107,4 @@ from bristlenose.utils.windows_runtime import name_runtime_in_prefix as _name_ru
 _runtime_dll_dir = _name_runtime()
 del _name_runtime
 
-__version__ = "0.50.1"
+__version__ = "0.51.0"

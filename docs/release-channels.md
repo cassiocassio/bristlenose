@@ -25,7 +25,7 @@ but the sidecar.
 | **PyPI** | **push the tag** | tag `v*` | sdist + wheel | permanent |
 | **GitHub Release** | *(nothing)* | same tag push | auto notes + assets | permanent |
 | **Homebrew** | *(nothing)* | same tag push, after PyPI | tap formula bump | permanent |
-| **Snap** | `release.sh run` dispatches edge, then stable (or run the workflow by hand) | `workflow_dispatch`; **the ref is the channel** — `--ref main` → edge, `--ref vX.Y.Z` → stable | `.snap` → edge/stable | permanent |
+| **Snap** | `release.sh run` dispatches edge; stable is a separate Tier 2 dispatch (`--ref vX.Y.Z`), or promote the tested edge revision on the dashboard | `workflow_dispatch`; **the ref is the channel** — `--ref main` → edge, `--ref vX.Y.Z` → stable | `.snap` → edge/stable | permanent |
 | **Fedora Copr** | *(nothing)* | same tag push, **after `verify-pypi`** | RPM, `fedora-43-x86_64` | permanent |
 | **Website** | maintainer rsync | you, locally | changelog + docs | — |
 | **TestFlight** | `build-all.sh` → `upload-testflight.sh` | you, locally | `.pkg` → ASC | **90 days** |

@@ -100,6 +100,29 @@ class TestReportEntryURL:
         cli._schedule_browser_open("http://127.0.0.1/report/?t=secret", delay_sec=0)
         assert opened == (["http://127.0.0.1/report/?t=secret"] if opens else [])
 
+    def test_the_report_opens_only_through_the_guarded_opener(self) -> None:
+        """Every webbrowser.open in cli.py that could take the report link sits in
+        _schedule_browser_open, which refuses on Linux. serve --dev had its own thread
+        until 23 Dec 2026, held off on Linux by one flag no test exercised."""
+        import ast
+
+        from bristlenose import cli
+
+        tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
+        callers = set()
+        for fn in tree.body:
+            if isinstance(fn, ast.FunctionDef) and any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "open"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "webbrowser"
+                for node in ast.walk(fn)
+            ):
+                callers.add(fn.name)
+        # _setup_local_provider opens ollama.com, never a report link.
+        assert callers == {"_schedule_browser_open", "_setup_local_provider"}, callers
+
     def test_cli_url_carries_the_server_token(self, monkeypatch) -> None:
         monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
         monkeypatch.delenv("_BRISTLENOSE_AUTH_TOKEN", raising=False)

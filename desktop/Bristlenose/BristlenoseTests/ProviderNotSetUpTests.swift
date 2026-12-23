@@ -129,7 +129,7 @@ struct ProviderNotSetUpTests {
     func everyProvidersMissingRow() {
         for detail in [
             "No Claude API key", "No ChatGPT API key", "No Gemini API key",
-            // The company-named rows doctor printed until 0.50.2.
+            // The company-named rows doctor printed until 0.51.0.
             "No Anthropic API key", "No OpenAI API key", "No Google Gemini API key",
             "No Azure OpenAI API key", "No Mistral API key: set MISTRAL_API_KEY",
             "No Azure OpenAI endpoint", "No Azure OpenAI deployment name",

@@ -3715,7 +3715,7 @@ final class PipelineRunner: ObservableObject {
         // only ever the failure. The provider is any one or two words, not a
         // list: a project named "Claude" is stripped from the tail above and
         // leaves "no  api key", an any-llm provider prints "No Mistral API key",
-        // and the rows named the companies until 0.50.2 ("No Anthropic API key").
+        // and the rows named the companies until 0.51.0 ("No Anthropic API key").
         if matches(
             tail,
             #"\bno +([a-z]+ +){0,2}api key|no azure openai (endpoint|deployment name)|no ai provider configured"#

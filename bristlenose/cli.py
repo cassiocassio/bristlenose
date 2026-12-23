@@ -2878,18 +2878,11 @@ def serve(
         import signal
         import socket
         import subprocess
-        import threading
-        import webbrowser
 
-        # Open browser for dev mode (non-dev uses _start_server which handles this)
-        def _open_browser_fn() -> None:
-            import time
-
-            time.sleep(1.0)
-            webbrowser.open(report_url)
-
+        # Open browser for dev mode (non-dev uses _start_server which handles this).
+        # Through the one guarded opener, so Linux never gets a browser here either.
         if open_browser:
-            threading.Thread(target=_open_browser_fn, daemon=True).start()
+            _schedule_browser_open(report_url)
 
         # Start Vite dev server as a subprocess (unless already running).
         vite_proc: subprocess.Popen[bytes] | None = None

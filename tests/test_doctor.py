@@ -879,7 +879,7 @@ class TestCheckApiKey:
 
     def test_every_missing_key_row_is_one_the_mac_app_reads_as_not_set_up(self) -> None:
         """categoriseFailure matches the missing-key rows by their words; read that
-        pattern from PipelineRunner.swift, so renaming a row (as 0.50.2 did, from the
+        pattern from PipelineRunner.swift, so renaming a row (as 0.51.0 did, from the
         company to the product name) cannot quietly turn "not set up" into "unknown"."""
         import re
 
@@ -909,6 +909,12 @@ class TestCheckApiKey:
         for result in missing:
             assert result.status == CheckStatus.FAIL, result
             assert re.search(m.group(1), result.detail.lower()), result.detail
+        # The any-llm row (check_anyllm_key's detail is explain()'s first line).
+        from bristlenose.llm import anyllm
+
+        for inner, env in (("mistral", "MISTRAL_API_KEY"), ("openrouter", "OPENROUTER_API_KEY")):
+            row = anyllm.explain(anyllm.Readiness(status="no-key", inner=inner, env_var=env))[0]
+            assert re.search(m.group(1), row.lower()), row
 
     def test_anthropic_key_present(self) -> None:
         settings = _settings(

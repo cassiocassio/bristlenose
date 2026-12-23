@@ -75,7 +75,7 @@ enum NewProjectDestination {
                 // project name follows the panel's filename — one source of
                 // truth for what the researcher just named.
                 let project = index.addProject(
-                    name: target.lastPathComponent, path: target.path)
+                    name: StudyName.ofFolder(target), path: target.path)
                 completion(project.id)
             }
         }

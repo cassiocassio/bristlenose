@@ -34,6 +34,15 @@ enum StudyName {
 
     /// The name a new row for `folder` takes: the study's own, else the folder's.
     static func forNewRow(folder: URL) -> String {
-        stored(inFolder: folder) ?? folder.lastPathComponent
+        stored(inFolder: folder) ?? ofFolder(folder)
+    }
+
+    /// The folder's name as Finder shows it. A path cannot hold a slash, so
+    /// Finder stores the "/" a researcher types as ":" on disk, and
+    /// `lastPathComponent` hands back the colon: "Q1/Q2 interviews" would
+    /// become a row called "Q1:Q2 interviews". Not `displayName(atPath:)`,
+    /// which can hide an extension and localises system folders.
+    static func ofFolder(_ folder: URL) -> String {
+        folder.lastPathComponent.replacingOccurrences(of: ":", with: "/")
     }
 }

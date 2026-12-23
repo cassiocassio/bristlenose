@@ -49,6 +49,18 @@ struct StudyNameTests {
         #expect(StudyName.forNewRow(folder: folder) == "Round 2")
     }
 
+    /// Finder's "Q1/Q2 interviews" is "Q1:Q2 interviews" on disk; the row
+    /// takes the name Finder shows, not the colon.
+    @Test func aSlashInTheFoldersNameIsShownAsASlash() throws {
+        let folder = try Self.folder(named: "Q1:Q2 interviews")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        #expect(folder.lastPathComponent == "Q1:Q2 interviews")
+        #expect(FileManager.default.displayName(atPath: folder.path) == "Q1/Q2 interviews")
+
+        #expect(StudyName.ofFolder(folder) == "Q1/Q2 interviews")
+        #expect(StudyName.forNewRow(folder: folder) == "Q1/Q2 interviews")
+    }
+
     @Test func locateSearchesTheFoldersNameThenTheRows() {
         #expect(LocateFlow.nameSearchTerms(name: "Opholdsstue renamed", lastSeenPath: "/s/Opholdsstue")
             == ["Opholdsstue", "Opholdsstue renamed"])

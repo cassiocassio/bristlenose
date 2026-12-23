@@ -2921,14 +2921,14 @@ struct ContentView: View {
                         // take the panel name (keeps its id / position / icon).
                         projectIndex.relocateProject(id: relocateID, newPath: target.path)
                         projectIndex.renameProject(
-                            id: relocateID, newName: target.lastPathComponent
+                            id: relocateID, newName: StudyName.ofFolder(target)
                         )
                         guard let relocated = projectIndex.projects
                             .first(where: { $0.id == relocateID }) else { return }
                         project = relocated
                     } else {
                         project = projectIndex.addProject(
-                            name: target.lastPathComponent, path: target.path,
+                            name: StudyName.ofFolder(target), path: target.path,
                             intoFolder: folderID
                         )
                     }

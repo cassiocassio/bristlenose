@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-import html
 import os
 import shlex
 import sys
-import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn
 
@@ -1753,7 +1751,7 @@ def run(
         ),
     ] = False,
 ) -> None:
-    """Analyse a folder of interviews and open the report in your browser."""
+    """Analyse a folder of interviews and serve the report."""
     _refuse_unsuitable_input(input_dir)
     if os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
         # Leaving the app stops the run, a force-quit or crash included (R19).
@@ -2580,32 +2578,30 @@ def _start_server(
     )
 
 
-_browser_link_dirs: list[tempfile.TemporaryDirectory[str]] = []
+def _may_open_browser() -> bool:
+    """Whether serve may open a browser itself: macOS and Windows only (owner, 23 Dec 2026).
 
-
-def _browser_launch_url(report_url: str) -> str:
-    """Keep Linux browser argv free of the report credential."""
-    if not sys.platform.startswith("linux"):
-        return report_url
-    directory = tempfile.TemporaryDirectory(prefix="bristlenose-open-")
-    _browser_link_dirs.append(directory)  # Keep the link alive until process exit.
-    path = Path(directory.name) / "report.html"
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write('<meta http-equiv="refresh" content="0;url='
-                + html.escape(report_url, quote=True) + '">\n')
-    return path.as_uri()
+    The report link carries the server's token, and on Linux and the other Unixes a browser's
+    argv is readable by every local user. The old token-free detour, a private file:// page,
+    went to Text Editor on stock Ubuntu (xdg-open follows the text/html file default) and
+    cannot reach the Firefox snap from a strict snap. So there serve only prints the link.
+    That keeps serve from putting the token in argv; a browser the user starts from the link
+    can still show it there.
+    """
+    return sys.platform in ("darwin", "win32")
 
 
 def _schedule_browser_open(report_url: str, *, delay_sec: float = 1.0) -> None:
-    """Open the report URL in the default browser after a short delay."""
+    """Open the report URL in the default browser after a short delay (never on Linux)."""
+    if not _may_open_browser():
+        return
     import threading
     import time
     import webbrowser
 
     def _open() -> None:
         time.sleep(delay_sec)
-        webbrowser.open(_browser_launch_url(report_url))
+        webbrowser.open(report_url)
 
     threading.Thread(target=_open, daemon=True).start()
 
@@ -2793,7 +2789,11 @@ def serve(
     ] = None,
     open_browser: Annotated[
         bool,
-        typer.Option("--open/--no-open", help="Open the report in the default browser."),
+        typer.Option(
+            "--open/--no-open",
+            help="Open the report in the default browser (macOS and Windows; on Linux,"
+            " open the printed link).",
+        ),
     ] = True,
     verbose: Annotated[
         bool,
@@ -2808,7 +2808,7 @@ def serve(
         typer.Option("--standby", hidden=True),
     ] = False,
 ) -> None:
-    """Open a previous report in your browser (no analysis)."""
+    """Serve a previous report (no analysis)."""
     if standby:
         # The Mac app's pre-started sidecar: import now, take the study from stdin, then carry on
         # exactly as if it had been given on the command line (docs/design-standby-sidecar.md).
@@ -2848,6 +2848,8 @@ def serve(
     startup_trace.mark("cli-settings-loaded")
     _run_preflight(settings, "serve")
     import uvicorn  # noqa: F401 — needed in the dev-mode branch below
+    if not _may_open_browser():
+        open_browser = False
 
     # The report is the database-backed SPA.  Static HTML belongs to the
     # pipeline's completed output, not server startup: a first analysis has a
@@ -4127,7 +4129,7 @@ def _help_overview() -> None:
     console.print("  run               Full pipeline: transcribe → analyse → render")
     console.print("  transcribe        Transcription only, no LLM calls")
     console.print("  analyze           LLM analysis on existing transcripts")
-    console.print("  serve             Open a previous report in your browser, no analysis")
+    console.print("  serve             Serve a previous report, no analysis")
     console.print("  status            Show what a project has done so far (read-only)")
     console.print("  delete-session    Delete one session; its files go to the Trash")
     console.print("  use               Choose which AI provider runs the analysis")
@@ -4183,9 +4185,9 @@ def _help_commands() -> None:
     console.print("  -v, --verbose           Verbose logging")
     console.print()
     console.print("[bold]bristlenose serve[/bold] [<project-dir>] \\[options]")
-    console.print("  Open a previous report in your browser. No analysis, no LLM calls.")
+    console.print("  Serve a previous report. No analysis, no LLM calls.")
     console.print("  -p, --port PORT          Port to serve on")
-    console.print("  --no-open                Don't open the browser")
+    console.print("  --no-open                Don't open the browser (Linux never opens it)")
     console.print()
     console.print("[bold]bristlenose status[/bold] <project-dir>")
     console.print("  Show which stages a project has finished. Read-only, no LLM calls.")

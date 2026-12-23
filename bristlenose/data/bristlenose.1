@@ -129,8 +129,9 @@ transcription. Useful after reviewing or editing raw transcripts.
 British English alias for \fBanalyze\fR.
 .TP
 .B serve \fR[\fIproject-dir\fR]
-Open a previous report in your browser (no analysis). Launches a local web
-server and opens the React interface. Auto-renders intermediate data before
+Serve a previous report (no analysis). Launches a local web
+server and prints the report's link; on macOS and Windows it also opens the
+link in your default browser. Auto-renders intermediate data before
 serving so the report always matches the current code. The packages it needs
 come with every install and are checked by \fBbristlenose doctor\fR.
 .IP
@@ -400,7 +401,8 @@ Development mode: auto-reload on Python changes, live JS reload, design
 artifact browser.
 .TP
 .BR \-\-open " / " \-\-no\-open
-Open the report in the default browser (default: \fB\-\-open\fR).
+Open the report in the default browser on macOS and Windows (default:
+\fB\-\-open\fR). On Linux serve never opens a browser: open the printed link.
 .TP
 .BR \-v ", " \-\-verbose
 Enable verbose logging.

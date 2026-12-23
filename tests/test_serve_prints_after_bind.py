@@ -288,3 +288,38 @@ def test_the_report_link_is_printed_whole_on_a_narrow_console(
     result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8186", "--no-open"])
     line = next(line for line in result.output.splitlines() if "Report:" in line)
     assert line.strip() == f"Report: http://127.0.0.1:8186/report/?t={token}"
+
+
+@pytest.mark.parametrize(
+    ("platform", "opens"), [("linux", False), ("freebsd14", False), ("darwin", True), ("win32", True)]
+)
+def test_serve_opens_the_browser_except_on_linux(
+    project: Path, monkeypatch: pytest.MonkeyPatch, platform: str, opens: bool
+) -> None:
+    # 23 Dec 2026, Ubuntu 26.04: a launch that keeps the token out of the browser's argv had to
+    # go through a file:// page, which xdg-open gave to Text Editor (and a strict snap can't
+    # hand to the Firefox snap at all). Owner: on Linux serve prints the link and opens nothing.
+    monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+    opened: list[str] = []
+
+    class FakeServer:
+        def __init__(self, config: Any) -> None:
+            self.started = True
+            self.servers = [SimpleNamespace(sockets=[SimpleNamespace(
+                getsockname=lambda: ("127.0.0.1", config.port),
+            )])]
+
+        async def serve(self) -> None:
+            return None
+
+    monkeypatch.setattr(cli.sys, "platform", platform)
+    monkeypatch.setattr("uvicorn.Server", FakeServer)
+    monkeypatch.setattr(cli, "_create_admitted_app", lambda *a, **k: object())
+    monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: None)
+    monkeypatch.setattr(cli, "_schedule_browser_open", lambda url, **k: opened.append(url))
+    result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8186"])
+    assert result.exit_code == 0, result.output
+    assert "Report: http://127.0.0.1:8186/report/?t=" in result.output
+    assert bool(opened) is opens
+    if opens:
+        assert opened[0].startswith("http://127.0.0.1:8186/report/?t=")  # no file:// detour

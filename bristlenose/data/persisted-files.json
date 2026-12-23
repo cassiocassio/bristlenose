@@ -1388,12 +1388,6 @@
    ],
    "reason": "scratch: the doctor's audio probe, in a temporary folder"
   },
-  "report.html": {
-   "where": [
-    "cli.py"
-   ],
-   "reason": "scratch: the CLI's temporary preview, in a TemporaryDirectory"
-  },
   "subtitles.ass": {
    "where": [
     "server/clip_backend.py"

@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo, useEffect, useCallback } from "react";
 import { getTagBg, getGroupBg } from "../utils/colours";
+import { tagNameKey } from "../utils/tagName";
 import { Icon } from "./Icon";
 
 /** Small closed-eye icon shown next to autocomplete suggestions whose codebook group is hidden. */
@@ -68,8 +69,10 @@ function commitWith(
   name: string,
   pick: TagPick | undefined,
 ): void {
-  if (pick) commit(name, pick);
-  else commit(name);
+  // Composed, as the server stores it: a pasted decomposed accent is the same name (tagNameKey).
+  const composed = name.normalize("NFC");
+  if (pick) commit(composed, pick);
+  else commit(composed);
 }
 
 export function TagInput({
@@ -103,12 +106,12 @@ export function TagInput({
   // ── Build flat filtered list (backward compat, used for ghost text + resolveValue) ──
 
   const filtered = useMemo(() => {
-    const val = inputValue.trim().toLowerCase();
+    const val = tagNameKey(inputValue.trim());
     if (!val) return [];
-    const excSet = new Set((exclude ?? []).map((e) => e.toLowerCase()));
+    const excSet = new Set((exclude ?? []).map(tagNameKey));
     return vocabulary
       .filter((name) => {
-        const lower = name.toLowerCase();
+        const lower = tagNameKey(name);
         return lower.includes(val) && lower !== val && !excSet.has(lower);
       })
       .slice(0, maxSuggestions);
@@ -128,16 +131,16 @@ export function TagInput({
       }));
     }
 
-    const val = inputValue.trim().toLowerCase();
+    const val = tagNameKey(inputValue.trim());
     if (!val) return [];
-    const excSet = new Set((exclude ?? []).map((e) => e.toLowerCase()));
+    const excSet = new Set((exclude ?? []).map(tagNameKey));
 
     // A name two tags share still lists both when it is typed whole, so the researcher can
     // choose between them; a name only one tag has is the typed text itself and is not repeated.
     const sharedNames = new Map<string, number>();
     for (const group of groupedVocabulary) {
       for (const t of group.tags) {
-        const lower = t.name.toLowerCase();
+        const lower = tagNameKey(t.name);
         sharedNames.set(lower, (sharedNames.get(lower) ?? 0) + 1);
       }
     }
@@ -146,10 +149,10 @@ export function TagInput({
     let tagCount = 0;
 
     for (const group of groupedVocabulary) {
-      const groupNameMatches = group.groupName.toLowerCase().includes(val);
+      const groupNameMatches = tagNameKey(group.groupName).includes(val);
 
       const matchingTags = group.tags.filter((t) => {
-        const lower = t.name.toLowerCase();
+        const lower = tagNameKey(t.name);
         // Show tag if: tag name matches OR group name matches (show all tags in group).
         const matches = lower.includes(val) || groupNameMatches;
         const isTypedWhole = lower === val && (sharedNames.get(lower) ?? 0) > 1;
@@ -207,20 +210,21 @@ export function TagInput({
   // would apply a tag the researcher did not type, while blur applies what
   // they typed. An arrow-selected suggestion still wins (see resolveValue).
   const typedIsExistingTag = useMemo(() => {
-    const val = inputValue.trim().toLowerCase();
+    const val = tagNameKey(inputValue.trim());
     if (!val) return false;
-    if (vocabulary.some((n) => n.toLowerCase() === val)) return true;
+    if (vocabulary.some((n) => tagNameKey(n) === val)) return true;
     return (groupedVocabulary ?? []).some((g) =>
-      g.tags.some((t) => t.name.toLowerCase() === val),
+      g.tags.some((t) => tagNameKey(t.name) === val),
     );
   }, [inputValue, vocabulary, groupedVocabulary]);
 
   // Ghost text: suffix of best prefix match.
   const ghostText = useMemo(() => {
     // Match and slice on the trimmed text: "tru " must not splice a stray
-    // character into the completion (the commit uses the trimmed text too).
-    const typed = inputValue.trim();
-    const val = typed.toLowerCase();
+    // character into the completion (the commit uses the trimmed text too). Composed, so a typed
+    // decomposed accent slices at the same length as the name it completes.
+    const typed = inputValue.trim().normalize("NFC");
+    const val = tagNameKey(typed);
     if (!val) return "";
 
     // All tag names from suggest rows (for ghost lookup).
@@ -229,13 +233,13 @@ export function TagInput({
       .map((r) => r.tagName!);
 
     // If a suggestion is highlighted, use that.
-    if (selectedTagName && selectedTagName.toLowerCase().startsWith(val)) {
+    if (selectedTagName && tagNameKey(selectedTagName).startsWith(val)) {
       return selectedTagName.substring(typed.length);
     }
     // A complete existing name is not a prefix to be completed.
     if (typedIsExistingTag) return "";
     // Otherwise find best prefix match from suggestions.
-    const prefix = tagNames.find((n) => n.toLowerCase().startsWith(val));
+    const prefix = tagNames.find((n) => tagNameKey(n).startsWith(val));
     return prefix ? prefix.substring(typed.length) : "";
   }, [inputValue, selectedTagName, suggestRows, typedIsExistingTag]);
 
@@ -256,7 +260,7 @@ export function TagInput({
       return selectedTagName;
     }
     if (ghostText) {
-      return inputValue.trim() + ghostText;
+      return inputValue.trim().normalize("NFC") + ghostText;
     }
     return inputValue.trim();
   }, [inputValue, ghostText, selectedTagName]);
@@ -275,10 +279,10 @@ export function TagInput({
           colourIndex: selectedRow.colourIndex ?? 0,
         };
       }
-      const lower = name.toLowerCase();
+      const lower = tagNameKey(name);
       for (const g of groupedVocabulary ?? []) {
         if (g.frameworkId === "sentiment") continue;
-        const t = g.tags.find((x) => x.name.toLowerCase() === lower && x.id != null);
+        const t = g.tags.find((x) => tagNameKey(x.name) === lower && x.id != null);
         if (t) {
           return { id: t.id!, groupName: g.groupName, colourSet: g.colourSet, colourIndex: t.colourIndex };
         }
@@ -294,7 +298,7 @@ export function TagInput({
 
       if (e.key === "ArrowRight" && ghostText) {
         e.preventDefault();
-        const accepted = inputValue.trim() + ghostText;
+        const accepted = inputValue.trim().normalize("NFC") + ghostText;
         setInputValue(accepted);
         setSuggestIndex(-1);
       } else if (e.key === "ArrowDown" && selCount > 0) {

@@ -36,6 +36,28 @@ def count_noun(n: int, singular: str, plural: str | None = None) -> str:
     plural_form = plural if plural is not None else _plural_noun(singular)
     return f"{n} {plural_form}"
 
+
+def nfc(text: str) -> str:
+    """``text`` in Unicode's composed form (NFC), as a tag name is stored.
+
+    macOS file names and text from other apps often spell an accent as a letter plus
+    a combining mark ("e" + U+0301) where a keyboard types one character ("\u00e9").
+    The two look identical and compare unequal, so a pasted "Café" made a second
+    tag beside the typed one (seen 22 Dec 2026).
+    """
+    return unicodedata.normalize("NFC", text)
+
+
+def tag_name_key(name: str) -> str:
+    """What a tag name is matched by: lower-cased and composed (NFC).
+
+    The one key for every name lookup; the SPA's ``tagNameKey`` in
+    ``frontend/src/utils/tagName.ts`` is the same rule. Stored rows are never
+    rewritten: an old decomposed name still matches, because the key, not the
+    row, is normalised.
+    """
+    return nfc(name.lower())
+
 # Maximum length for slugified project names in filenames
 _MAX_SLUG_LENGTH = 50
 

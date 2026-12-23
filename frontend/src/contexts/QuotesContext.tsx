@@ -53,6 +53,7 @@ import { announce } from "../utils/announce";
 import i18n from "../i18n";
 import { isExportMode } from "../utils/exportData";
 import { transcriptWritten } from "../utils/transcriptWritten";
+import { tagNameKey } from "../utils/tagName";
 import { dropUndo, pushUndo } from "./UndoStore";
 
 // ── State shape ──────────────────────────────────────────────────────────
@@ -564,7 +565,7 @@ function sameTag(a: TagResponse, b: TagResponse): boolean {
   // A tag with no row yet is a typed one, and a typed name never means the machine's sentiment
   // tag (source "pipeline", the only tags the pipeline applies): it makes the researcher's own.
   const machine = (ra != null && a.source === "pipeline") || (rb != null && b.source === "pipeline");
-  return !machine && a.name.toLowerCase() === b.name.toLowerCase();
+  return !machine && tagNameKey(a.name) === tagNameKey(b.name);
 }
 
 /** The delta that adds this tag: by row when it has one, else by name. */

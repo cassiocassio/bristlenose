@@ -55,6 +55,7 @@ from bristlenose.server.models import (
     ThemeQuote,
 )
 from bristlenose.server.models import Session as SessionModel
+from bristlenose.utils.text import nfc, tag_name_key
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -310,7 +311,7 @@ def _name_resolver(db: Session) -> dict[str, int]:
     manual: dict[str, int] = {}
     framework: dict[str, int] = {}
     for td_id, name, framework_id in rows:
-        key = name.lower()
+        key = tag_name_key(name)
         if framework_id is None:
             manual.setdefault(key, td_id)
         elif framework_id != "sentiment":
@@ -1207,7 +1208,7 @@ def put_tags(
                 .all()
             ):
                 existing_sources[(qt.quote_id, qt.tag_definition_id)] = qt.source
-                existing_by_name.setdefault((qt.quote_id, td_name.lower()), []).append(
+                existing_by_name.setdefault((qt.quote_id, tag_name_key(td_name)), []).append(
                     qt.tag_definition_id
                 )
             db.query(QuoteTag).filter(QuoteTag.quote_id.in_(quote_ids)).delete(
@@ -1225,16 +1226,16 @@ def put_tags(
             resolved.add(quote.id)
             seen_td_ids: set[int] = set()
             for tag_name in tag_names:
-                carried = existing_by_name.get((quote.id, tag_name.lower()))
-                td_id = carried.pop(0) if carried else tag_defs.get(tag_name.lower())
+                carried = existing_by_name.get((quote.id, tag_name_key(tag_name)))
+                td_id = carried.pop(0) if carried else tag_defs.get(tag_name_key(tag_name))
                 if td_id is None:
                     if uncategorised is None:
                         uncategorised = _get_or_create_uncategorised(db)
-                    td = TagDefinition(name=tag_name, codebook_group_id=uncategorised.id)
+                    td = TagDefinition(name=nfc(tag_name), codebook_group_id=uncategorised.id)
                     db.add(td)
                     db.flush()
                     td_id = td.id
-                    tag_defs[tag_name.lower()] = td_id
+                    tag_defs[tag_name_key(tag_name)] = td_id
                 if td_id not in seen_td_ids:
                     seen_td_ids.add(td_id)
                     kept.add((quote.id, td_id))
@@ -1316,7 +1317,7 @@ def patch_tags(
                 # typed name never means (``_name_resolver``) and so cannot be pointing
                 # at: a typed "frustration" sits beside the pipeline's, and its × must
                 # not take both.
-                names = {n.lower() for n in delta.remove}
+                names = {tag_name_key(n) for n in delta.remove}
                 ids = set(delta.remove_ids)
                 # Plain values, not rows: a row held here stays in the identity map,
                 # and a tag put back in the same request then collides with it.
@@ -1330,7 +1331,7 @@ def patch_tags(
                     .join(CodebookGroup, CodebookGroup.id == TagDefinition.codebook_group_id)
                     .filter(QuoteTag.quote_id == quote.id)
                     .all()
-                    if (td_name.lower() in names and fw != "sentiment")
+                    if (tag_name_key(td_name) in names and fw != "sentiment")
                     or qt_td_id in ids
                 ]
                 if gone:
@@ -1340,15 +1341,15 @@ def patch_tags(
                     )
             add_td_ids: list[int] = sorted(_known_tag_ids(db, delta.add_ids))
             for tag_name in delta.add:
-                td_id = tag_defs.get(tag_name.lower())
+                td_id = tag_defs.get(tag_name_key(tag_name))
                 if td_id is None:
                     if uncategorised is None:
                         uncategorised = _get_or_create_uncategorised(db)
-                    td = TagDefinition(name=tag_name, codebook_group_id=uncategorised.id)
+                    td = TagDefinition(name=nfc(tag_name), codebook_group_id=uncategorised.id)
                     db.add(td)
                     db.flush()
                     td_id = td.id
-                    tag_defs[tag_name.lower()] = td_id
+                    tag_defs[tag_name_key(tag_name)] = td_id
                 add_td_ids.append(td_id)
             for td_id in add_td_ids:
                 # Taken off and put back in one request is not a removal.

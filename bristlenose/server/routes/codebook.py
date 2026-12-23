@@ -25,6 +25,7 @@ from bristlenose.server.models import (
     QuoteTag,
     TagDefinition,
 )
+from bristlenose.utils.text import nfc, tag_name_key
 
 router = APIRouter(prefix="/api")
 
@@ -546,14 +547,14 @@ def create_tag(
             db.query(TagDefinition)
             .filter(
                 TagDefinition.codebook_group_id.in_(project_group_ids),
-                func.lower(TagDefinition.name) == body.name.strip().lower(),
+                func.lower(TagDefinition.name) == nfc(body.name.strip()).lower(),
             )
             .first()
         )
         if existing:
             raise HTTPException(status_code=409, detail="Tag name already exists")
         colour_index = len(group.tag_definitions)
-        td = TagDefinition(name=body.name.strip(), codebook_group_id=target_group_id)
+        td = TagDefinition(name=nfc(body.name.strip()), codebook_group_id=target_group_id)
         db.add(td)
         db.flush()
         _ensure_project_link(db, project_id, target_group_id)
@@ -587,13 +588,13 @@ def update_tag(
                 .filter(
                     TagDefinition.id != tag_id,
                     TagDefinition.codebook_group_id.in_(project_group_ids),
-                    func.lower(TagDefinition.name) == body.name.strip().lower(),
+                    func.lower(TagDefinition.name) == nfc(body.name.strip()).lower(),
                 )
                 .first()
             )
             if existing:
                 raise HTTPException(status_code=409, detail="Tag name already exists")
-            td.name = body.name.strip()
+            td.name = nfc(body.name.strip())
         if body.group_id is not None:
             group = db.get(CodebookGroup, body.group_id)
             if not group:
@@ -885,17 +886,17 @@ def _rehome_human_applications(
         .order_by(TagDefinition.id)
         .all()
     ):
-        own.setdefault(name.lower(), td_id)
+        own.setdefault(tag_name_key(name), td_id)
     floor: CodebookGroup | None = None
     for qt, name in mine:
-        target = own.get(name.lower())
+        target = own.get(tag_name_key(name))
         if target is None:
             if floor is None:
                 floor = _get_or_create_uncategorised(db)
             td = TagDefinition(name=name, codebook_group_id=floor.id)
             db.add(td)
             db.flush()
-            target = own[name.lower()] = td.id
+            target = own[tag_name_key(name)] = td.id
         # insert-or-ignore: the quote may already carry the researcher's own tag
         if not db.query(QuoteTag).filter_by(
             quote_id=qt.quote_id, tag_definition_id=target

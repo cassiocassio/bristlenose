@@ -148,7 +148,7 @@ procurement; under-listing would be a compliance risk.
 | `distro` | 1.9.0 | Apache Software License | <https://github.com/python-distro/distro> |
 | `docstring_parser` | 0.18.0 | MIT License | <https://github.com/rr-/docstring_parser> |
 | `et_xmlfile` | 2.0.0 | MIT License | <https://foss.heptapod.net/openpyxl/et_xmlfile> |
-| `fastapi` | 0.168.3 | MIT | <https://github.com/fastapi/fastapi> |
+| `fastapi` | 0.168.4 | MIT | <https://github.com/fastapi/fastapi> |
 | `filelock` | 4.7.0 | MIT | <https://github.com/tox-dev/filelock> |
 | `flatbuffers` | 25.12.19 | Apache Software License | <https://google.github.io/flatbuffers/> |
 | `fsspec` | 2026.9.0 | BSD-3-Clause | <https://github.com/fsspec/filesystem_spec> |
@@ -175,8 +175,8 @@ procurement; under-listing would be a compliance risk.
 | `Mako` | 1.4.3 | MIT | <https://www.makotemplates.org/> |
 | `markdown-it-py` | 4.4.0 | MIT License | <https://github.com/executablebooks/markdown-it-py> |
 | `MarkupSafe` | 3.0.4 | BSD-3-Clause | <https://github.com/pallets/markupsafe/> |
-| `mcp` | 2.4.0 | MIT License | <https://modelcontextprotocol.io> |
-| `mcp-types` | 2.4.0 | MIT License | <https://modelcontextprotocol.io> |
+| `mcp` | 2.4.1 | MIT License | <https://modelcontextprotocol.io> |
+| `mcp-types` | 2.4.1 | MIT License | <https://modelcontextprotocol.io> |
 | `mdurl` | 0.1.2 | MIT License | <https://github.com/executablebooks/mdurl> |
 | `mlx` | 0.33.0 | MIT | <https://github.com/ml-explore/mlx> |
 | `mlx-metal` | 0.33.0 | MIT | <https://github.com/ml-explore/mlx> |
@@ -187,11 +187,11 @@ procurement; under-listing would be a compliance risk.
 | `networkx` | 3.7 | BSD-3-Clause | <https://networkx.org/> |
 | `numpy` | 2.4.6 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | <https://numpy.org> |
 | `onnxruntime` | 1.32.0 | MIT License | <https://onnxruntime.ai> |
-| `openai` | 3.74.1 | Apache-2.0 | <https://github.com/openai/openai-python> |
+| `openai` | 3.76.1 | Apache-2.0 | <https://github.com/openai/openai-python> |
 | `openpyxl` | 3.1.5 | MIT License | <https://openpyxl.readthedocs.io> |
 | `opentelemetry-api` | 1.46.2 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api> |
 | `packaging` | 26.4 | Apache-2.0 OR BSD-2-Clause | <https://github.com/pypa/packaging> |
-| `phonenumbers` | 9.0.45 | Apache-2.0 | <https://github.com/daviddrysdale/python-phonenumbers> |
+| `phonenumbers` | 9.0.46 | Apache-2.0 | <https://github.com/daviddrysdale/python-phonenumbers> |
 | `preshed` | 3.0.13 | MIT License | <https://github.com/explosion/preshed> |
 | `protobuf` | 7.37.1 | BSD-3-Clause | <https://developers.google.com/protocol-buffers/> |
 | `pyasn1` | 0.6.5 | BSD-2-Clause | <https://github.com/pyasn1/pyasn1> |
@@ -200,7 +200,7 @@ procurement; under-listing would be a compliance risk.
 | `pydantic` | 2.14.4 | MIT | <https://github.com/pydantic/pydantic> |
 | `pydantic-settings` | 2.16.4 | MIT | <https://github.com/pydantic/pydantic-settings> |
 | `pydantic_core` | 2.50.5 | MIT | <https://github.com/pydantic> |
-| `Pygments` | 2.21.0 | BSD-2-Clause | <https://pygments.org> |
+| `Pygments` | 2.21.1 | BSD-2-Clause | <https://pygments.org> |
 | `PyJWT` | 2.15.1 | MIT | <https://github.com/jpadilla/pyjwt> |
 | `pyobjc-core` | 13.1 | MIT | <https://github.com/ronaldoussoren/pyobjc> |
 | `pyobjc-framework-Cocoa` | 13.1 | MIT | <https://github.com/ronaldoussoren/pyobjc> |
@@ -218,7 +218,7 @@ procurement; under-listing would be a compliance risk.
 | `rich` | 15.0.0 | MIT License | <https://github.com/Textualize/rich> |
 | `rpds-py` | 2026.9.1 | MIT | <https://github.com/crate-py/rpds> |
 | `shellingham` | 1.5.4 | ISC License (ISCL) | <https://github.com/sarugaku/shellingham> |
-| `smart_open` | 10.0.5 | MIT | <https://github.com/piskvorky/smart_open> |
+| `smart_open` | 10.0.6 | MIT | <https://github.com/piskvorky/smart_open> |
 | `sniffio` | 1.3.1 | Apache Software License; MIT License | <https://github.com/python-trio/sniffio> |
 | `spacy-legacy` | 3.0.12 | MIT License | <https://spacy.io> |
 | `spacy-loggers` | 1.0.5 | MIT | <https://github.com/explosion/spacy-loggers> |

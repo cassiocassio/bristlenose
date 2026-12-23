@@ -20,7 +20,6 @@ Where the rest lives: the text of each retired prompt version is in `bristlenose
 | A length rule tuned on a cheaper model | signal elaboration | Retuned on the model that ships | Told "at most 5 words and a quarter", Haiku 4.5 returned a median of 8 words and Sonnet 4.6 returned 5 | reported: `bristlenose/llm/gotchas.md`, 30 Oct 2026 |
 | A worked JSON example with literal braces | classify-turns 1.1.0 | The proposed version never ran; write the example in words | 22 of 22 sessions failed before anything was sent (`str.format`) | reported: `bristlenose/llm/gotchas.md`, 27 Nov 2026 |
 | **An exception in rule 3 for a brief acknowledgement from the researcher** | quote extraction 0.6.0 | **Not kept (14 Dec 2026)** | Brief asides carried through did not rise on the Claude models (5 to 5, and 3 or 4 to 4, of 10); five longer researcher turns were run across where none had been; words cut with no mark rose | measured: entry below |
-| A rule for the Discussion lens's short labels (`terse`, `nav`, `heading`): a noun phrase, or a question only when the whole question fits; shorthand allowed but grammatical; a shorter topic name rather than a squeezed sentence | discussion classify-turns, consolidate, parse-guide (proposed 1.2.0, 1.1.0, 1.2.0) | **Not kept (owner, 23 Dec 2026)**; the mid-word cuts it was meant to stop are fixed in code instead | Labels cut at 30 characters: 1 and 6 in two runs of the shipped prompts, 2 with the rule, 8 with a first wording that put grammar first. Broken labels by the owner's line: 2–3 and 2 shipped, 1 with the rule. Inside one prompt's run-to-run spread | measured: entry below |
 
 ### Measured, not built
 
@@ -196,35 +195,6 @@ What it does not show:
 **What it does not show:** one Spanish session and one English session, one model; no Japanese at 0.6.0; ChatGPT's current default already writes Spanish lead-ins unasked, so there the sentence changes nothing. That Talismanic session 1 gets almost no lead-ins at 0.6.0 on Sonnet 4.6 (it had 8 of 14 on 11 Dec, with Sonnet 5.5 and prompt 0.3.0) is a question for the quote prompt, not for this sentence. Full account: `docs/research/non-english-data-side-2026-12.md` §7.
 
 **Lesson:** when a change only fires for one setting, the control is the same input with that setting off, on the same prompt and model; a baseline from another day differed in two other ways at once.
-
-## Discussion lens labels: short, and occasionally ungrammatical
-
-### Tried and not kept: a grammar rule for the labels (23 Dec 2026)
-
-**The complaint (owner, 23 Dec):** the labels in the Normalised questions panel are rightly short, but some read as broken. The owner's line: telegraphic questions that read clearly are fine ("Left in driveway?", "Visited site before?", "Pay more for narrow window?"), and so are noun phrases with slashes, arrows or "vs"; broken or fragmentary ones are not ("Clicked not searched — why?", "Why like it/discovery", "What choice says of you", "Self-chosen"). The section headings in that panel are the researcher's guide titles in sentence case and are not generated: in Talismanic, "tell me about one of your favourite object" is the guide's own text.
-
-**What was on disk:** 2,132 labels (1,096 distinct) in the stored records of about 60 trial runs. About 200 run past the 24 characters asked for, and 19 were longer than 30, where the code cut them at character 29 whatever it was ("Usually have something in min…", "Balance: connection/aesthetic…"). A question with no label showed the first 24 characters of the moderator's words ("Good. Uh, but if you can"). Broken wording by the owner's line was rarer than the cuts.
-
-**Wordings**, appended to each prompt's `terse` instruction (and in consolidate for `nav` and `heading` too):
-- v1: "Write a label in one of two shapes: a noun phrase … or a short question that reads correctly on its own … keep the plurals, articles and word order the phrase needs … When a question will not fit, name its topic as a noun phrase instead of squeezing the question."
-- v2: "Count the characters: the limit is firm. Write the label as a noun phrase that names the topic …, or as a question only when the whole question fits … what remains must read as correct grammar in the language you write; never a question missing its verb, never a phrase that stops on a dangling word. Do not copy the moderator's sentence. If a correct label will not fit, choose a shorter topic name, never a squeezed sentence."
-
-**Measure:** the stage's own `_parse_guide`, `_classify` (3 sessions) and `_consolidate` on Talismanic (public test data, its own guide; the frozen inputs of `experiments/discussion-prompt-eval/`), `claude-sonnet-4-6` (the shipped Claude default), English interface, one run per arm, every raw reply recorded before the 30-character cut. Labels counted from the raw replies; broken labels judged by hand against the owner's line over the labels the panel shows. About $0.17 an arm, $0.68 in all (estimated from tokens).
-
-| Arm | Labels | Over 24 | Over 30 (cut) | Broken |
-|---|---|---|---|---|
-| shipped, run 1 | 112 | 24 | 1 | 2–3 |
-| shipped, run 2 | 103 | 39 | 6 | 2 |
-| v1 | 103 | 49 | 8 | 1 |
-| v2 | 103 | 35 | 2 | 1 |
-
-v1 made the labels longer: told to keep articles and plurals, the model kept them and ran past the limit. v2 sits inside the two shipped runs on every count. Under both rules the per-session labels from classify came back cleaner, but consolidate's label replaces them in the panel, and consolidate still copies the moderator's sentence ("Best way to find what you need", "You said you come with a reas…").
-
-**Built instead:** an over-long label is cut at the last whole word (a space or a slash), and a question with no label from consolidate takes its session's label before it falls back to the moderator's words, also cut at a word (`clip_words` in `bristlenose/discussion/models.py`, pinned by `tests/test_discussion_labels.py`). "Usually have something in min…" now reads "Usually have something in…".
-
-**What it does not show:** one study, one model, one run per arm; no non-English interface (classify and consolidate are steered to the interface language, parse-guide writes in the guide's); no ChatGPT, Gemini or local model. A wording that hands consolidate the session labels to reuse was not tried.
-
-**Lesson:** a "keep the grammar" rule costs characters, and a model given both a limit and a grammar rule keeps the grammar; where the limit is enforced by a cut, fix the cut first.
 
 ## Scoring traps found on the way
 

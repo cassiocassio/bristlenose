@@ -18,8 +18,6 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Literal
 
-from bristlenose.discussion.models import clip_words
-
 Route = Literal["agree", "topic", "anchor", "unrouted"]
 
 # The promotion rule: a new line of enquiry becomes its own section only if it
@@ -157,9 +155,7 @@ def apply_labels(spine: list[Section], labels: list[Label], consolidated: list[C
         covered.update(ids)
         n += 1
         roles = Counter(label_of[t].role for t in ids)
-        # No label from consolidate: the session's own label, else the words cut at a word.
-        terse = c.terse or label_of[ids[0]].terse or clip_words(turns[ids[0]].text, 24)
-        item = Item(f"a{n}", terse, turns[ids[0]].text, "asked", roles.most_common(1)[0][0],
+        item = Item(f"a{n}", c.terse, turns[ids[0]].text, "asked", roles.most_common(1)[0][0],
                     sorted(ids, key=lambda t: (turn_session(t), turns[t].sec)))
         if c.where in by_section and by_section[c.where].kind != "instruction":
             by_section[c.where].items.append(item)
@@ -173,7 +169,7 @@ def apply_labels(spine: list[Section], labels: list[Label], consolidated: list[C
         if lb.kind in ("adlib", "new") and lb.turn_id not in covered:
             stats["unconsolidated_turns"] += 1
             n += 1
-            item = Item(f"a{n}", lb.terse or clip_words(turns[lb.turn_id].text, 24), turns[lb.turn_id].text,
+            item = Item(f"a{n}", lb.terse or turns[lb.turn_id].text[:24], turns[lb.turn_id].text,
                         "asked", lb.role, [lb.turn_id])
             if lb.kind == "adlib" and lb.section_id in by_section:
                 by_section[lb.section_id].items.append(item)

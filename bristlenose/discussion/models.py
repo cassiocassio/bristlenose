@@ -23,28 +23,11 @@ from pydantic import BaseModel, Field, PrivateAttr, field_validator
 RECORD_VERSION = 1
 
 
-def clip_words(s: str, cap: int) -> str:
-    """*s* in at most *cap* characters, cut at the last whole word with "…".
-
-    A label cut mid-word reads as broken ("Usually have something in min…", 23
-    Dec 2026), so the cut falls at a space or slash when there is one in the
-    second half of the room; a single long word (or a script written without
-    spaces, such as Japanese) is cut where it must be."""
-    if len(s) <= cap:
-        return s
-    head = s[: cap - 1]
-    if s[cap - 1] not in " /":  # the cut is inside a word: back up to its start
-        brk = max(head.rfind(" "), head.rfind("/"))
-        if brk >= (cap - 1) // 2:
-            head = head[:brk]
-    return head.rstrip(" ,;:–—-/&") + "…"
-
-
 def _clip(v: object, cap: int) -> object:
     """An over-long label is clipped, never a validation error: one long field
     must not fail a whole session's response (silent-failure review, 3 Oct)."""
-    if isinstance(v, str):
-        return clip_words(v, cap)
+    if isinstance(v, str) and len(v) > cap:
+        return v[: cap - 1].rstrip() + "…"
     return v
 
 

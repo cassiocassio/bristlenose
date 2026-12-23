@@ -46,7 +46,6 @@ from bristlenose.discussion.models import (
     SessionLabelsOut,
     SessionState,
     SpineOut,
-    clip_words,
 )
 from bristlenose.discussion.moderator import is_askable_length, moderator_turns
 from bristlenose.events import StageFailure, StageOutcome
@@ -103,7 +102,7 @@ async def _parse_guide(client: LLMClient, guide: Guide) -> list[st.Section]:
     spine: list[st.Section] = []
     for i, sec in enumerate(out.sections, 1):  # ids by CODE, in guide order
         spine.append(st.Section(f"s{i}", sec.title, sec.kind, "planned", sec.heading.strip() or sec.title,
-                                [st.Item(f"s{i}.{j}", it.terse or clip_words(it.text, 24), it.text)
+                                [st.Item(f"s{i}.{j}", it.terse or it.text[:24], it.text)
                                  for j, it in enumerate(sec.items, 1)]))
     return spine
 

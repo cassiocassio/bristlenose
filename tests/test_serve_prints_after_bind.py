@@ -257,3 +257,34 @@ def test_a_slow_start_still_prints_its_lines_once_it_is_bound(
     line = next(line for line in result.output.splitlines() if "Report:" in line)
     assert line.strip() == "Report: http://127.0.0.1:8184/report/?t=test-token"
     assert events == ["bound", "mcp-block"]
+
+
+def test_the_report_link_is_printed_whole_on_a_narrow_console(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 23 Dec 2026, Ubuntu 26.04: the CLI console is at most 80 columns, and Rich cropped the
+    # Report line there although it asked for no_wrap and overflow="ignore" (print crops
+    # unless told not to). The copied link lost the end of its token and the report refused it.
+    from rich.console import Console
+
+    token = "T" * 43  # the length secrets.token_urlsafe(32) mints
+    monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+    monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", token)
+
+    class FakeServer:
+        def __init__(self, config: Any) -> None:
+            self.started = True
+            self.servers = [SimpleNamespace(sockets=[SimpleNamespace(
+                getsockname=lambda: ("127.0.0.1", config.port),
+            )])]
+
+        async def serve(self) -> None:
+            return None
+
+    monkeypatch.setattr(cli, "console", Console(width=40, color_system=None))
+    monkeypatch.setattr("uvicorn.Server", FakeServer)
+    monkeypatch.setattr(cli, "_create_admitted_app", lambda *a, **k: object())
+    monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: None)
+    result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8186", "--no-open"])
+    line = next(line for line in result.output.splitlines() if "Report:" in line)
+    assert line.strip() == f"Report: http://127.0.0.1:8186/report/?t={token}"

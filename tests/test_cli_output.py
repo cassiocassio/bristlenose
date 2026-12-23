@@ -744,3 +744,33 @@ def test_the_header_names_the_device_the_setting_chooses(monkeypatch) -> None:
     printed.clear()
     cli._print_header(BristlenoseSettings(whisper_device="auto"), show_provider=False)
     assert "NVIDIA RTX 4090 · CUDA" in printed[0]
+
+
+def test_the_run_report_link_is_printed_whole_on_a_narrow_console() -> None:
+    from io import StringIO
+
+    from rich.console import Console
+
+    url = "http://127.0.0.1:8150/report/?t=" + "T" * 43
+    buf = StringIO()
+    with patch("bristlenose.cli.console", Console(file=buf, width=40, color_system=None)), \
+            patch("bristlenose.cli._print_mcp_connect", lambda port: None):
+        _print_pipeline_summary(_make_result(), serve_url=url)
+    assert f"Report:  {url}\n" in buf.getvalue()  # whole, on one line, never cut at the width
+
+
+def test_the_bearer_line_is_printed_whole_on_a_narrow_console(monkeypatch) -> None:
+    pytest.importorskip("mcp")  # in the dev extra, so CI always has it
+    from io import StringIO
+
+    from rich.console import Console
+
+    from bristlenose import cli
+
+    token = "T" * 43
+    monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+    monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", token)
+    buf = StringIO()
+    monkeypatch.setattr(cli, "console", Console(file=buf, width=40, color_system=None))
+    cli._print_mcp_connect(8150)
+    assert f"Authorization: Bearer {token}" in buf.getvalue()

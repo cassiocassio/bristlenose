@@ -128,6 +128,8 @@ app = typer.Typer(
     help="User-research transcription and quote extraction engine.",
     no_args_is_help=True,
 )
+# A line someone copies or clicks (a link, a token) prints with soft_wrap=True: Rich crops
+# or folds every print at this width, no_wrap and overflow="ignore" included (23 Dec 2026).
 console = Console(width=min(80, Console().width))
 
 
@@ -1316,7 +1318,7 @@ def _print_pipeline_summary(
     # disk as a sealed byproduct of stage 12, but it's not the product and we
     # don't surface its path. Failure paths print no Report: line at all.
     if serve_url:
-        console.print(f"\n  Report:  [bold cyan]{serve_url}[/bold cyan]", no_wrap=True, overflow="ignore")
+        console.print(f"\n  Report:  [bold cyan]{serve_url}[/bold cyan]", soft_wrap=True)
         from urllib.parse import urlparse
 
         _print_mcp_connect(urlparse(serve_url).port or DEFAULT_SERVE_PORT)
@@ -2682,13 +2684,13 @@ def _print_mcp_connect(port: int) -> None:
         "  [dim]Quote text is shared as written and may contain names.\n"
         "  This CLI header also grants access to the report API, including names. How-to:[/dim]"
     )
-    console.print(f"  [link={docs_url}]{docs_url}[/link]")
+    console.print(f"  [link={docs_url}]{docs_url}[/link]", soft_wrap=True)
     token = os.environ.get("_BRISTLENOSE_AUTH_TOKEN", "")
     if token:
         # markup=False: this line must be byte-exact. A minted token is
         # bracket-free, but an inherited env token might not be, and Rich
         # would silently eat [\w]+ sequences as style tags.
-        console.print(f"\n    Authorization: Bearer {token}", markup=False)
+        console.print(f"\n    Authorization: Bearer {token}", markup=False, soft_wrap=True)
     console.print()
 
 
@@ -2746,7 +2748,7 @@ def _serve_dynamic_port(
             actual_port = server.servers[0].sockets[0].getsockname()[1]
             report_url = _report_entry_url(actual_port)
             startup_trace.mark("socket-bound")
-            console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]\n", no_wrap=True, overflow="ignore")
+            console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]\n", soft_wrap=True)
             _print_mcp_connect(actual_port)
             if open_browser:
                 _schedule_browser_open(report_url, delay_sec=0.0)
@@ -2864,7 +2866,7 @@ def serve(
     if port != 0 and dev:
         # Dev (uvicorn reload) cannot print after a bind it does not make: the lines go first.
         report_url = _report_entry_url(port, dev=True)
-        console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]")
+        console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]", soft_wrap=True)
         _print_mcp_connect(port)
         console.print("  [dim]Dev mode: responsive playground enabled[/dim]")
         console.print()
@@ -3847,7 +3849,7 @@ def configure(
         # neither, and `setx` would write the key into the Windows registry.
         console.print(f"Add this line to {escape(display_path(user_config_env_path()))}:")
         console.print()
-        console.print(f"  BRISTLENOSE_{env_var}={key}", markup=False)
+        console.print(f"  BRISTLENOSE_{env_var}={key}", markup=False, soft_wrap=True)
         console.print()
         console.print("[dim](The key is not stored anywhere — save it yourself)[/dim]")
         raise typer.Exit(0) from None

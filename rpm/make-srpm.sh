@@ -181,9 +181,11 @@ echo "    pass B: the rest, as x86_64 wheels"
 # kaldi-native-fbank, plus the onnxruntime faster-whisper already brings); it
 # is here for parity with the CLI and the Mac app. `any-llm` is the sixth
 # provider (Mistral, OpenRouter, DeepSeek): eight pure-Python wheels, 2.7 MB,
-# which are ours to track for CVEs. The spec's %install names the same list;
+# which are ours to track for CVEs. `mcp` is the read-only /mcp/ endpoint for
+# agents (serve prints its connect block); without it serve tells Fedora users
+# to pip install into a tree rpm owns. The spec's %install names the same list;
 # change both together.
-BN_EXTRAS="serve,voice,any-llm"
+BN_EXTRAS="serve,voice,any-llm,mcp"
 # Resolve against the metadata of the wheel that will actually ship. Against
 # PyPI's, a release candidate that adds an extra the published version lacks
 # resolves WITHOUT it — pip says only "does not provide the extra" and goes on

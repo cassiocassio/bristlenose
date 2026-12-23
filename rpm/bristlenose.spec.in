@@ -117,7 +117,7 @@ python3 -m venv %{buildroot}%{bn_prefix}
 # the Mac app (docs/design-voice-diarization.md).
 %{buildroot}%{bn_prefix}/bin/pip install \
     --no-index --find-links=vendor --no-cache-dir --no-compile \
-    "%{name}[serve,voice,any-llm]==%{version}"
+    "%{name}[serve,voice,any-llm,mcp]==%{version}"
 
 # No spaCy model here. --redact-pii needs en_core_web_lg (~400 MB); this used
 # to install en_core_web_sm, which nothing loads.
@@ -185,6 +185,17 @@ for m in ('faster_whisper','ctranslate2','presidio_analyzer','presidio_anonymize
           'spacy','anthropic','openai','google.genai','fastapi','av','webvtt','docx'):
     importlib.import_module(m)
 print('imports OK')"
+# MCP, as the snap checks it: what the server imports, plus the JSON Schema
+# registry's package data, which the first tool call reads.
+%{buildroot}%{bn_prefix}/bin/python -c "
+import sys
+try:
+    import mcp.server.mcpserver
+    from jsonschema_specifications import REGISTRY
+    REGISTRY.contents('https://json-schema.org/draft/2020-12/schema')
+except Exception as exc:
+    sys.exit(f'mcp will not load from the rpm: {exc}')
+print('mcp OK')"
 # The voice pass's runtime: the same onnxruntime faster-whisper's Silero VAD
 # uses (opened here for real, as stage 5 does), plus kaldi-native-fbank, through
 # the self-test the Mac build runs (a real session and one filterbank with the

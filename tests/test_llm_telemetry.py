@@ -372,6 +372,14 @@ def test_writer_creates_target_directory(tmp_path: Path) -> None:
     assert (nested / JSONL_FILENAME).exists()
 
 
+def test_a_study_that_left_the_disk_is_not_rebuilt(tmp_path: Path) -> None:
+    """A serve-mode call that ends after its study moved to another volume records
+    nothing, and does not recreate the study's old path (22 Dec 2026)."""
+    study = tmp_path / "study"
+    _record_basic(study / "bristlenose-output" / ".bristlenose")
+    assert not study.exists()
+
+
 def test_telemetry_module_constants_exported() -> None:
     assert telemetry.JSONL_FILENAME == "llm-calls.jsonl"
     assert telemetry.DEFAULT_RETENTION == 1000

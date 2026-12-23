@@ -543,15 +543,7 @@ def create_tag(
             .all()
         )
         project_group_ids = [pcg.codebook_group_id for pcg in pcg_rows]
-        existing = (
-            db.query(TagDefinition)
-            .filter(
-                TagDefinition.codebook_group_id.in_(project_group_ids),
-                func.lower(TagDefinition.name) == nfc(body.name.strip()).lower(),
-            )
-            .first()
-        )
-        if existing:
+        if _tag_name_taken(db, project_group_ids, body.name):
             raise HTTPException(status_code=409, detail="Tag name already exists")
         colour_index = len(group.tag_definitions)
         td = TagDefinition(name=nfc(body.name.strip()), codebook_group_id=target_group_id)
@@ -562,6 +554,24 @@ def create_tag(
         return CodebookTagOut(id=td.id, name=td.name, count=0, colour_index=colour_index)
     finally:
         db.close()
+
+
+def _tag_name_taken(
+    db: Session, group_ids: list[int], name: str, except_id: int | None = None,
+) -> bool:
+    """Whether a tag in ``group_ids`` already has ``name``, matched by ``tag_name_key``.
+
+    In Python, not SQL: SQLite's ``lower()`` folds ASCII only, and a name stored
+    decomposed before names were composed on write (c091d37a8) never equals a
+    composed one there, so the 409 let a twin through.
+    """
+    key = tag_name_key(name.strip())
+    rows = (
+        db.query(TagDefinition.id, TagDefinition.name)
+        .filter(TagDefinition.codebook_group_id.in_(group_ids))
+        .all()
+    )
+    return any(td_id != except_id and tag_name_key(td_name) == key for td_id, td_name in rows)
 
 
 @router.patch("/projects/{project_id}/codebook/tags/{tag_id}")
@@ -583,16 +593,7 @@ def update_tag(
                 .all()
             )
             project_group_ids = [pcg.codebook_group_id for pcg in pcg_rows]
-            existing = (
-                db.query(TagDefinition)
-                .filter(
-                    TagDefinition.id != tag_id,
-                    TagDefinition.codebook_group_id.in_(project_group_ids),
-                    func.lower(TagDefinition.name) == nfc(body.name.strip()).lower(),
-                )
-                .first()
-            )
-            if existing:
+            if _tag_name_taken(db, project_group_ids, body.name, except_id=tag_id):
                 raise HTTPException(status_code=409, detail="Tag name already exists")
             td.name = nfc(body.name.strip())
         if body.group_id is not None:

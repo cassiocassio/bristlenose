@@ -58,4 +58,19 @@ describe("TagInput accent spellings", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onCommit).toHaveBeenCalledWith("N\u00e9e");
   });
+
+  it("the ghost completes an old decomposed name without a stray accent", () => {
+    // A row stored decomposed before names were composed on write: one code unit longer
+    // per accent, so slicing it at the typed length started the ghost on the U+0301.
+    const stored = "Cafe\u0301 au lait";
+    const { container } = render(
+      <TagInput vocabulary={[stored]} onCommit={vi.fn()} onCancel={vi.fn()} />,
+    );
+    const input = screen.getByPlaceholderText("tag");
+    fireEvent.change(input, { target: { value: COMPOSED } });
+    expect(container.querySelector(".tag-ghost")?.textContent).toBe(" au lait");
+    // And with the suggestion arrowed to, the other slicing path.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(container.querySelector(".tag-ghost")?.textContent).toBe(" au lait");
+  });
 });

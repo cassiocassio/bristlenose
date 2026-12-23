@@ -274,6 +274,30 @@ def _predicted_cost(
     )
 
 
+def _make_run_dir(target_dir: Path) -> bool:
+    """Create ``target_dir`` below the study's own folder, never the study's folder itself.
+
+    A first run makes ``<output>/.bristlenose`` inside a study folder that is there. A
+    serve whose study moved to another volume while a call was in flight would, with
+    ``mkdir(parents=True)``, rebuild the old path, and the Mac app then followed it to an
+    empty study (22 Dec 2026, 196947aea). So the folder that holds the output folder (two
+    above ``.bristlenose``; the output folder may have any name) must already exist:
+    ``False`` when it does not, and nothing is made.
+    """
+    dot = next((p for p in (target_dir, *target_dir.parents) if p.name == ".bristlenose"), None)
+    anchor = dot.parent.parent if dot is not None else target_dir.parent
+    if not anchor.is_dir():
+        return False
+    try:
+        current = anchor
+        for part in target_dir.relative_to(anchor).parts:
+            current = current / part
+            current.mkdir(exist_ok=True)
+    except FileNotFoundError:  # the study went mid-walk
+        return False
+    return True
+
+
 def record_call(
     *,
     provider: str,
@@ -305,7 +329,8 @@ def record_call(
     """Append one terminal LLM-call event to ``<run_dir>/llm-calls.jsonl``.
 
     Silently no-ops when telemetry is disabled, when no run context is
-    active, or when the contextvar-derived ``run_dir`` is missing. The
+    active, or when the contextvar-derived ``run_dir`` is missing; with a
+    warning when the study's folder has left the disk (``_make_run_dir``). The
     caller-side overrides (``run_dir``, ``run_id``, ``stage_override``,
     ``session_id_override``) exist for tests; production code relies on
     the contextvars set by ``run_lifecycle`` and the ``stage`` / ``session``
@@ -396,7 +421,10 @@ def record_call(
         cost_usd_predicted=cost_usd_predicted,
     )
 
-    target_dir.mkdir(parents=True, exist_ok=True)
+    if not _make_run_dir(target_dir):
+        # WARNING, not DEBUG: this file is the spend record, and a dropped row should show.
+        logger.warning("LLM call not recorded: the study's folder is no longer on disk")
+        return
     path = target_dir / JSONL_FILENAME
     line = event.model_dump_json(by_alias=True, exclude_none=False) + "\n"
     data = line.encode("utf-8")

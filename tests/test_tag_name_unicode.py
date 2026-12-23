@@ -140,3 +140,42 @@ def test_codebook_create_refuses_the_other_spelling_of_an_existing_name() -> Non
         "/api/projects/1/codebook/tags", json={"name": DECOMPOSED},
     ).status_code == 409
     assert len(_cafe_defs(app)) == 1
+
+
+def _store_an_old_decomposed_row(app) -> int:
+    """A "Café" written decomposed before names were composed on write, in a group
+    the project uses: the row the codebook's 409 compared in SQL and missed."""
+    from bristlenose.server.models import ProjectCodebookGroup
+
+    db = app.state.db_factory()
+    try:
+        floor = db.query(CodebookGroup).filter_by(name=UNCATEGORISED_GROUP_NAME).one()
+        if not db.query(ProjectCodebookGroup).filter_by(
+                project_id=1, codebook_group_id=floor.id).first():
+            db.add(ProjectCodebookGroup(project_id=1, codebook_group_id=floor.id))
+        old = TagDefinition(name=DECOMPOSED, codebook_group_id=floor.id)
+        db.add(old)
+        db.commit()
+        return old.id
+    finally:
+        db.close()
+
+
+def test_codebook_create_refuses_a_twin_of_an_old_decomposed_row() -> None:
+    app, tc = _app()
+    old_id = _store_an_old_decomposed_row(app)
+    for name in (COMPOSED, "CAF\u00c9"):  # composed, and upper-cased past ASCII
+        assert tc.post("/api/projects/1/codebook/tags", json={"name": name}).status_code == 409
+    assert _cafe_defs(app) == [(old_id, DECOMPOSED)]
+
+
+def test_codebook_rename_refuses_a_twin_of_an_old_decomposed_row() -> None:
+    app, tc = _app()
+    old_id = _store_an_old_decomposed_row(app)
+    tea = tc.post("/api/projects/1/codebook/tags", json={"name": "Tea"}).json()["id"]
+    resp = tc.patch(f"/api/projects/1/codebook/tags/{tea}", json={"name": COMPOSED})
+    assert resp.status_code == 409
+    assert _cafe_defs(app) == [(old_id, DECOMPOSED)]
+    # Renaming a tag to its own name in the other spelling is not a twin of itself.
+    resp = tc.patch(f"/api/projects/1/codebook/tags/{old_id}", json={"name": COMPOSED})
+    assert resp.status_code == 200

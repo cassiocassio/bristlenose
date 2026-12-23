@@ -233,14 +233,17 @@ export function TagInput({
       .map((r) => r.tagName!);
 
     // If a suggestion is highlighted, use that.
+    // The name is composed before slicing too: a row stored decomposed before names
+    // were composed on write is longer per accent, and slicing it at the typed length
+    // would start the ghost mid-letter (a stray combining mark).
     if (selectedTagName && tagNameKey(selectedTagName).startsWith(val)) {
-      return selectedTagName.substring(typed.length);
+      return selectedTagName.normalize("NFC").substring(typed.length);
     }
     // A complete existing name is not a prefix to be completed.
     if (typedIsExistingTag) return "";
     // Otherwise find best prefix match from suggestions.
     const prefix = tagNames.find((n) => tagNameKey(n).startsWith(val));
-    return prefix ? prefix.substring(typed.length) : "";
+    return prefix ? prefix.normalize("NFC").substring(typed.length) : "";
   }, [inputValue, selectedTagName, suggestRows, typedIsExistingTag]);
 
   // Auto-resize input box to fit typed text + ghost.

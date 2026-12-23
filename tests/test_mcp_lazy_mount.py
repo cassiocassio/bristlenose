@@ -180,3 +180,19 @@ def test_an_absent_package_is_not_mounted(monkeypatch: pytest.MonkeyPatch) -> No
     with TestClient(app, base_url="http://127.0.0.1:8150") as client:
         assert client.post("/mcp/", headers=_HEADERS, json=_INIT).status_code in (401, 404)
     assert AuthTestClient  # imported for parity with the other serve tests
+
+
+def test_the_snap_ships_the_mcp_extra_and_its_build_proves_it_loads() -> None:
+    """A strict snap can't add packages afterwards, so without the extra its serve printed
+    'MCP: unavailable — pip install …', a command no snap user can run (23 Dec 2026)."""
+    import re
+    from pathlib import Path
+
+    lines = (Path(__file__).resolve().parent.parent / "snap" / "snapcraft.yaml").read_text(
+        encoding="utf-8").splitlines()
+    code = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+    extras = re.search(r'^\s*- "\.\[([a-z,-]+)\]"', code, re.M)
+    assert extras is not None and "mcp" in extras.group(1).split(",")
+    # The same import the server makes, checked in override-build, where a failure stops the
+    # pack: snapcraft only warns when an extra is missing.
+    assert "import mcp.server.mcpserver" in code

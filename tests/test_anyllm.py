@@ -1773,7 +1773,7 @@ def test_the_packaging_names_the_any_llm_extra_wherever_it_builds() -> None:
         lines = (root / rel).read_text(encoding="utf-8").splitlines()
         return "\n".join(line for line in lines if not line.lstrip().startswith("#"))
 
-    assert re.search(r"\[serve,voice,any-llm\]", code("snap/snapcraft.yaml"))
+    assert re.search(r"\[serve,voice,any-llm[,\]]", code("snap/snapcraft.yaml"))
     assert re.search(r'BN_EXTRAS="serve,voice,any-llm"', code("rpm/make-srpm.sh"))
     assert re.search(r"%\{name\}\[serve,voice,any-llm\]", code("rpm/bristlenose.spec.in"))
     assert re.search(r"^any-llm = \[", code("pyproject.toml"), re.M), "the extra they all name"

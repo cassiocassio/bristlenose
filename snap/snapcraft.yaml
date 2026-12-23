@@ -77,7 +77,10 @@ parts:
       # Eight pure-Python wheels, 2.7 MB, so nothing builds from source on
       # either architecture. Other inner providers need their own SDK, which a
       # read-only snap cannot add (anyllm.explain says so).
-      - ".[serve,voice,any-llm]"
+      # mcp: the read-only /mcp/ endpoint for agents (serve prints its connect
+      # block). About 5 MB installed over nine wheels; rpds-py is the only
+      # compiled one and has manylinux wheels for both architectures.
+      - ".[serve,voice,any-llm,mcp]"
     stage-packages:
       - ffmpeg
       - libsndfile1
@@ -159,6 +162,19 @@ parts:
       except Exception as exc:
           sys.exit(f"any-llm will not load from the snap: {exc}")
       print("any-llm:", any_llm.__name__, "and mistralai load")
+      PY
+      # Same for MCP: without it, serve tells snap users to pip install it.
+      # Import what the server imports, and load the JSON Schema registry's
+      # package data, which the first tool call reads (as doctor's bundle check).
+      $CRAFT_PART_INSTALL/bin/python3 - <<'PY'
+      import sys
+      try:
+          import mcp.server.mcpserver
+          from jsonschema_specifications import REGISTRY
+          REGISTRY.contents("https://json-schema.org/draft/2020-12/schema")
+      except Exception as exc:
+          sys.exit(f"mcp will not load from the snap: {exc}")
+      print("mcp:", mcp.server.mcpserver.__name__, "loads")
       PY
       # No spaCy model here. --redact-pii needs en_core_web_lg (~400 MB),
       # and this used to download en_core_web_sm, which nothing loads.

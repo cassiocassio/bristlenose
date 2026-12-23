@@ -294,7 +294,7 @@ Checking your setup
   FFmpeg          ok
   Transcription   ok
   Whisper model   --   large-v3-turbo will download (~1.5 GB) on first run
-  API key         ok   Anthropic (sk-ant-...xyz)
+  API key         ok   Claude (sk-ant-...xyz)
   Network         ok
 
 3 sessions in interviews/
@@ -331,7 +331,7 @@ Bristlenose v0.8.1 · Claude · Apple M2 Max · MLX
 Checking your setup
   FFmpeg          ok
   ...
-  API key         !!   API key rejected (401 Unauthorized)
+  API key         !!   Claude key rejected (401 Unauthorized)
 
 Your Anthropic key starting with sk-ant-...89f was not accepted.
 Check it at console.anthropic.com/settings/keys.
@@ -491,7 +491,7 @@ bristlenose 0.6.0
   FFmpeg          ok   6.1.1 (/usr/bin/ffmpeg)
   Transcription   ok   faster-whisper 1.2.1, ctranslate2 4.6.3 (CPU)
   Whisper model   ok   large-v3-turbo cached (1.5 GB)
-  API key         ok   Anthropic (sk-ant-...xyz)
+  API key         ok   Claude (sk-ant-...xyz)
   Network         ok   api.anthropic.com reachable (210ms)
   PII redaction   ok   presidio 2.2.360, spaCy en_core_web_lg 3.8.0
   Disk space      ok   42 GB free

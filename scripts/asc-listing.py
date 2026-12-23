@@ -1188,7 +1188,9 @@ def cmd_shots(
     for pl in plans:
         try:
             if pl.get("replace"):
-                # Save what is about to go, then delete, then upload: the receipt is the way back.
+                # Save what is about to go, then delete, then upload. The receipt records what was
+                # removed (names and checksums); it cannot restore it. A failed upload after the
+                # delete leaves this locale with no frames: re-run the upload.
                 receipt["locales"].append({"locale": pl["locale"], "removed": pl["replace"]})
                 out.write_text(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
                 for o in pl["replace"]:

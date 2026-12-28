@@ -54,7 +54,7 @@ dependencies = [
     # release night (20 Dec 2026); the verdicts ran on 0.8.0. Capped so the
     # release did not take an untested major. Lift after the subtitle-parsing
     # tests and a real Zoom/Teams .vtt pass on 1.x.
-    "webvtt-py>=0.5,<1",
+    "webvtt-py>=0.5,<2",
     "python-docx>=1.1",
     "presidio-analyzer>=2.2.362",
     # 2.2.362 transitively requires cryptography>=46.0.4 which clears the

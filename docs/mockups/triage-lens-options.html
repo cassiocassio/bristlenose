@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triage lens — options for discussion</title>
+<!--
+  Triage lens: exploratory mockup, 2 Jan 2027. Discussion material only; nothing here is built.
+  Mode: quick/loose on the shipped tokens (the :root blocks are the snapshot from
+  codebook-library-states.html). Every card, column and control below is NEW and hand-drawn;
+  every string is proposed copy, none is a shipped locale key. The study, its participants
+  and the repository name are invented.
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --bn-font-body: "Inter", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
+  --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --bn-text-micro:.6rem; --bn-text-badge:.72rem; --bn-text-caption:.75rem;
+  --bn-text-label:.8125rem; --bn-text-body:.9375rem; --bn-text-heading:1.125rem;
+  --bn-text-title:1.375rem; --bn-text-display:1.75rem;
+  --bn-weight-normal:420; --bn-weight-emphasis:490; --bn-weight-strong:700;
+  --bn-space-xs:.15rem; --bn-space-sm:.35rem; --bn-space-md:.75rem;
+  --bn-space-lg:1.5rem; --bn-space-xl:2rem;
+  --bn-radius-sm:3px; --bn-radius-md:6px; --bn-radius-lg:8px; --bn-radius-pill:999px;
+  --bn-emo-1-bg:   light-dark(oklch(94% 0.03 340), oklch(50% 0.12 340));
+  --bn-task-1-bg:  light-dark(oklch(94% 0.03 130), oklch(50% 0.10 130));
+  --bn-ux-1-bg:    light-dark(oklch(94% 0.03 225), oklch(50% 0.12 225));
+  --bn-trust-1-bg: light-dark(oklch(94% 0.03 300), oklch(50% 0.12 300));
+  --bn-opp-1-bg:   light-dark(oklch(94% 0.03 75),  oklch(50% 0.10 75));
+}
+:root, [data-color-theme="default"] {
+  --bn-colour-bg:          light-dark(#ffffff, #111111);
+  --bn-colour-text:        light-dark(#1a1a1a, #e5e7eb);
+  --bn-colour-muted:       light-dark(#6b7280, #9ca3af);
+  --bn-colour-border:      light-dark(#e5e7eb, #2d2d2d);
+  --bn-colour-accent:      light-dark(#007aff, #0a84ff);
+  --bn-colour-hover:       light-dark(#e8f0fe, #1e293b);
+  --bn-colour-quote-bg:    light-dark(#f9fafb, #1a1a1a);
+  --bn-colour-badge-bg:    light-dark(#f3f4f6, #252525);
+  --bn-colour-badge-text:  light-dark(#374151, #d1d5db);
+  --bn-colour-border-hover:light-dark(#d1d5db, #3a3a3a);
+  --bn-colour-shadow:      light-dark(rgba(0,0,0,0.1), rgba(0,0,0,0.4));
+  --bn-off-track:          light-dark(#c7ccd1, #3a3f45);
+  --bn-positive:           light-dark(#16a34a, #4ade80);
+}
+[data-color-theme="edo"] {
+  --bn-colour-bg:          light-dark(#fdfbf7, #1a1816);
+  --bn-colour-text:        light-dark(#1b2230, #e8e3d6);
+  --bn-colour-muted:       light-dark(#4a698a, #7ba8a0);
+  --bn-colour-border:      light-dark(#d4c9a8, #2d2820);
+  --bn-colour-accent:      light-dark(#0f5c9e, #4d9fe0);
+  --bn-colour-hover:       light-dark(#ede5d1, #252118);
+  --bn-colour-quote-bg:    light-dark(#f0e9d8, #211e18);
+  --bn-colour-badge-bg:    light-dark(#e8dfc9, #2d2820);
+  --bn-colour-badge-text:  light-dark(#2d3654, #c4b898);
+  --bn-colour-border-hover:light-dark(#b8ad91, #4a4030);
+  --bn-colour-shadow:      light-dark(rgba(30,20,10,0.12), rgba(0,0,0,0.4));
+  --bn-off-track:          light-dark(#c9bd9c, #4a4030);
+  --bn-positive:           light-dark(#0f7a4a, #6bd39a);
+}
+* { box-sizing:border-box; }
+html,body { margin:0; padding:0; }
+body { background:var(--bn-colour-bg); color:var(--bn-colour-text); font-family:var(--bn-font-body);
+  font-size:var(--bn-text-body); line-height:1.5; font-weight:var(--bn-weight-normal); -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1320px; margin:0 auto; padding:1.5rem clamp(1rem,3vw,2rem) 6rem; }
+h1 { font-size:var(--bn-text-display); font-weight:490; margin:.3rem 0 .4rem; text-wrap:balance; }
+h2 { font-size:var(--bn-text-title); font-weight:490; margin:3rem 0 .2rem; }
+.eyebrow { font-size:var(--bn-text-caption); letter-spacing:.08em; text-transform:uppercase; color:var(--bn-colour-muted); font-weight:490; }
+.lede, .sub { color:var(--bn-colour-muted); max-width:72ch; margin:.3rem 0 1rem; }
+.sub { font-size:var(--bn-text-label); }
+button, select, input { font:inherit; color:inherit; }
+
+/* page chrome: sticky control bar + zone key */
+.ctl { position:sticky; top:0; z-index:20; display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:center;
+  padding:.5rem 0; background:var(--bn-colour-bg); border-bottom:1px solid var(--bn-colour-border); margin-bottom:1.2rem; }
+.ctl .lbl { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); text-transform:uppercase; letter-spacing:.05em; }
+.pbtn { font-size:var(--bn-text-label); font-weight:490; padding:.22rem .65rem; border:1px solid var(--bn-colour-border);
+  border-radius:var(--bn-radius-pill); background:var(--bn-colour-bg); cursor:pointer; }
+.pbtn.on { background:var(--bn-colour-accent); border-color:var(--bn-colour-accent); color:#fff; }
+.key { display:flex; gap:1.2rem; flex-wrap:wrap; font-size:var(--bn-text-caption); color:var(--bn-colour-muted); margin-left:auto; }
+.key i { display:inline-block; width:1.6em; height:.9em; vertical-align:-1px; margin-right:.35em; border:1px solid var(--bn-colour-border-hover); border-radius:2px; }
+.key i.c { border:0; background:repeating-linear-gradient(135deg, var(--bn-colour-border-hover) 0 3px, transparent 3px 6px); }
+
+/* commentary zone: hatched edge band, never behind text */
+.cm { margin:1rem 0 0; padding:.8rem 1.1rem; font-size:var(--bn-text-label); line-height:1.55; max-width:none;
+  border:7px solid transparent; border-left:3px solid var(--bn-colour-border-hover);
+  background:linear-gradient(var(--bn-colour-bg), var(--bn-colour-bg)) padding-box,
+    repeating-linear-gradient(135deg, var(--bn-colour-border-hover) 0 5px, transparent 5px 10px) border-box; }
+.cm::before { content:"Commentary"; display:block; font-family:var(--bn-font-mono); font-size:var(--bn-text-micro);
+  text-transform:uppercase; letter-spacing:.1em; color:var(--bn-colour-muted); margin-bottom:.35rem; }
+.cm p, .cm ul, .cm ol { max-width:78ch; margin:.35rem 0; }
+.cm ul, .cm ol { padding-left:1.2rem; }
+.cm b { font-weight:490; }
+.cm table { border-collapse:collapse; margin:.5rem 0; font-size:var(--bn-text-label); width:100%; }
+.cm th, .cm td { text-align:left; vertical-align:top; padding:.4rem .7rem .4rem 0; border-bottom:1px solid var(--bn-colour-border); }
+.cm th { font-weight:490; color:var(--bn-colour-muted); font-size:var(--bn-text-caption); }
+.cm td:first-child { font-weight:490; white-space:nowrap; }
+.tablewrap { overflow-x:auto; }
+.rec { display:inline-block; font-family:var(--bn-font-mono); font-size:var(--bn-text-micro); text-transform:uppercase;
+  letter-spacing:.06em; padding:.05rem .35rem; border-radius:var(--bn-radius-sm); background:var(--bn-colour-accent); color:#fff; vertical-align:1px; }
+
+/* artefact frame */
+.frame { border:1px solid var(--bn-colour-border-hover); border-radius:var(--bn-radius-lg); overflow:hidden; background:var(--bn-colour-bg); }
+.frame-bar { font-family:var(--bn-font-mono); font-size:var(--bn-text-micro); text-transform:uppercase; letter-spacing:.08em;
+  color:var(--bn-colour-muted); padding:.3rem .7rem; background:var(--bn-colour-quote-bg); border-bottom:1px solid var(--bn-colour-border); }
+
+/* ── the lens ─────────────────────────────────────────────────────────── */
+.tb { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem .8rem; border-bottom:1px solid var(--bn-colour-border); }
+.tb label { font-size:var(--bn-text-label); color:var(--bn-colour-muted); display:flex; align-items:center; gap:.35rem; }
+.tb select { font-size:var(--bn-text-label); padding:.2rem .4rem; border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-md); background:var(--bn-colour-bg); }
+.seg { display:inline-flex; border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-md); overflow:hidden; }
+.seg button { border:0; background:transparent; font-size:var(--bn-text-label); padding:.22rem .6rem; cursor:pointer; white-space:nowrap; }
+.seg button + button { border-left:1px solid var(--bn-colour-border); }
+.seg button.on { background:var(--bn-colour-hover); color:var(--bn-colour-accent); font-weight:490; }
+.tb .grow { flex:1; }
+.btn { font-size:var(--bn-text-label); font-weight:490; padding:.35rem .8rem; border:1px solid var(--bn-colour-border);
+  border-radius:var(--bn-radius-md); background:var(--bn-colour-bg); cursor:pointer; white-space:nowrap; }
+.btn:hover { border-color:var(--bn-colour-accent); color:var(--bn-colour-accent); }
+.btn.primary { background:var(--bn-colour-accent); border-color:var(--bn-colour-accent); color:#fff; }
+.btn:disabled { opacity:.45; cursor:default; }
+.keys { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); padding:.35rem .8rem; border-bottom:1px solid var(--bn-colour-border); }
+kbd { font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); padding:0 .3rem; border:1px solid var(--bn-colour-border-hover);
+  border-bottom-width:2px; border-radius:var(--bn-radius-sm); background:var(--bn-colour-bg); }
+
+.boardwrap { overflow-x:auto; }
+.board { display:grid; gap:0 .6rem; padding:.7rem .8rem 1rem; align-items:start; }
+.col-h { display:flex; align-items:center; gap:.4rem; padding:.35rem .5rem; border-radius:var(--bn-radius-md);
+  font-size:var(--bn-text-label); font-weight:490; background:var(--tone-bg, var(--bn-colour-badge-bg)); position:sticky; top:0; }
+.col-h .dot { width:9px; height:9px; border-radius:50%; background:var(--tone, var(--bn-off-track)); flex-shrink:0; }
+.col-h .nm { min-width:0; outline:none; border-radius:2px; }
+.col-h .nm:focus { box-shadow:0 0 0 2px var(--bn-colour-accent); }
+.col-h .ct { margin-left:auto; font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); color:var(--bn-colour-muted); }
+.col-h kbd { font-size:var(--bn-text-micro); }
+.col-h .rm { border:0; background:none; cursor:pointer; color:var(--bn-colour-muted); padding:0 .1rem; }
+.lane { grid-column:1 / -1; font-size:var(--bn-text-caption); text-transform:uppercase; letter-spacing:.05em; color:var(--bn-colour-muted);
+  font-weight:490; padding:.8rem .2rem .2rem; border-bottom:1px solid var(--bn-colour-border); }
+.cell { min-height:5.5rem; padding:.5rem 0 .6rem; display:flex; flex-direction:column; gap:.5rem; border-radius:var(--bn-radius-md); }
+.cell.over { background:var(--bn-colour-hover); outline:1px dashed var(--bn-colour-accent); }
+.cell .empty { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); text-align:center; padding:1rem 0; }
+.tone-red   { --tone:oklch(58% .2 27);  --tone-bg:light-dark(oklch(94% .04 27),  oklch(32% .07 27)); }
+.tone-amber { --tone:oklch(72% .16 70); --tone-bg:light-dark(oklch(94% .05 80),  oklch(34% .06 80)); }
+.tone-green { --tone:oklch(62% .16 150);--tone-bg:light-dark(oklch(94% .04 150), oklch(32% .06 150)); }
+.tone-blue  { --tone:oklch(60% .15 250);--tone-bg:light-dark(oklch(94% .03 250), oklch(32% .06 250)); }
+.tone-grey  { --tone:var(--bn-off-track); }
+
+.card { position:relative; background:var(--bn-colour-bg); border:1px solid var(--bn-colour-border); border-left:3px solid var(--tone, var(--bn-off-track));
+  border-radius:var(--bn-radius-md); padding:.5rem .6rem .55rem; cursor:grab; }
+.card:hover { border-color:var(--bn-colour-border-hover); border-left-color:var(--tone, var(--bn-off-track)); }
+.card.focus { box-shadow:0 0 0 2px var(--bn-colour-accent); }
+.card.dragging { opacity:.4; }
+.card.stackover { box-shadow:0 0 0 2px var(--bn-colour-accent), 0 6px 14px var(--bn-colour-shadow); transform:scale(1.02); }
+.card.stack { box-shadow:3px 3px 0 -1px var(--bn-colour-bg), 3px 3px 0 0 var(--bn-colour-border-hover),
+  6px 6px 0 -1px var(--bn-colour-bg), 6px 6px 0 0 var(--bn-colour-border-hover); margin:0 6px 6px 0; }
+.card.stack.focus { box-shadow:0 0 0 2px var(--bn-colour-accent), 5px 5px 0 0 var(--bn-colour-border-hover); }
+.card-top { display:flex; gap:.4rem; align-items:flex-start; }
+.card-top input { margin:.28rem 0 0; accent-color:var(--bn-colour-accent); }
+.ttl { flex:1; font-size:var(--bn-text-label); font-weight:490; line-height:1.3; outline:none; border-radius:2px; cursor:text; }
+.ttl:focus { box-shadow:0 0 0 2px var(--bn-colour-accent); }
+.q { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); line-height:1.45; margin:.3rem 0 .4rem;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.meta { display:flex; flex-wrap:wrap; gap:.3rem; align-items:center; }
+.badge { display:inline-block; font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); padding:var(--bn-space-xs) .45rem;
+  border-radius:var(--bn-radius-sm); background:var(--bn-colour-badge-bg); color:var(--bn-colour-badge-text); white-space:nowrap; }
+select.kind { font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); border:0; border-radius:var(--bn-radius-sm);
+  padding:.1rem .2rem; color:var(--bn-colour-badge-text); cursor:pointer; max-width:100%; }
+.k-bug { background:var(--bn-emo-1-bg); } .k-usability { background:var(--bn-ux-1-bg); } .k-request { background:var(--bn-opp-1-bg); }
+.k-frustration { background:var(--bn-trust-1-bg); } .k-question { background:var(--bn-task-1-bg); }
+.issue { font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); color:var(--bn-colour-accent); text-decoration:none; margin-left:auto; }
+.stk { font-size:var(--bn-text-caption); color:var(--bn-colour-text); border:0; background:none; padding:0; cursor:pointer; font-weight:490; }
+.members { margin:.45rem 0 0; padding:.4rem 0 0; border-top:1px solid var(--bn-colour-border); display:flex; flex-direction:column; gap:.4rem; }
+.member { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); display:flex; gap:.35rem; align-items:flex-start; line-height:1.4; }
+.member button { border:0; background:none; color:var(--bn-colour-muted); cursor:pointer; padding:0 .1rem; margin-left:auto; flex-shrink:0; }
+.member button:hover { color:var(--bn-colour-accent); }
+
+/* issue drafts */
+.drafts { padding:.8rem; display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:.8rem; }
+.draft { border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-lg); padding:.7rem .8rem; min-width:0; }
+.draft .ttl { font-size:var(--bn-text-body); display:block; }
+.draft .subt { display:block; font-size:var(--bn-text-label); color:var(--bn-colour-muted); outline:none; margin:.1rem 0 .45rem; cursor:text; border-radius:2px; }
+.draft .subt:empty::before { content:attr(data-ph); font-style:italic; }
+.draft .subt:focus { box-shadow:0 0 0 2px var(--bn-colour-accent); }
+.draft pre { font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere;
+  background:var(--bn-colour-quote-bg); border-radius:var(--bn-radius-md); padding:.55rem .65rem; margin:.5rem 0 0; outline:none; }
+.draft pre:focus { box-shadow:0 0 0 2px var(--bn-colour-accent); }
+.draft .done { color:var(--bn-positive); font-size:var(--bn-text-label); font-weight:490; margin-top:.5rem; }
+.nodrafts { padding:1.5rem; color:var(--bn-colour-muted); font-size:var(--bn-text-label); }
+.tb input[type=text] { font-family:var(--bn-font-mono); font-size:var(--bn-text-label); padding:.2rem .45rem; border:1px solid var(--bn-colour-border);
+  border-radius:var(--bn-radius-md); background:var(--bn-colour-bg); width:13rem; }
+.warn { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); padding:.45rem .8rem; border-top:1px solid var(--bn-colour-border); }
+
+/* sync options */
+.opts { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:.8rem; margin-top:.8rem; }
+.opt .frame-body { padding:.8rem; display:flex; flex-direction:column; gap:.5rem; }
+.opt .card { cursor:default; }
+.state { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); display:flex; align-items:center; gap:.35rem; }
+.state i { width:8px; height:8px; border-radius:50%; background:var(--bn-positive); }
+.state i.closed { background:oklch(55% .18 300); }
+@media (prefers-reduced-motion:reduce) { .card.stackover { transform:none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="eyebrow">Mockup · discussion only · 2 Jan 2027</div>
+<h1>Triage lens: from starred quotes to filed issues</h1>
+<p class="lede">A working prototype of the board, then the decisions it raises. Drag cards, press number keys, drop one card on another, switch scheme, select a few and watch the issue drafts fill in. Nothing is saved and nothing leaves the page.</p>
+
+<div class="ctl">
+  <span class="lbl">Palette</span>
+  <span><button class="pbtn on" data-pal="default">Default</button> <button class="pbtn" data-pal="edo">Edo</button></span>
+  <span class="lbl">Scheme</span>
+  <span><button class="pbtn on" data-cs="light dark">Auto</button> <button class="pbtn" data-cs="light">Light</button> <button class="pbtn" data-cs="dark">Dark</button></span>
+  <span class="key"><span><i></i>Framed: what would ship</span><span><i class="c"></i>Hatched edge: why, and what is undecided</span></span>
+</div>
+
+<!-- ═════════════════════════ 1. the board ═════════════════════════ -->
+<h2>1 · The board</h2>
+<p class="sub">One card per starred quote, all starting in the leftmost column. The columns are the chosen scheme's levels.</p>
+
+<div class="frame">
+  <div class="frame-bar">Triage lens · study "Grocery checkout" · 6 participants · all copy proposed</div>
+  <div class="tb">
+    <label>Scheme <select id="scheme"></select></label>
+    <button class="btn" id="addlevel">Add level</button>
+    <label>Cards from <span class="seg" id="source"><button class="on" data-v="starred">Starred quotes</button><button data-v="all">All quotes</button></span></label>
+    <label>Rows <span class="seg" id="rows"><button class="on" data-v="none">None</button><button data-v="kind">By kind</button></span></label>
+    <span class="grow"></span>
+    <button class="btn" id="selcol">Select focused column</button>
+    <button class="btn primary" id="draftbtn" disabled>Draft issues</button>
+  </div>
+  <div class="keys" id="keys"></div>
+  <div class="boardwrap"><div class="board" id="board"></div></div>
+</div>
+
+<div class="cm">
+  <p><b>What the prototype does.</b> Click a card to focus it, then a number key files it and focus jumps to the next untriaged card, so the first pass is one keystroke per quote. <kbd>J</kbd>/<kbd>K</kbd> move focus, <kbd>X</kbd> selects, <kbd>0</kbd> sends a card back. Dragging to a column does the same as the number key. Dropping a card on another card stacks them; a stack shows how many quotes and how many different participants it holds, and opens to let one quote back out. Titles are click-to-edit. Renaming a column or adding a level turns the scheme into "Custom (from …)".</p>
+  <p><b>Decisions this frame is asking for.</b></p>
+  <ol>
+    <li><b>Starred or all?</b> The toggle shows both. Starred-only keeps the board to the 5–20% the researcher already marked as leads, and it gives the star a job beyond the report. The cost: a real defect that nobody starred never reaches the board. I'd ship starred as the default with the toggle available. <span class="rec">recommend</span></li>
+    <li><b>A way out for things that aren't issues.</b> Plenty of starred quotes are praise or context ("Loves the recipe import" is in the sample). The prototype adds a fixed last column, "Not an issue", outside the scheme, so Untriaged can actually reach zero. Without it the leftmost column never empties and the count stops meaning anything.</li>
+    <li><b>How many severity levels.</b> The built-in is four (Critical, Major, Minor, Cosmetic): three can't separate "blocks the task" from "slows it", and five invites arguing about 3 versus 4. Since levels are editable, the built-in only has to be a sensible start.</li>
+    <li><b>Kind as chip, or as rows.</b> The "Rows: By kind" toggle turns the second axis into swimlanes; dragging between lanes changes the kind. Chips are denser and fine for 30 cards. Lanes are better when the team files bugs and requests to different places. Both can ship behind the one toggle.</li>
+    <li><b>Stacking needs a keyboard path.</b> Drag-to-stack has no keyboard equivalent here. Candidates: select several with <kbd>X</kbd>, then <kbd>S</kbd> to stack the selection. Required before build, for accessibility and for speed.</li>
+    <li><b>Where the AI title comes from.</b> One batched call when the lens first opens (all starred quotes in, one 3–5 word title and a suggested kind out), cached per quote. It titles; it does not pre-sort into columns. That keeps to the standing rule in <code>design-quote-triage.md</code> §2: AI extracts, researcher curates. A stack's title starts as the title of the card it was dropped on; offering a regenerated title for the whole stack is a possible later step.</li>
+    <li><b>The name.</b> "Triage" already means star-and-hide in <code>docs/design-quote-triage.md</code>. Two meanings for one word will confuse docs and sessions. Either this lens takes the word and the older doc becomes "quote curation", or this is the "Issues" or "Priorities" lens. Your call; I've used "Triage lens" throughout because you did.</li>
+  </ol>
+  <p><b>A methods caution.</b> Severity set from one quote is severity of the <em>telling</em>, not of the problem: a vivid participant outranks a quiet one. The stack is the corrective, since "3 of 6 participants" is the frequency half of any severity rating, which is why the count is on the card face and in the issue body. It may be worth nudging (not forcing) people to stack before they rate.</p>
+</div>
+
+<!-- ═════════════════════════ 2. issue drafts ═════════════════════════ -->
+<h2>2 · Issue drafts</h2>
+<p class="sub">Follows the selection on the board above. Tick some cards, or use "Select focused column".</p>
+
+<div class="frame">
+  <div class="frame-bar">Draft issues sheet · opens from "Draft issues" · all copy proposed</div>
+  <div class="tb">
+    <label>Send to <span class="seg" id="dest"><button class="on" data-v="github">GitHub</button><button data-v="md">Copy as Markdown</button><button data-v="csv">CSV</button></span></label>
+    <label id="repolabel">Repository <input type="text" id="repo" value="example-org/grocer-app"></label>
+    <label><input type="checkbox" id="incq" checked> Include quotes</label>
+    <span class="grow"></span>
+    <button class="btn primary" id="create" disabled>Create issues</button>
+  </div>
+  <div id="drafts"></div>
+  <div class="warn" id="warn"></div>
+</div>
+
+<div class="cm">
+  <p><b>What a draft holds.</b> Title (the card's title), an optional one-line subtitle, then a body: triage level and kind, how many participants, the quotes with speaker code, timecode and report section, and a line saying which study it came from. Title, subtitle and body are all editable before anything is sent. Level and kind also go out as labels (<code>severity: 2</code>, <code>kind: bug</code>), so the repository can filter on them.</p>
+  <p><b>Participant data is the real design problem here.</b> An issue tracker has a wider audience than the report, and a public repository has everyone. So: speaker codes only, never names; quotes come from the PII-redacted text; "Include quotes" is a visible choice; and sending to a <em>public</em> repository should say so plainly at the moment of sending. Whether a quote may travel to a tracker at all is a consent question for <code>docs/methodology/consent-gradient.md</code>, and should be settled there before build.</p>
+  <p><b>Other trackers.</b> "Copy as Markdown" covers pasting into Jira, Asana, Linear or a doc one issue at a time. CSV covers bulk import, which Jira and Asana both accept. That gets the other trackers most of the value without an integration each.</p>
+</div>
+
+<!-- ═════════════════════════ 3. connecting GitHub ═════════════════════════ -->
+<h2>3 · How Bristlenose reaches GitHub</h2>
+<div class="cm">
+  <div class="tablewrap"><table>
+    <tr><th>Route</th><th>What the researcher does</th><th>Works in</th><th>Trade-off</th></tr>
+    <tr><td>Pre-filled link</td><td>Clicks "Open in GitHub"; a new-issue page opens with title, body and labels filled; they press Submit</td><td>CLI, Mac app, exported report</td><td>No sign-in, no token, nothing stored. One tab per issue, so fine for 3 and tedious for 30. Bristlenose never learns the issue number.</td></tr>
+    <tr><td><code>gh</code> CLI</td><td>Nothing, if they already use <code>gh</code></td><td>CLI only</td><td>Free for technical users. The sandboxed Mac app cannot rely on a tool the user installed, so this can't be the only route.</td></tr>
+    <tr><td>Access token</td><td>Pastes a fine-grained token (Issues: write, one repository) via <code>bristlenose configure</code> or Settings</td><td>CLI, Mac app</td><td>Same credential store as provider keys. Making a token is a developer chore; many researchers will stall here.</td></tr>
+    <tr><td>Sign in with GitHub</td><td>Clicks Sign in, enters a short code on github.com</td><td>CLI, Mac app</td><td>The friendliest. Needs a registered Bristlenose GitHub app, and an organisation owner may have to approve it, which is a real wait in a client's org.</td></tr>
+    <tr><td>Their own agent</td><td>Asks an agent that already has both Bristlenose (over MCP) and GitHub to file the triaged items</td><td>Wherever the agent runs</td><td>No GitHub code in Bristlenose at all. Needs the MCP endpoint to expose triage state (it is read-only today, four tools).</td></tr>
+  </table></div>
+  <p><b>Suggested order.</b> <span class="rec">recommend</span> Ship Markdown, CSV and the pre-filled link first: no credentials, works on every channel, and it proves the board and the draft format. Add token and <code>gh</code> second, because issue numbers coming back is what makes the chip on the card and any sync possible. Sign-in is third, once there is evidence people get stuck on tokens.</p>
+</div>
+
+<!-- ═════════════════════════ 4. sync ═════════════════════════ -->
+<h2>4 · After filing: once, linked, or synced</h2>
+<div class="opts">
+  <div class="frame opt"><div class="frame-bar">A · file and forget</div><div class="frame-body">
+    <div class="card tone-red"><div class="ttl">Promo code silently rejected</div><div class="meta" style="margin-top:.4rem"><span class="badge k-bug">Bug</span><span class="badge">Filed</span></div></div>
+  </div></div>
+  <div class="frame opt"><div class="frame-bar">B · linked, status read back</div><div class="frame-body">
+    <div class="card tone-red"><div class="ttl">Promo code silently rejected</div><div class="meta" style="margin-top:.4rem"><span class="badge k-bug">Bug</span><a class="issue" href="#">grocer-app #412</a></div>
+    <div class="state" style="margin-top:.4rem"><i class="closed"></i>Closed 3 weeks after filing</div></div>
+  </div></div>
+  <div class="frame opt"><div class="frame-bar">C · two-way</div><div class="frame-body">
+    <div class="card tone-amber"><div class="ttl">Promo code fails without message</div><div class="meta" style="margin-top:.4rem"><span class="badge k-bug">Bug</span><a class="issue" href="#">grocer-app #412</a></div>
+    <div class="state" style="margin-top:.4rem"><i></i>Open · title and level changed on GitHub</div></div>
+  </div></div>
+</div>
+<div class="cm">
+  <p><b>A</b> stores only "this was filed". Cheapest, and enough to stop double-filing. <b>B</b> stores repository and issue number on the card, links to it, and reads open or closed when the lens opens. <b>C</b> also pulls edits back and pushes later changes out.</p>
+  <p><span class="rec">recommend</span> <b>B.</b> The link is what a researcher wants six weeks later: "did anything happen to what we found?" is the question that shows research had an effect, and it costs one read per issue. C means conflict rules, deleted issues, renamed labels and moved repositories, and it makes the engineering team's edits overwrite the researcher's own record of what participants said. The board should stay the researcher's judgement; the tracker is the team's. If a level changes after filing, offer "Update issue #412" as an explicit act, never a background sync.</p>
+  <p><b>Storage, for when this is built:</b> scheme, each card's level and kind, stacks, titles and issue links are all new persisted state, so the schema-evolution rules apply (a migration, a register entry), and an HTML export has to decide whether a read-only board travels with the report.</p>
+</div>
+
+</div>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SCHEMES = {
+  sev:    {name:'Severity 1–4',        levels:[['1 · Critical','red'],['2 · Major','amber'],['3 · Minor','blue'],['4 · Cosmetic','grey']]},
+  rag:    {name:'Red / Amber / Green', levels:[['Red','red'],['Amber','amber'],['Green','green']]},
+  moscow: {name:'Must / Should / Could / Won\'t', levels:[['Must fix','red'],['Should fix','amber'],['Could fix','blue'],['Won\'t fix','grey']]},
+  nnl:    {name:'Now / Next / Later',  levels:[['Now','red'],['Next','amber'],['Later','blue']]},
+};
+const KINDS = {bug:'Bug', usability:'Usability problem', request:'Feature request', frustration:'Frustration', question:'Confusion'};
+const PARTICIPANTS = 6;
+const Q = (t, kind, who, tc, sec, text, starred = true) => ({t, kind, who, tc, sec, text, starred});
+const QUOTES = [
+  Q('Promo code silently rejected','bug','p3','14:22','Checkout','I typed the code in, pressed apply, and nothing. No error, no discount. I did it three times.'),
+  Q('Discount code does nothing','bug','p5','21:07','Checkout','The voucher from the email just didn\'t do anything, so I assumed it had expired and gave up on it.'),
+  Q('Basket emptied after login','bug','p1','08:51','Sign in','I\'d filled the whole basket, it asked me to log in, and when I came back it was empty. Forty minutes gone.'),
+  Q('Can\'t find delivery slots','usability','p2','11:30','Delivery','Where do I pick the time? I\'ve been round this page twice. Oh, it\'s behind the little van icon.'),
+  Q('Slot picker is hidden','usability','p6','09:14','Delivery','I didn\'t realise you had to tap the van. I thought that was just decoration.'),
+  Q('Slot price appears too late','frustration','p4','17:45','Delivery','It only told me the slot was six pounds right at the end. I felt a bit tricked, honestly.'),
+  Q('Wants to reorder last basket','request','p1','26:03','Basket','Ninety percent of my shop is the same every week. Just let me press one button and get last week\'s.'),
+  Q('Wants a shared family list','request','p5','30:40','Basket','My partner adds things on a note on the fridge. If he could add them in here himself that would save an argument.'),
+  Q('Substitutions feel out of control','frustration','p2','19:12','Substitutions','They swapped oat milk for cow\'s milk. I\'m not going to trust it with the weekly shop after that.'),
+  Q('Address form rejects flat number','bug','p6','05:33','Sign in','It won\'t take "Flat 2B". It says invalid address. That is my address.'),
+  Q('Unsure what "pending" charge means','question','p3','33:18','Payment','It says pending twenty pounds more than my total. Am I being charged that? I don\'t know what that means.'),
+  Q('Loves the recipe import','frustration','p4','24:50','Recipes','Pasting a recipe link and getting the ingredients in the basket, that\'s brilliant, that\'s why I\'d use it.'),
+  Q('Search ignores misspellings','usability','p2','13:02','Search','I typed "brocolli" with the wrong number of Ls and it said no results. Come on.', false),
+  Q('Too many taps to change quantity','usability','p5','15:48','Basket','To get four of something I have to tap plus four times and wait each time.', false),
+];
+let nextId = 1;
+const S = {
+  scheme:'sev', base:null, levels:SCHEMES.sev.levels.map(l => [...l]),
+  source:'starred', rows:'none', focus:null, open:new Set(), dest:'github', issueNo:412,
+  items: QUOTES.map(q => ({id:nextId++, title:q.t, kind:q.kind, col:'u', quotes:[q], sel:false, issue:null, sub:'', body:null})),
+};
+const $ = id => document.getElementById(id);
+const cols = () => [{id:'u', name:'Untriaged', tone:'grey', key:'0'},
+  ...S.levels.map((l, i) => ({id:'l' + i, name:l[0], tone:l[1], key:String(i + 1), level:i})),
+  {id:'n', name:'Not an issue', tone:'grey', key:'-'}];
+const visible = () => S.items.filter(it => S.source === 'all' || it.quotes.some(q => q.starred));
+const people = it => new Set(it.quotes.map(q => q.who)).size;
+const colOf = it => cols().find(c => c.id === it.col) || cols()[0];
+
+function goCustom() {
+  if (S.scheme !== 'custom') { S.base = SCHEMES[S.scheme].name; S.scheme = 'custom'; }
+}
+function renderScheme() {
+  const sel = $('scheme');
+  sel.innerHTML = Object.entries(SCHEMES).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('') +
+    (S.scheme === 'custom' ? `<option value="custom">Custom (from ${esc(S.base)})</option>` : '');
+  sel.value = S.scheme;
+}
+function cardHTML(it) {
+  const c = colOf(it), q0 = it.quotes[0], stack = it.quotes.length > 1, open = S.open.has(it.id);
+  const kindSel = `<select class="kind k-${it.kind}" data-kind="${it.id}" aria-label="Kind">` +
+    Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${k === it.kind ? ' selected' : ''}>${v}</option>`).join('') + '</select>';
+  const members = stack && open ? '<div class="members">' + it.quotes.map((q, i) =>
+    `<div class="member"><span class="badge">${q.who}</span><span>${esc(q.text)}</span><button title="Take out of stack" data-unstack="${it.id}:${i}">↩</button></div>`).join('') + '</div>' : '';
+  return `<div class="card tone-${c.tone}${stack ? ' stack' : ''}${S.focus === it.id ? ' focus' : ''}" draggable="true" data-id="${it.id}" tabindex="0">
+    <div class="card-top"><input type="checkbox" data-sel="${it.id}"${it.sel ? ' checked' : ''} aria-label="Select">
+      <span class="ttl" contenteditable="true" spellcheck="false" data-title="${it.id}">${esc(it.title)}</span></div>
+    ${stack && open ? '' : `<div class="q">“${esc(q0.text)}”</div>`}
+    <div class="meta">${kindSel}
+      ${stack ? `<button class="stk" data-open="${it.id}">${it.quotes.length} quotes · ${people(it)} of ${PARTICIPANTS} participants ${open ? '▴' : '▾'}</button>`
+              : `<span class="badge">${q0.who}</span><span class="badge">${q0.tc}</span>`}
+      ${it.issue ? `<a class="issue" href="#" onclick="return false">#${it.issue}</a>` : ''}</div>${members}</div>`;
+}
+function renderBoard() {
+  const cs = cols(), items = visible();
+  const b = $('board');
+  b.style.gridTemplateColumns = `repeat(${cs.length}, minmax(215px, 1fr))`;
+  let h = cs.map(c => {
+    const n = items.filter(i => i.col === c.id).length;
+    const editable = c.level !== undefined;
+    return `<div class="col-h tone-${c.tone}"><span class="dot"></span>
+      <span class="nm"${editable ? ` contenteditable="true" spellcheck="false" data-level="${c.level}"` : ''}>${esc(c.name)}</span>
+      <kbd>${c.key}</kbd><span class="ct">${n}</span>
+      ${editable && S.levels.length > 2 ? `<button class="rm" title="Remove level" data-rm="${c.level}">×</button>` : ''}</div>`;
+  }).join('');
+  const lanes = S.rows === 'kind' ? Object.keys(KINDS) : [null];
+  for (const lane of lanes) {
+    if (lane) h += `<div class="lane">${KINDS[lane]}</div>`;
+    for (const c of cs) {
+      const list = items.filter(i => i.col === c.id && (!lane || i.kind === lane));
+      h += `<div class="cell" data-col="${c.id}"${lane ? ` data-lane="${lane}"` : ''}>` +
+        (list.map(cardHTML).join('') || (c.id === 'u' && !lane ? '<div class="empty">All triaged</div>' : '')) + '</div>';
+    }
+  }
+  b.innerHTML = h;
+  $('keys').innerHTML = `Focused card: ${cs.filter(c => c.level !== undefined).map(c => `<kbd>${c.key}</kbd> ${esc(c.name)}`).join(' &nbsp; ')}
+    &nbsp; <kbd>-</kbd> Not an issue &nbsp; <kbd>0</kbd> Untriaged &nbsp; <kbd>J</kbd> <kbd>K</kbd> Next, previous &nbsp; <kbd>X</kbd> Select`;
+  const n = items.filter(i => i.sel).length;
+  $('draftbtn').disabled = !n;
+  $('draftbtn').textContent = n ? `Draft ${n} issue${n === 1 ? '' : 's'}` : 'Draft issues';
+}
+function bodyOf(it) {
+  const c = colOf(it), inc = $('incq').checked;
+  let s = `Triage: ${c.name}\nKind: ${KINDS[it.kind]}\nHeard from ${people(it)} of ${PARTICIPANTS} participants\n`;
+  if (inc) s += '\n' + it.quotes.map(q => `> “${q.text}”\n> ${q.who} · ${q.tc} · ${q.sec}`).join('\n\n') + '\n';
+  return s + `\nFrom the study “Grocery checkout” · Bristlenose`;
+}
+function renderDrafts() {
+  const sel = visible().filter(i => i.sel), d = $('drafts');
+  $('repolabel').style.display = S.dest === 'github' ? '' : 'none';
+  const btn = $('create'), todo = sel.filter(i => !i.issue).length;
+  btn.disabled = !sel.length || (S.dest === 'github' && !todo);
+  btn.textContent = S.dest === 'github' ? (todo ? `Create ${todo} issue${todo === 1 ? '' : 's'}` : 'Create issues')
+    : S.dest === 'md' ? 'Copy Markdown' : 'Copy CSV';
+  $('warn').textContent = S.dest === 'github'
+    ? 'Quotes are sent with speaker codes, never names. Anyone who can see the repository can read them.'
+    : 'Quotes are copied with speaker codes, never names.';
+  if (!sel.length) { d.innerHTML = '<div class="nodrafts">No cards selected.</div>'; return; }
+  d.innerHTML = '<div class="drafts">' + sel.map(it => `<div class="draft">
+    <span class="ttl" contenteditable="true" spellcheck="false" data-title="${it.id}">${esc(it.title)}</span>
+    <span class="subt" contenteditable="true" data-ph="Add a subtitle" data-sub="${it.id}">${esc(it.sub)}</span>
+    <div class="meta"><span class="badge tone-${colOf(it).tone}" style="background:var(--tone-bg, var(--bn-colour-badge-bg))">${esc(colOf(it).name)}</span>
+      <span class="badge k-${it.kind}">${KINDS[it.kind]}</span></div>
+    <pre contenteditable="true" spellcheck="false" data-body="${it.id}">${esc(it.body ?? bodyOf(it))}</pre>
+    ${it.issue ? `<div class="done">Created as #${it.issue}</div>` : ''}</div>`).join('') + '</div>';
+}
+function render() { renderScheme(); renderBoard(); renderDrafts(); }
+const byId = id => S.items.find(i => i.id === +id);
+function order() { const cs = cols(), v = visible(); return cs.flatMap(c => v.filter(i => i.col === c.id)); }
+function assign(it, col) {
+  const wasU = it.col === 'u';
+  const o = order(), idx = o.indexOf(it);
+  it.col = col; it.body = null;
+  if (wasU && col !== 'u') { const next = o.slice(idx + 1).concat(o.slice(0, idx)).find(i => i.col === 'u' && i !== it); if (next) S.focus = next.id; }
+  render();
+}
+
+// toolbar
+$('scheme').onchange = e => { const k = e.target.value; if (k === 'custom') return; S.scheme = k; S.base = null;
+  S.levels = SCHEMES[k].levels.map(l => [...l]);
+  S.items.forEach(i => { if (i.col[0] === 'l' && +i.col.slice(1) >= S.levels.length) i.col = 'l' + (S.levels.length - 1); i.body = null; }); render(); };
+$('addlevel').onclick = () => { goCustom(); S.levels.push(['New level', 'green']); render(); };
+for (const [id, key] of [['source', 'source'], ['rows', 'rows'], ['dest', 'dest']]) {
+  $(id).onclick = e => { const v = e.target.dataset.v; if (!v) return; S[key] = v;
+    [...$(id).children].forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); };
+}
+$('selcol').onclick = () => { const f = byId(S.focus); if (!f) return; visible().forEach(i => { if (i.col === f.col) i.sel = true; }); render(); };
+$('draftbtn').onclick = () => $('drafts').scrollIntoView({behavior:'smooth', block:'center'});
+$('incq').onchange = () => { S.items.forEach(i => i.body = null); renderDrafts(); };
+$('create').onclick = () => {
+  const sel = visible().filter(i => i.sel);
+  if (S.dest === 'github') { sel.forEach(i => { if (!i.issue) i.issue = S.issueNo++; }); render(); return; }
+  const text = S.dest === 'md'
+    ? sel.map(i => `## ${i.title}\n${i.sub ? i.sub + '\n' : ''}\n${i.body ?? bodyOf(i)}`).join('\n\n---\n\n')
+    : ['Title,Subtitle,Triage,Kind,Participants,Description'].concat(sel.map(i =>
+        [i.title, i.sub, colOf(i).name, KINDS[i.kind], people(i), i.body ?? bodyOf(i)].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(','))).join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+    () => { $('create').textContent = 'Copied'; }, () => { $('create').textContent = 'Copy blocked in this preview'; });
+};
+
+// board + drafts delegation
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.open) { const id = +t.dataset.open; S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); return; }
+  if (t.dataset.unstack) { const [id, i] = t.dataset.unstack.split(':').map(Number), it = byId(id), q = it.quotes.splice(i, 1)[0];
+    S.items.push({id:nextId++, title:q.t, kind:q.kind, col:it.col, quotes:[q], sel:false, issue:null, sub:'', body:null});
+    it.body = null; if (it.quotes.length < 2) S.open.delete(id); render(); return; }
+  if (t.dataset.rm) { goCustom(); const n = +t.dataset.rm; S.levels.splice(n, 1);
+    S.items.forEach(i => { if (i.col[0] === 'l') { const l = +i.col.slice(1); if (l === n) i.col = 'u'; else if (l > n) i.col = 'l' + (l - 1); } }); render(); return; }
+  const card = t.closest('#board .card');
+  if (card && !t.matches('input, select, [contenteditable]')) { S.focus = +card.dataset.id; renderBoard(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.sel) { byId(t.dataset.sel).sel = t.checked; render(); }
+  if (t.dataset.kind) { const it = byId(t.dataset.kind); it.kind = t.value; it.body = null; render(); }
+});
+document.addEventListener('focusout', e => {
+  const t = e.target, v = (t.textContent || '').trim();
+  if (t.dataset.title) { const it = byId(t.dataset.title); if (v && v !== it.title) { it.title = v; render(); } else t.textContent = it.title; }
+  else if (t.dataset.sub) byId(t.dataset.sub).sub = v;
+  else if (t.dataset.body) byId(t.dataset.body).body = t.textContent;
+  else if (t.dataset.level !== undefined && t.classList.contains('nm')) { const l = S.levels[+t.dataset.level];
+    if (v && v !== l[0]) { goCustom(); l[0] = v; S.items.forEach(i => i.body = null); render(); } else t.textContent = l[0]; }
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.isContentEditable) { if (e.key === 'Enter' && !t.matches('pre')) { e.preventDefault(); t.blur(); } return; }
+  if (t.matches('input[type=text], select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const o = order(); if (!o.length) return;
+  let f = byId(S.focus);
+  const k = e.key.toLowerCase();
+  if (k === 'j' || k === 'k') { const i = f ? o.indexOf(f) : -1; S.focus = o[(i + (k === 'j' ? 1 : o.length - 1) + (i < 0 && k === 'k' ? 1 : 0)) % o.length].id; renderBoard(); e.preventDefault(); return; }
+  if (!f) return;
+  if (k === 'x') { f.sel = !f.sel; render(); return; }
+  if (k === '0') return assign(f, 'u');
+  if (k === '-') return assign(f, 'n');
+  const n = +k; if (n >= 1 && n <= S.levels.length) assign(f, 'l' + (n - 1));
+});
+
+// drag and drop: onto a column files the card, onto a card stacks it
+let drag = null;
+const B = $('board');
+B.addEventListener('dragstart', e => { const c = e.target.closest('.card'); if (!c) return; drag = +c.dataset.id; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(drag)); });
+B.addEventListener('dragend', () => { drag = null; B.querySelectorAll('.dragging, .over, .stackover').forEach(n => n.classList.remove('dragging', 'over', 'stackover')); });
+B.addEventListener('dragover', e => {
+  if (drag == null) return;
+  const card = e.target.closest('.card'), cell = e.target.closest('.cell'); if (!cell) return;
+  e.preventDefault();
+  B.querySelectorAll('.over, .stackover').forEach(n => n.classList.remove('over', 'stackover'));
+  if (card && +card.dataset.id !== drag) card.classList.add('stackover'); else cell.classList.add('over');
+});
+B.addEventListener('drop', e => {
+  const card = e.target.closest('.card'), cell = e.target.closest('.cell'); if (drag == null || !cell) return;
+  e.preventDefault();
+  const src = byId(drag);
+  if (card && +card.dataset.id !== drag) {
+    const dst = byId(card.dataset.id);
+    dst.quotes.push(...src.quotes); dst.body = null; dst.sel = dst.sel || src.sel;
+    S.items.splice(S.items.indexOf(src), 1); S.focus = dst.id; render();
+  } else { if (cell.dataset.lane) src.kind = cell.dataset.lane; S.focus = src.id; assign(src, cell.dataset.col); }
+});
+
+// page chrome
+document.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => { document.documentElement.dataset.colorTheme = b.dataset.pal;
+  document.querySelectorAll('[data-pal]').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { document.documentElement.style.colorScheme = b.dataset.cs;
+  document.querySelectorAll('[data-cs]').forEach(x => x.classList.toggle('on', x === b)); });
+
+// a lived-in starting state: two cards filed, one pair stacked, one selected
+(() => { const f = t => S.items.find(i => i.title === t);
+  const a = f('Promo code silently rejected'), b = f('Discount code does nothing');
+  a.quotes.push(...b.quotes); S.items.splice(S.items.indexOf(b), 1); a.col = 'l1'; a.sel = true;
+  f('Basket emptied after login').col = 'l0'; f('Loves the recipe import').col = 'n';
+  S.focus = f('Can\'t find delivery slots').id; })();
+render();
+</script>
+</body>
+</html>
